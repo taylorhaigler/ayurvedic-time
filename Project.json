@@ -17,16 +17,23 @@
       "info": {
         "path": "App/Info.plist",
         "properties": {
-          "CFBundleDisplayName": "New Project",
+          "CFBundleDisplayName": "Prana",
           "CFBundleShortVersionString": "1.0",
           "CFBundleVersion": "1",
           "ITSAppUsesNonExemptEncryption": false,
           "UILaunchScreen": {},
           "UISupportedInterfaceOrientations": [
-            "UIInterfaceOrientationPortrait",
-            "UIInterfaceOrientationPortraitUpsideDown",
-            "UIInterfaceOrientationLandscapeLeft",
-            "UIInterfaceOrientationLandscapeRight"
+            "UIInterfaceOrientationPortrait"
+          ],
+          "UIAppFonts": [
+            "Fraunces-Regular.ttf",
+            "Fraunces-Medium.ttf",
+            "Fraunces-SemiBold.ttf",
+            "Fraunces-Italic.ttf",
+            "Manrope-Regular.ttf",
+            "Manrope-Medium.ttf",
+            "Manrope-SemiBold.ttf",
+            "Manrope-Bold.ttf"
           ]
         }
       },

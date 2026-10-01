@@ -1,0 +1,30 @@
+import SwiftUI
+
+/// Fraunces for display and headings, Manrope for body copy.
+/// Both scale with Dynamic Type relative to a system text style.
+extension Font {
+  enum FrauncesWeight: String {
+    case regular = "Fraunces-Regular"
+    case medium = "Fraunces-Medium"
+    case semibold = "Fraunces-SemiBold"
+    case italic = "Fraunces-Italic"
+  }
+
+  enum ManropeWeight: String {
+    case regular = "Manrope-Regular"
+    case medium = "Manrope-Medium"
+    case semibold = "Manrope-SemiBold"
+    case bold = "Manrope-Bold"
+  }
+
+  static func fraunces(_ size: CGFloat, _ weight: FrauncesWeight = .regular, relativeTo style: TextStyle = .body) -> Font {
+    .custom(weight.rawValue, size: size, relativeTo: style)
+  }
+
+  static func manrope(_ size: CGFloat, _ weight: ManropeWeight = .regular, relativeTo style: TextStyle = .body) -> Font {
+    .custom(weight.rawValue, size: size, relativeTo: style)
+  }
+
+  /// Small, widely tracked uppercase labels like "DOSHA EVALUATION".
+  static let eyebrow = Font.manrope(12, .bold, relativeTo: .caption)
+}

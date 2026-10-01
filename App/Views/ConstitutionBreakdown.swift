@@ -1,0 +1,53 @@
+import SwiftUI
+
+/// Shows how much each dosha contributed to the user's answers.
+struct ConstitutionBreakdown: View {
+  var constitution: Constitution
+  var isRevealed: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Eyebrow("Your Blend")
+      ForEach(constitution.ranked) { dosha in
+        let share = constitution.share(of: dosha)
+        VStack(alignment: .leading, spacing: 8) {
+          HStack(alignment: .firstTextBaseline) {
+            Image(systemName: dosha.symbol)
+              .font(.system(size: 15, weight: .light))
+              .foregroundStyle(dosha.deepColor)
+              .accessibilityHidden(true)
+            Text(dosha.name)
+              .font(.fraunces(19, .medium, relativeTo: .headline))
+              .foregroundStyle(Palette.ink)
+            Text(dosha.elements)
+              .font(.manrope(13, relativeTo: .footnote))
+              .foregroundStyle(Palette.softInk)
+            Spacer()
+            Text(share, format: .percent.precision(.fractionLength(0)))
+              .font(.manrope(15, .semibold, relativeTo: .subheadline))
+              .foregroundStyle(dosha.deepColor)
+              .monospacedDigit()
+          }
+          GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+              Capsule().fill(dosha.color.opacity(0.15))
+              Capsule()
+                .fill(dosha.color)
+                .frame(width: proxy.size.width * (isRevealed ? share : 0))
+            }
+          }
+          .frame(height: 8)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(dosha.name), \(dosha.elements)")
+        .accessibilityValue(Text(share, format: .percent.precision(.fractionLength(0))))
+      }
+    }
+    .padding(20)
+    .background {
+      RoundedRectangle(cornerRadius: 20, style: .continuous)
+        .fill(.white.opacity(0.6))
+        .strokeBorder(Palette.line, lineWidth: 1)
+    }
+  }
+}
