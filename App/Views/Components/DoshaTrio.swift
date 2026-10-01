@@ -46,6 +46,7 @@ struct DoshaTrio: View {
               )
             )
             .frame(width: 150, height: 150)
+            .blur(radius: 9)
             .opacity(0.92)
             .scaleEffect(0.86 + breath * 0.22)
           ripple(dosha)

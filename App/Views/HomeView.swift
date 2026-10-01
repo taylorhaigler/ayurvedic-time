@@ -23,16 +23,28 @@ struct HomeView: View {
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
 
+        Button {
+          isShowingPrimer = true
+        } label: {
+          HStack(spacing: 8) {
+            DoshaGlyph()
+            Text("What is a dosha?")
+          }
+          .font(.manrope(14, .semibold, relativeTo: .subheadline))
+          .foregroundStyle(Palette.accent)
+          .padding(.leading, 10)
+          .padding(.trailing, 14)
+          .padding(.vertical, 8)
+          .background(Palette.parchment, in: .capsule)
+          .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+
         DoshaTrio { exploring = $0 }
           .frame(maxWidth: .infinity)
           .padding(.vertical, 4)
 
-        Button("What is a dosha?", systemImage: "leaf") {
-          isShowingPrimer = true
-        }
-        .font(.manrope(14, .semibold, relativeTo: .subheadline))
-        .foregroundStyle(Palette.accent)
-        .frame(maxWidth: .infinity)
+
       }
       .padding(.horizontal, 28)
       .padding(.top, 12)
