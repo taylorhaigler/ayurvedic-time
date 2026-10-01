@@ -42,19 +42,30 @@ enum Dosha: String, CaseIterable, Identifiable, Codable {
 
   var color: Color {
     switch self {
-    case .vata: Palette.lavender
-    case .pitta: Palette.gold
-    case .kapha: Palette.teal
+    case .vata: Palette.deepDive
+    case .pitta: Palette.vintage
+    case .kapha: Palette.seaMoss
     }
   }
 
   /// A deeper shade with enough contrast for text on cream.
   var deepColor: Color {
     switch self {
-    case .vata: Palette.lavenderDeep
-    case .pitta: Palette.goldDeep
-    case .kapha: Palette.tealDeep
+    case .vata: Palette.deepDiveDeep
+    case .pitta: Palette.vintageDeep
+    case .kapha: Palette.seaMossDeep
     }
+  }
+
+  /// A translucent wash of the dosha color. The amount is scaled so that the
+  /// light Vintage and the dark Deep Dive read with similar visual weight.
+  func tint(_ amount: Double) -> Color {
+    let strength = switch self {
+    case .vata: 0.9
+    case .pitta: 2.2
+    case .kapha: 1.5
+    }
+    return color.opacity(min(amount * strength, 1))
   }
 
   var profile: DoshaProfile { DoshaProfile.profile(for: self) }

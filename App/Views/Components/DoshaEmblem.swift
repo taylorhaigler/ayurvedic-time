@@ -4,6 +4,9 @@ import SwiftUI
 struct DoshaEmblem: View {
   var dosha: Dosha
   var size: CGFloat = 96
+  var twinkles = false
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: size * 0.06) {
@@ -14,7 +17,7 @@ struct DoshaEmblem: View {
       }
       ZStack {
         ArchShape()
-          .fill(dosha.color.opacity(0.18))
+          .fill(dosha.tint(0.18))
         ArchShape()
           .stroke(dosha.deepColor.opacity(0.7), lineWidth: 1)
         ArchShape()
@@ -37,5 +40,6 @@ struct DoshaEmblem: View {
     Image(systemName: "sparkle")
       .font(.system(size: size * scale, weight: .light))
       .foregroundStyle(dosha.deepColor.opacity(0.7))
+      .symbolEffect(.pulse, options: .repeating, isActive: twinkles && !reduceMotion)
   }
 }

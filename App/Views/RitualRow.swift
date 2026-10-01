@@ -11,7 +11,7 @@ struct RitualRow: View {
         .font(.system(size: 22, weight: .ultraLight))
         .foregroundStyle(dosha.deepColor)
         .frame(width: 52, height: 52)
-        .background(dosha.color.opacity(0.12), in: .circle)
+        .background(dosha.tint(0.12), in: .circle)
         .overlay(Circle().strokeBorder(dosha.deepColor.opacity(0.35), lineWidth: 0.75))
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 4) {

@@ -49,9 +49,9 @@ struct Constitution: Codable, Hashable {
     case .single:
       "Your constitution is mostly \(dominant[0].name), the energy of \(dominant[0].tagline.lowercased())."
     case .dual:
-      "You carry two leading energies, \(dominant[0].name) and \(dominant[1].name), woven together in your nature."
+      "Two energies lead in you, \(dominant[0].name) and \(dominant[1].name), woven together."
     case .tridoshic:
-      "All three doshas are expressed in near-equal measure, a rare and naturally balanced constitution."
+      "All three doshas live in you in near-equal measure, a rare, naturally balanced blend."
     }
   }
 

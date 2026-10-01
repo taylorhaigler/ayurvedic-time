@@ -1,37 +1,84 @@
 import SwiftUI
 
-/// Reveals the user's constitution and teaches the qualities of each dosha.
+/// Tallies the answers, then reveals the user's constitution: one, two or all three doshas.
 struct ResultView: View {
   var constitution: Constitution
   var onRetake: () -> Void
+  var onDone: () -> Void
 
-  @State private var focus: Dosha
-  @State private var hasAppeared = false
+  @State private var isRevealed = false
+  @State private var exploring: Dosha?
+  @State private var isShowingPrimer = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  init(constitution: Constitution, onRetake: @escaping () -> Void) {
-    self.constitution = constitution
-    self.onRetake = onRetake
-    _focus = State(initialValue: constitution.ranked.first ?? .vata)
+  var body: some View {
+    ZStack {
+      Palette.cream.ignoresSafeArea()
+      if isRevealed {
+        revealed
+          .transition(.opacity)
+      } else {
+        TallyingView()
+          .transition(.opacity.combined(with: .scale(scale: 0.9)))
+      }
+    }
+    .navigationBarBackButtonHidden()
+    .toolbar {
+      if isRevealed {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done", systemImage: "checkmark", action: onDone)
+        }
+      }
+    }
+    .toolbarBackground(Palette.cream, for: .navigationBar)
+    .sensoryFeedback(.success, trigger: isRevealed)
+    .sheet(item: $exploring) { dosha in
+      NavigationStack {
+        DoshaDetailView(dosha: dosha)
+      }
+    }
+    .sheet(isPresented: $isShowingPrimer) {
+      DoshaPrimerView()
+    }
+    .task {
+      try? await Task.sleep(for: .seconds(reduceMotion ? 0.8 : 2.2))
+      withAnimation(.smooth(duration: 0.8)) { isRevealed = true }
+    }
   }
 
-  var body: some View {
+  private var revealed: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
-        reveal
-        ConstitutionBreakdown(constitution: constitution, isRevealed: hasAppeared)
-        balanceNote
-        explore
-        DoshaProfileView(dosha: focus)
-          .id(focus)
-          .transition(.opacity)
-        disclaimer
-        Button(action: onRetake) {
-          HStack(spacing: 10) {
-            Image(systemName: "arrow.counterclockwise")
-            Text("Retake Evaluation")
+        header
+        ConstitutionBreakdown(constitution: constitution)
+          .staggeredAppearance(order: 2)
+        VStack(alignment: .leading, spacing: 14) {
+          Text(constitution.dominant.count > 1 ? "Your leading doshas" : "Your leading dosha")
+            .font(.fraunces(22, .medium, relativeTo: .title2))
+            .foregroundStyle(Palette.ink)
+            .accessibilityAddTraits(.isHeader)
+          ForEach(constitution.dominant) { dosha in
+            DoshaSummaryCard(dosha: dosha) { exploring = dosha }
           }
+        }
+        .staggeredAppearance(order: 3)
+
+        Button("Learn about all three doshas", systemImage: "leaf") {
+          isShowingPrimer = true
+        }
+        .font(.manrope(15, .semibold, relativeTo: .subheadline))
+        .foregroundStyle(Palette.accent)
+        .frame(maxWidth: .infinity)
+        .staggeredAppearance(order: 4)
+
+        Text("For education and self-reflection, not medical advice.")
+          .font(.manrope(12, relativeTo: .caption))
+          .foregroundStyle(Palette.softInk)
           .frame(maxWidth: .infinity)
+
+        Button(action: onRetake) {
+          Text("Retake Evaluation")
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(SoftButtonStyle())
       }
@@ -39,29 +86,18 @@ struct ResultView: View {
       .padding(.bottom, 32)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .background(Palette.cream.ignoresSafeArea())
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbarBackground(Palette.cream, for: .navigationBar)
-    .toolbarVisibility(.visible, for: .navigationBar)
-    .onAppear {
-      withAnimation(reduceMotion ? .default : .smooth(duration: 1.2).delay(0.2)) {
-        hasAppeared = true
-      }
-    }
   }
 
-  private var reveal: some View {
+  private var header: some View {
     VStack(spacing: 18) {
       ZStack(alignment: .bottom) {
         NestedArches(count: 8, spacing: 9)
           .stroke((constitution.dominant.first ?? .vata).deepColor.opacity(0.14), lineWidth: 1)
-          .frame(width: 260, height: 170)
+          .frame(width: 280, height: 170)
         HStack(alignment: .bottom, spacing: 12) {
           ForEach(Array(constitution.dominant.enumerated()), id: \.element) { offset, dosha in
-            DoshaEmblem(dosha: dosha, size: constitution.dominant.count > 1 ? 70 : 96)
-              .opacity(hasAppeared ? 1 : 0)
-              .offset(y: hasAppeared || reduceMotion ? 0 : 16)
-              .animation(.smooth(duration: 0.9).delay(0.15 * Double(offset)), value: hasAppeared)
+            DoshaEmblem(dosha: dosha, size: emblemSize, twinkles: true)
+              .staggeredAppearance(order: Double(offset) * 0.5, rise: 24)
           }
         }
       }
@@ -75,6 +111,11 @@ struct ResultView: View {
           .foregroundStyle(Palette.ink)
           .multilineTextAlignment(.center)
           .minimumScaleFactor(0.7)
+        if constitution.kind == .tridoshic {
+          Text(constitution.dominant.map(\.name).joined(separator: " · "))
+            .font(.fraunces(18, .italic, relativeTo: .headline))
+            .foregroundStyle(Palette.softInk)
+        }
         Text(constitution.subtitle)
           .font(.manrope(17, relativeTo: .body))
           .foregroundStyle(Palette.softInk)
@@ -85,44 +126,40 @@ struct ResultView: View {
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
+      .staggeredAppearance(order: 1)
     }
   }
 
-  private var balanceNote: some View {
-    HStack(alignment: .top, spacing: 14) {
-      Image(systemName: "heart")
-        .font(.system(size: 18, weight: .light))
-        .foregroundStyle(Palette.sage)
-        .accessibilityHidden(true)
-      Text("We all have all three doshas. Your constitution, or *prakriti*, is the blend you were born with. The key is to keep it in balance.")
-        .font(.fraunces(17, .italic, relativeTo: .body))
-        .foregroundStyle(Palette.ink.opacity(0.85))
-        .lineSpacing(3)
+  private var emblemSize: CGFloat {
+    switch constitution.dominant.count {
+    case 3: 60
+    case 2: 76
+    default: 96
     }
-    .padding(20)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.parchment, in: .rect(cornerRadius: 20, style: .continuous))
   }
+}
 
-  private var explore: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text("Explore the doshas")
-        .font(.fraunces(24, .medium, relativeTo: .title2))
-        .foregroundStyle(Palette.ink)
-        .accessibilityAddTraits(.isHeader)
-      Picker("Dosha", selection: $focus.animation(.smooth)) {
-        ForEach(constitution.ranked) { dosha in
-          Text(dosha.name).tag(dosha)
+private extension View {
+  /// Fades and lifts content into place, one gentle step after another.
+  func staggeredAppearance(order: Double, rise: CGFloat = 14) -> some View {
+    modifier(StaggeredAppearance(order: order, rise: rise))
+  }
+}
+
+private struct StaggeredAppearance: ViewModifier {
+  var order: Double
+  var rise: CGFloat
+  @State private var isVisible = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View {
+    content
+      .opacity(isVisible ? 1 : 0)
+      .offset(y: isVisible || reduceMotion ? 0 : rise)
+      .onAppear {
+        withAnimation(.smooth(duration: 0.9).delay(0.15 + order * 0.25)) {
+          isVisible = true
         }
       }
-      .pickerStyle(.segmented)
-    }
-  }
-
-  private var disclaimer: some View {
-    Text("Prana is for education and self-reflection. It isn’t a medical diagnosis; for personal guidance, consult a qualified Ayurvedic practitioner or your doctor.")
-      .font(.manrope(12, relativeTo: .caption))
-      .foregroundStyle(Palette.softInk)
-      .lineSpacing(2)
   }
 }

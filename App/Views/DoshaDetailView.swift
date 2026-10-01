@@ -1,24 +1,48 @@
 import SwiftUI
 
-/// Educational detail about a single dosha: its qualities, expression and balancing rituals.
-struct DoshaProfileView: View {
+/// The deeper layer of learning about a single dosha: its qualities, expression and balancing rituals.
+struct DoshaDetailView: View {
   var dosha: Dosha
+  /// Shown when this view is the root of a sheet, rather than pushed within one.
+  var showsDone = true
+
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    let profile = dosha.profile
-    VStack(alignment: .leading, spacing: 26) {
-      HStack(alignment: .center, spacing: 16) {
-        DoshaEmblem(dosha: dosha, size: 54)
-        VStack(alignment: .leading, spacing: 4) {
-          Eyebrow(dosha.elements, color: dosha.deepColor)
-          Text("Mostly \(dosha.name)")
-            .font(.fraunces(28, .medium, relativeTo: .title))
-            .foregroundStyle(Palette.ink)
-          Text(dosha.tagline)
-            .font(.manrope(14, .medium, relativeTo: .subheadline))
-            .foregroundStyle(Palette.softInk)
+    ScrollView {
+      content
+        .padding(.horizontal, 24)
+        .padding(.bottom, 32)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .background(Palette.cream.ignoresSafeArea())
+    .navigationTitle(dosha.name)
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      if showsDone {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done", systemImage: "checkmark") { dismiss() }
         }
       }
+    }
+  }
+
+  private var content: some View {
+    let profile = dosha.profile
+    return VStack(alignment: .leading, spacing: 26) {
+      VStack(spacing: 10) {
+        DoshaEmblem(dosha: dosha, size: 80, twinkles: true)
+        Eyebrow(dosha.elements, color: dosha.deepColor)
+        Text(dosha.name)
+          .font(.fraunces(40, .medium, relativeTo: .largeTitle))
+          .foregroundStyle(Palette.ink)
+        Text(dosha.tagline)
+          .font(.manrope(15, .medium, relativeTo: .subheadline))
+          .foregroundStyle(Palette.softInk)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.top, 8)
+      .accessibilityElement(children: .combine)
 
       Text(profile.summary)
         .font(.manrope(16, relativeTo: .body))
@@ -34,7 +58,7 @@ struct DoshaProfileView: View {
       section("In the mind") {
         bullets(profile.mind)
       }
-      section("Your gifts") {
+      section("Gifts") {
         chips(profile.strengths)
       }
       section("When out of balance") {
@@ -53,7 +77,7 @@ struct DoshaProfileView: View {
       }
       .padding(20)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(dosha.color.opacity(0.14), in: .rect(cornerRadius: 20, style: .continuous))
+      .background(dosha.tint(0.14), in: .rect(cornerRadius: 20, style: .continuous))
 
       section("Rituals for balance", subtitle: "Daily practices") {
         VStack(alignment: .leading, spacing: 18) {
@@ -91,7 +115,7 @@ struct DoshaProfileView: View {
           .foregroundStyle(dosha.deepColor)
           .padding(.horizontal, 14)
           .padding(.vertical, 8)
-          .background(dosha.color.opacity(0.16), in: .capsule)
+          .background(dosha.tint(0.16), in: .capsule)
           .overlay(Capsule().strokeBorder(dosha.deepColor.opacity(0.2), lineWidth: 0.75))
       }
     }

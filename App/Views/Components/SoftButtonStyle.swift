@@ -10,13 +10,13 @@ struct SoftButtonStyle: ButtonStyle {
       .font(.manrope(15, .bold, relativeTo: .headline))
       .tracking(1.2)
       .textCase(.uppercase)
-      .foregroundStyle(prominent ? Palette.cream : Palette.sage)
+      .foregroundStyle(prominent ? Palette.cream : Palette.accent)
       .padding(.horizontal, 24)
       .padding(.vertical, 16)
       .frame(minHeight: 52)
       .background {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .fill(prominent ? AnyShapeStyle(Palette.sage) : AnyShapeStyle(Palette.parchment))
+          .fill(prominent ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.parchment))
           .shadow(color: Palette.ink.opacity(prominent ? 0.12 : 0.05), radius: 10, y: 4)
       }
       .opacity(isEnabled ? 1 : 0.4)

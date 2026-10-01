@@ -9,7 +9,7 @@ struct OptionArtwork: View {
     let dosha = option.dosha
     ZStack {
       LinearGradient(
-        colors: [dosha.color.opacity(isSelected ? 0.55 : 0.32), dosha.color.opacity(0.10)],
+        colors: [dosha.tint(isSelected ? 0.55 : 0.32), dosha.tint(0.10)],
         startPoint: .top,
         endPoint: .bottom
       )

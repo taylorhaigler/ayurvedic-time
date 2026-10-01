@@ -8,8 +8,16 @@ final class Evaluation {
   private(set) var index = 0
   private(set) var answers: [QuizQuestion.ID: Dosha] = [:]
 
-  init(questions: [QuizQuestion] = QuizQuestion.evaluation) {
+  init(questions: [QuizQuestion] = QuizQuestion.evaluation, resuming progress: EvaluationProgress? = nil) {
     self.questions = questions
+    if let progress {
+      index = min(max(progress.index, 0), questions.count - 1)
+      answers = progress.answers
+    }
+  }
+
+  var snapshot: EvaluationProgress {
+    EvaluationProgress(index: index, answers: answers)
   }
 
   var current: QuizQuestion { questions[index] }

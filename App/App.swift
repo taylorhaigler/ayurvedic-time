@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct AppDefinition: App {
-  @State private var store = ConstitutionStore()
+  @State private var store = EvaluationStore()
 
   var body: some Scene {
     WindowGroup {
