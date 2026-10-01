@@ -4,11 +4,12 @@ import SwiftUI
 struct ElementalMotion: View {
   var dosha: Dosha
   var isActive: Bool
+  var speed = 1.0
   var ink: Color
 
   var body: some View {
     TimelineView(.animation(paused: !isActive)) { context in
-      let time = context.date.timeIntervalSinceReferenceDate
+      let time = context.date.timeIntervalSinceReferenceDate * speed
       Canvas { canvas, size in
         guard isActive else { return }
         switch dosha {

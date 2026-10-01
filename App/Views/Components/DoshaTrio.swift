@@ -8,6 +8,7 @@ struct DoshaTrio: View {
   var onSelect: (Dosha) -> Void
 
   @State private var ripples: [Dosha: Int] = [:]
+  @Environment(TuningSettings.self) private var settings
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -37,9 +38,11 @@ struct DoshaTrio: View {
       onSelect(dosha)
     } label: {
       TimelineView(.animation(paused: reduceMotion)) { context in
-        // One full breath every 5 seconds: a slow inhale and exhale.
+        // One full, slow breath: an inhale and exhale.
         let time = context.date.timeIntervalSinceReferenceDate
-        let breath = reduceMotion ? 0.5 : (sin(time * 2 * .pi / 5 + phase) + 1) / 2
+        let wave = (sin(time * 2 * .pi / max(settings.breathDuration, 1) + phase) + 1) / 2
+        let depth = settings.breathDepth
+        let breath = reduceMotion ? 0.5 : 0.5 + (wave - 0.5) * depth
 
         ZStack {
           Circle()
@@ -82,7 +85,9 @@ struct DoshaTrio: View {
     .accessibilityHidden(!isFormed)
     .accessibilityLabel("\(dosha.name), \(dosha.tagline)")
     .accessibilityHint("Learn about \(dosha.name)")
-    .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: ripples[dosha, default: 0])
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: ripples[dosha, default: 0]) { _, _ in
+      settings.haptics
+    }
   }
 
   private func ripple(_ dosha: Dosha) -> some View {

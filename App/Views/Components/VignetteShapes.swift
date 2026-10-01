@@ -118,6 +118,193 @@ struct VignetteStrokes: Shape {
         path.addLine(to: p(x, y - 0.07))
       }
 
+    case .rain:
+      for (x, y) in [(0.3, 0.56), (0.45, 0.6), (0.6, 0.55), (0.72, 0.62), (0.36, 0.7), (0.54, 0.72), (0.24, 0.66), (0.66, 0.76)] {
+        path.move(to: p(x, y))
+        path.addLine(to: p(x - 0.04, y + 0.06))
+      }
+
+    case .jagged:
+      for side in [-1.0, 1.0] {
+        let x0 = 0.5 + side * 0.24
+        path.move(to: p(x0, 0.22))
+        path.addLine(to: p(x0 + side * 0.08, 0.3))
+        path.addLine(to: p(x0 - side * 0.02, 0.36))
+        path.addLine(to: p(x0 + side * 0.12, 0.46))
+        path.addLine(to: p(x0 + side * 0.02, 0.52))
+        path.addLine(to: p(x0 + side * 0.14, 0.62))
+      }
+      path.move(to: p(0.06, 0.82))
+      for step in 0..<8 {
+        path.addLine(to: p(0.06 + 0.11 * Double(step + 1), step.isMultiple(of: 2) ? 0.76 : 0.84))
+      }
+
+    case .spiral:
+      let turns = 2.6
+      let steps = 120
+      for step in 0...steps {
+        let t = Double(step) / Double(steps)
+        let angle = t * turns * 2 * .pi
+        let radius = w * (0.05 + 0.36 * t)
+        let point = CGPoint(x: focus.x + cos(angle) * radius, y: focus.y + sin(angle) * radius)
+        step == 0 ? path.move(to: point) : path.addLine(to: point)
+      }
+
+    case .cairn:
+      for (y, width) in [(0.88, 0.5), (0.77, 0.4), (0.67, 0.32), (0.58, 0.24), (0.51, 0.16)] {
+        let height = width * w * 0.42
+        path.addEllipse(in: CGRect(x: rect.midX - w * width / 2, y: p(0, y).y - height / 2, width: w * width, height: height))
+      }
+
+    case .cracks:
+      path.move(to: p(0.08, 0.7))
+      path.addLine(to: p(0.28, 0.74))
+      path.addLine(to: p(0.38, 0.66))
+      path.addLine(to: p(0.56, 0.72))
+      path.addLine(to: p(0.66, 0.64))
+      path.addLine(to: p(0.92, 0.7))
+      path.move(to: p(0.28, 0.74))
+      path.addLine(to: p(0.24, 0.86))
+      path.addLine(to: p(0.34, 0.94))
+      path.move(to: p(0.56, 0.72))
+      path.addLine(to: p(0.6, 0.84))
+      path.addLine(to: p(0.5, 0.92))
+      path.move(to: p(0.6, 0.84))
+      path.addLine(to: p(0.78, 0.88))
+      path.move(to: p(0.38, 0.66))
+      path.addLine(to: p(0.42, 0.58))
+
+    case .dew:
+      for (x, y, size) in [(0.22, 0.7, 0.07), (0.72, 0.66, 0.06), (0.44, 0.8, 0.08), (0.8, 0.84, 0.05), (0.18, 0.88, 0.05), (0.62, 0.92, 0.05), (0.2, 0.3, 0.05), (0.82, 0.24, 0.06)] {
+        let top = p(x, y)
+        let radius = w * size / 2
+        let bottom = CGPoint(x: top.x, y: top.y + radius * 2.6)
+        path.move(to: top)
+        path.addQuadCurve(to: CGPoint(x: top.x + radius, y: bottom.y - radius), control: CGPoint(x: top.x + radius * 0.4, y: top.y + radius))
+        path.addArc(center: CGPoint(x: top.x, y: bottom.y - radius), radius: radius, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
+        path.addQuadCurve(to: top, control: CGPoint(x: top.x - radius * 0.4, y: top.y + radius))
+      }
+
+    case .curlyStrands, .straightStrands, .wavyStrands:
+      let headRadius = w * 0.24
+      let count = element == .wavyStrands ? 9 : 7
+      for strand in 0..<count {
+        let angle = Double.pi * (1.05 + 0.9 * Double(strand) / Double(count - 1))
+        let start = CGPoint(x: focus.x + cos(angle) * headRadius, y: focus.y + sin(angle) * headRadius)
+        let side: CGFloat = start.x < focus.x ? -1 : 1
+        let spread = abs(start.x - focus.x) / headRadius
+        let endX = focus.x + side * (headRadius + w * 0.06 * spread + w * 0.02)
+        let end = CGPoint(x: endX, y: rect.minY + h * (0.78 + 0.06 * spread))
+        path.move(to: start)
+        switch element {
+        case .straightStrands:
+          path.addCurve(
+            to: end,
+            control1: CGPoint(x: start.x + side * w * 0.2 * spread, y: start.y - h * 0.02),
+            control2: CGPoint(x: endX, y: focus.y)
+          )
+        case .wavyStrands:
+          let mid = CGPoint(x: endX - side * w * 0.04, y: (start.y + end.y) / 2 + h * 0.06)
+          path.addCurve(to: mid, control1: CGPoint(x: start.x + side * w * 0.28 * spread, y: start.y), control2: CGPoint(x: mid.x + side * w * 0.12, y: mid.y - h * 0.1))
+          path.addCurve(to: end, control1: CGPoint(x: mid.x - side * w * 0.1, y: mid.y + h * 0.06), control2: CGPoint(x: end.x + side * w * 0.08, y: end.y - h * 0.08))
+        default:
+          // Curls: a sweep down the side, finished with a small loop.
+          let curl = CGPoint(x: endX, y: end.y - h * 0.06)
+          path.addCurve(to: curl, control1: CGPoint(x: start.x + side * w * 0.3 * spread, y: start.y), control2: CGPoint(x: endX + side * w * 0.12, y: focus.y + h * 0.12))
+          path.addArc(center: CGPoint(x: curl.x - side * w * 0.035, y: curl.y), radius: w * 0.035, startAngle: .degrees(side > 0 ? 0 : 180), endAngle: .degrees(side > 0 ? 359 : -179), clockwise: side < 0)
+        }
+      }
+
+    case .glances:
+      for side in [-1.0, 1.0] {
+        for (offset, length) in [(-0.05, 0.08), (0.0, 0.12), (0.05, 0.08)] {
+          let x = 0.5 + side * 0.3
+          path.move(to: p(x, 0.42 + offset))
+          path.addLine(to: p(x + side * length, 0.42 + offset * 1.6))
+        }
+      }
+
+    case .lashes:
+      for lash in 0..<7 {
+        let angle = Double.pi * (1.2 + 0.6 * Double(lash) / 6)
+        let inner = w * 0.26
+        let outer = w * 0.34
+        path.move(to: CGPoint(x: focus.x + cos(angle) * inner, y: focus.y + sin(angle) * inner * 0.62))
+        path.addLine(to: CGPoint(x: focus.x + cos(angle) * outer, y: focus.y + sin(angle) * outer * 0.66))
+      }
+
+    case .energyWaves:
+      path.move(to: p(0.06, 0.76))
+      let peaks: [(Double, Double)] = [(0.18, 0.58), (0.3, 0.86), (0.42, 0.62), (0.54, 0.9), (0.66, 0.56), (0.78, 0.84), (0.94, 0.68)]
+      var previous = 0.06
+      for (x, y) in peaks {
+        path.addQuadCurve(to: p(x, y == 0.68 ? 0.7 : (y < 0.7 ? 0.73 : 0.79)), control: p((previous + x) / 2, y))
+        previous = x
+      }
+
+    case .energySteady:
+      path.move(to: p(0.06, 0.9))
+      path.addCurve(to: p(0.34, 0.68), control1: p(0.16, 0.9), control2: p(0.22, 0.68))
+      path.addLine(to: p(0.94, 0.68))
+      path.move(to: p(0.06, 0.94))
+      path.addLine(to: p(0.94, 0.94))
+
+    case .energyRise:
+      path.move(to: p(0.06, 0.9))
+      path.addCurve(to: p(0.94, 0.66), control1: p(0.4, 0.9), control2: p(0.6, 0.66))
+      path.move(to: p(0.06, 0.94))
+      path.addLine(to: p(0.94, 0.94))
+
+    case .bowl:
+      let rim = CGRect(x: rect.minX + w * 0.18, y: focus.y - h * 0.02, width: w * 0.64, height: h * 0.05)
+      path.addEllipse(in: rim)
+      path.move(to: CGPoint(x: rim.minX, y: rim.midY))
+      path.addQuadCurve(to: CGPoint(x: rim.maxX, y: rim.midY), control: CGPoint(x: rect.midX, y: rim.midY + h * 0.26))
+      path.move(to: p(0.4, focus.y / h + 0.15))
+      path.addLine(to: p(0.6, focus.y / h + 0.15))
+
+    case .steam:
+      for x in [0.36, 0.5, 0.64] {
+        path.move(to: p(x, 0.36))
+        path.addCurve(to: p(x, 0.14), control1: p(x - 0.07, 0.3), control2: p(x + 0.07, 0.2))
+      }
+
+    case .soundRapid:
+      // Quick ripples of sound on either side of the speech bubbles.
+      for radius in [0.26, 0.32, 0.38, 0.44] {
+        let r = w * radius
+        for (start, end) in [(-35.0, 35.0), (145.0, 215.0)] {
+          let angle = start * .pi / 180
+          path.move(to: CGPoint(x: focus.x + cos(angle) * r, y: focus.y + sin(angle) * r))
+          path.addArc(center: focus, radius: r, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: false)
+        }
+      }
+
+    case .soundSharp:
+      for (index, height) in [0.06, 0.14, 0.22, 0.1, 0.18, 0.08, 0.04].enumerated() {
+        let x = 0.2 + 0.1 * Double(index)
+        path.move(to: p(x, 0.8 - height / 2))
+        path.addLine(to: p(x, 0.8 + height / 2))
+      }
+
+    case .soundSoft:
+      for (row, y) in [0.72, 0.82].enumerated() {
+        path.move(to: p(0.04, y))
+        for segment in 0..<2 {
+          let x0 = 0.04 + 0.46 * Double(segment)
+          let lift = (segment.isMultiple(of: 2) ? -0.035 : 0.035) * (row == 0 ? 1 : -1)
+          path.addQuadCurve(to: p(x0 + 0.46, y), control: p(x0 + 0.23, y + lift * 2))
+        }
+      }
+
+    case .brushStrokes:
+      path.move(to: p(0.06, 0.8))
+      path.addCurve(to: p(0.94, 0.66), control1: p(0.3, 0.6), control2: p(0.6, 0.92))
+      path.move(to: p(0.1, 0.9))
+      path.addCurve(to: p(0.9, 0.8), control1: p(0.36, 0.76), control2: p(0.62, 0.98))
+      path.move(to: p(0.16, 0.7))
+      path.addQuadCurve(to: p(0.44, 0.66), control: p(0.3, 0.6))
+
     case .crescent, .stars, .dots:
       break
     }

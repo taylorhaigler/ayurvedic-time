@@ -6,7 +6,12 @@ struct Constitution: Codable, Hashable {
   var date: Date
 
   /// A secondary dosha counts as dominant when it scores at least this share of the leading one.
-  private static let closeness = 0.75
+  /// Adjustable from the hidden settings pane.
+  private static var closeness: Double {
+    let defaults = UserDefaults.standard
+    let key = TuningSettings.Key.blendThreshold
+    return defaults.object(forKey: key) == nil ? TuningSettings.Default.blendThreshold : defaults.double(forKey: key)
+  }
 
   var total: Int { scores.values.reduce(0, +) }
 

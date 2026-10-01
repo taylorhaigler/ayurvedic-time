@@ -1,0 +1,107 @@
+import SwiftUI
+
+/// A hidden pane for fine-tuning motion, timing and scoring. Opened by shaking the device.
+struct SettingsView: View {
+  var onPreview: (Constitution) -> Void
+
+  @Environment(TuningSettings.self) private var settings
+  @Environment(EvaluationStore.self) private var store
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    @Bindable var settings = settings
+    NavigationStack {
+      Form {
+        Section {
+          slider("Breath depth", value: $settings.breathDepth, in: 0...2, format: .percent.precision(.fractionLength(0)))
+          slider("Breath length", value: $settings.breathDuration, in: 2...12, unit: "s")
+        } header: {
+          Text("Dosha Orbs")
+        }
+
+        Section {
+          slider("Float before gathering", value: $settings.elementsHold, in: 1...10, unit: "s")
+          slider("Gathering time", value: $settings.elementsGather, in: 0.5...6, unit: "s")
+        } header: {
+          Text("Five Elements")
+        }
+
+        Section {
+          Toggle("Answer motion", isOn: $settings.answerMotion)
+          slider("Motion speed", value: $settings.motionSpeed, in: 0.25...2, format: .percent.precision(.fractionLength(0)))
+            .disabled(!settings.answerMotion)
+          Toggle("Haptics", isOn: $settings.haptics)
+        } header: {
+          Text("Evaluation")
+        } footer: {
+          Text("Answer motion is the breeze, embers and ripples on a chosen answer.")
+        }
+
+        Section {
+          slider("Tallying time", value: $settings.tallyDuration, in: 0.5...6, unit: "s")
+          slider("Blend threshold", value: $settings.blendThreshold, in: 0.5...0.95, format: .percent.precision(.fractionLength(0)))
+        } header: {
+          Text("Results")
+        } footer: {
+          Text("A second or third dosha is shown as leading when it scores at least this share of the top dosha. Lower values show blended results more often.")
+        }
+
+        Section {
+          Button("Single dosha · Vata") { preview([.vata: 9, .pitta: 3, .kapha: 2]) }
+          Button("Two doshas · Pitta–Kapha") { preview([.vata: 2, .pitta: 6, .kapha: 6]) }
+          Button("Three doshas · Tridoshic") { preview([.vata: 5, .pitta: 5, .kapha: 4]) }
+        } header: {
+          Text("Preview a Result")
+        }
+
+        Section {
+          Button("Clear Saved Progress", role: .destructive) {
+            store.clear()
+          }
+          .disabled(store.saved == nil)
+          Button("Restore Default Settings") {
+            settings.resetToDefaults()
+          }
+        }
+      }
+      .scrollContentBackground(.hidden)
+      .background(Palette.cream)
+      .font(.manrope(16, relativeTo: .body))
+      .navigationTitle("Settings")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done", systemImage: "checkmark") { dismiss() }
+        }
+      }
+    }
+  }
+
+  private func preview(_ scores: [Dosha: Int]) {
+    dismiss()
+    onPreview(Constitution(scores: scores, date: .now))
+  }
+
+  private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, unit: String) -> some View {
+    slider(title, value: value, in: range, label: Text("\(value.wrappedValue, format: .number.precision(.fractionLength(1))) \(unit)"))
+  }
+
+  private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, format: FloatingPointFormatStyle<Double>.Percent) -> some View {
+    slider(title, value: value, in: range, label: Text(value.wrappedValue, format: format))
+  }
+
+  private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, label: Text) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack {
+        Text(title)
+        Spacer()
+        label
+          .foregroundStyle(Palette.softInk)
+          .monospacedDigit()
+      }
+      Slider(value: value, in: range) {
+        Text(title)
+      }
+    }
+  }
+}

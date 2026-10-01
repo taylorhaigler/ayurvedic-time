@@ -7,6 +7,7 @@ struct FiveElementsView: View {
 
   @State private var isFormed = false
   @State private var cycle = 0
+  @Environment(TuningSettings.self) private var settings
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// Each moving piece of an element and the dosha it joins.
@@ -27,7 +28,7 @@ struct FiveElementsView: View {
           let time = context.date.timeIntervalSinceReferenceDate
           ZStack {
             ForEach(Array(Self.pieces.enumerated()), id: \.offset) { index, piece in
-              let float = reduceMotion ? 0 : sin(time * 1.3 + Double(index)) * 5
+              let float = reduceMotion ? 0 : sin(time * 0.8 + Double(index)) * 6
               elementBadge(piece.element, isLabeled: piece.dosha != .kapha || piece.element != .water)
                 .accessibilityHidden(piece.dosha == .kapha && piece.element == .water)
                 .offset(isFormed ? DoshaTrio.center(of: piece.dosha) : CGSize(width: piece.start.width, height: piece.start.height + float))
@@ -65,9 +66,9 @@ struct FiveElementsView: View {
         isFormed = true
         return
       }
-      withAnimation(.smooth(duration: 0.6)) { isFormed = false }
-      try? await Task.sleep(for: .seconds(2.6))
-      withAnimation(.smooth(duration: 1.8)) { isFormed = true }
+      withAnimation(.smooth(duration: 1.0)) { isFormed = false }
+      try? await Task.sleep(for: .seconds(settings.elementsHold))
+      withAnimation(.smooth(duration: settings.elementsGather)) { isFormed = true }
     }
   }
 

@@ -10,6 +10,7 @@ struct ResultView: View {
   @State private var exploring: Dosha?
   @State private var isShowingPrimer = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(TuningSettings.self) private var settings
 
   var body: some View {
     ZStack {
@@ -31,7 +32,7 @@ struct ResultView: View {
       }
     }
     .toolbarBackground(Palette.cream, for: .navigationBar)
-    .sensoryFeedback(.success, trigger: isRevealed)
+    .sensoryFeedback(.success, trigger: isRevealed) { _, _ in settings.haptics }
     .sheet(item: $exploring) { dosha in
       NavigationStack {
         DoshaDetailView(dosha: dosha)
@@ -41,7 +42,7 @@ struct ResultView: View {
       DoshaPrimerView()
     }
     .task {
-      try? await Task.sleep(for: .seconds(reduceMotion ? 0.8 : 1.8))
+      try? await Task.sleep(for: .seconds(reduceMotion ? min(settings.tallyDuration, 0.8) : settings.tallyDuration))
       withAnimation(.smooth(duration: 0.8)) { isRevealed = true }
     }
   }
@@ -151,6 +152,7 @@ private struct StaggeredAppearance: ViewModifier {
   var rise: CGFloat
   @State private var isVisible = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(TuningSettings.self) private var settings
 
   func body(content: Content) -> some View {
     content

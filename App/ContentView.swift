@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
   @Environment(EvaluationStore.self) private var store
   @State private var path: [Route] = []
+  @State private var isShowingSettings = false
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -32,6 +33,12 @@ struct ContentView: View {
       }
     }
     .tint(Palette.accent)
+    .onShake { isShowingSettings = true }
+    .sheet(isPresented: $isShowingSettings) {
+      SettingsView { constitution in
+        path = [.result(constitution)]
+      }
+    }
   }
 }
 

@@ -7,6 +7,9 @@ struct VignetteView: View {
   var isSelected: Bool
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(TuningSettings.self) private var settings
+
+  private var isMoving: Bool { isSelected && settings.answerMotion && !reduceMotion }
 
   var body: some View {
     let dosha = option.dosha
@@ -43,20 +46,22 @@ struct VignetteView: View {
             .position(x: size.width * 0.74, y: size.height * 0.16)
         }
 
-        ElementalMotion(dosha: dosha, isActive: isSelected && !reduceMotion, ink: ink)
+        ElementalMotion(dosha: dosha, isActive: isMoving, speed: settings.motionSpeed, ink: ink)
 
-        TimelineView(.animation(paused: !isSelected || reduceMotion)) { context in
-          let time = context.date.timeIntervalSinceReferenceDate
-          Image(systemName: option.symbol)
+        TimelineView(.animation(paused: !isMoving)) { context in
+          let time = context.date.timeIntervalSinceReferenceDate * settings.motionSpeed
+          Image(systemName: option.symbol.isEmpty ? "circle" : option.symbol)
             .font(.system(size: size.width * 0.3, weight: .ultraLight))
             .foregroundStyle(ink)
+            .opacity(option.symbol.isEmpty ? 0 : 1)
+            .scaleEffect(x: option.symbolScale.width, y: option.symbolScale.height)
             .background {
               Circle()
                 .fill(dosha.color)
                 .frame(width: size.width * 0.34, height: size.width * 0.34)
-                .opacity(option.scene.contains(.rays) || option.scene.contains(.halo) ? 1 : 0)
+                .opacity(!option.symbol.isEmpty && (option.scene.contains(.rays) || option.scene.contains(.halo)) ? 1 : 0)
             }
-            .modifier(SymbolMotion(dosha: dosha, time: isSelected && !reduceMotion ? time : nil))
+            .modifier(SymbolMotion(dosha: dosha, time: isMoving ? time : nil))
             .symbolEffect(.bounce, value: isSelected)
             .position(x: size.width * VignetteLayout.focus.x, y: size.height * VignetteLayout.focus.y)
         }
