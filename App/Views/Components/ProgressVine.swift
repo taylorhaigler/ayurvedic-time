@@ -5,6 +5,8 @@ struct ProgressVine: View {
   var total: Int
   var current: Int
   var isCurrentAnswered: Bool
+  /// When true, every lotus rises in a wave along the waterline.
+  var isCelebrating = false
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -47,6 +49,15 @@ struct ProgressVine: View {
           LotusShape().stroke(Palette.cream, lineWidth: 0.6)
         }
         .frame(width: 19, height: 13)
+        .keyframeAnimator(initialValue: 0.0, trigger: isCelebrating) { lotus, lift in
+          lotus
+            .scaleEffect(1 + lift * 0.4, anchor: .bottom)
+            .offset(y: -lift * 4)
+        } keyframes: { _ in
+          LinearKeyframe(0, duration: Double(index) * 0.06)
+          SpringKeyframe(1, duration: 0.45, spring: .bouncy)
+          SpringKeyframe(0, duration: 0.6, spring: .smooth)
+        }
         .offset(y: -6)
         .transition(.scale(scale: 0.05, anchor: .bottom).combined(with: .opacity))
     } else if index == current {

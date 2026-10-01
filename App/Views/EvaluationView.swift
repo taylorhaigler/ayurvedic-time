@@ -6,6 +6,8 @@ struct EvaluationView: View {
 
   @State private var evaluation: Evaluation
   @State private var direction: Edge = .trailing
+  @State private var isCelebrating = false
+  @State private var isFinale = false
   @Environment(EvaluationStore.self) private var store
   @Environment(\.dismiss) private var dismiss
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -35,7 +37,16 @@ struct EvaluationView: View {
     }
     .toolbarVisibility(.hidden, for: .navigationBar)
     .navigationBarBackButtonHidden()
+    .overlay {
+      if isFinale {
+        finale
+          .transition(.opacity)
+      }
+    }
+    .allowsHitTesting(!isCelebrating)
     .sensoryFeedback(.selection, trigger: evaluation.selection)
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: isCelebrating)
+    .sensoryFeedback(.success, trigger: isFinale)
     .onChange(of: evaluation.snapshot) { _, snapshot in
       store.save(snapshot)
     }
@@ -84,7 +95,8 @@ struct EvaluationView: View {
           ProgressVine(
             total: evaluation.questions.count,
             current: evaluation.index,
-            isCurrentAnswered: evaluation.selection != nil
+            isCurrentAnswered: evaluation.selection != nil,
+            isCelebrating: isCelebrating
           )
         }
       }
@@ -166,10 +178,12 @@ struct EvaluationView: View {
       Spacer()
       Button {
         direction = .trailing
-        withAnimation(.smooth) {
+        if evaluation.isLast {
           if let constitution = evaluation.advance() {
-            onComplete(constitution)
+            playFinale(then: constitution)
           }
+        } else {
+          withAnimation(.smooth) { _ = evaluation.advance() }
         }
       } label: {
         HStack(spacing: 10) {
@@ -190,6 +204,23 @@ struct EvaluationView: View {
     .background(Palette.cream.opacity(0.94).ignoresSafeArea())
   }
 
+  /// The lotus finale: lotuses rise along the waterline, then a large lotus unfolds before the tally.
+  private var finale: some View {
+    FinaleBloom()
+  }
+
+  private func playFinale(then constitution: Constitution) {
+    isCelebrating = true
+    Task {
+      if !reduceMotion {
+        try? await Task.sleep(for: .seconds(1.3))
+        withAnimation(.smooth(duration: 0.6)) { isFinale = true }
+        try? await Task.sleep(for: .seconds(2.6))
+      }
+      onComplete(constitution)
+    }
+  }
+
   private var questionTransition: AnyTransition {
     if reduceMotion { return .opacity }
     let opposite: Edge = direction == .trailing ? .leading : .trailing
@@ -197,5 +228,31 @@ struct EvaluationView: View {
       insertion: .move(edge: direction).combined(with: .opacity),
       removal: .move(edge: opposite).combined(with: .opacity)
     )
+  }
+}
+
+/// A cream veil with a large lotus unfolding at its center.
+private struct FinaleBloom: View {
+  @State private var isOpen = false
+
+  var body: some View {
+    ZStack {
+      Palette.cream.opacity(0.94).ignoresSafeArea()
+      VStack(spacing: 28) {
+        LotusBloom(isOpen: isOpen)
+        Text("Your answers are in bloom")
+          .font(.fraunces(22, .italic, relativeTo: .title3))
+          .foregroundStyle(Palette.accent)
+          .opacity(isOpen ? 1 : 0)
+          .offset(y: isOpen ? 0 : 8)
+          .animation(.smooth(duration: 0.8).delay(0.8), value: isOpen)
+      }
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel("Your answers are in bloom")
+    .task {
+      try? await Task.sleep(for: .seconds(0.5))
+      isOpen = true
+    }
   }
 }

@@ -41,7 +41,7 @@ struct ResultView: View {
       DoshaPrimerView()
     }
     .task {
-      try? await Task.sleep(for: .seconds(reduceMotion ? 0.8 : 2.2))
+      try? await Task.sleep(for: .seconds(reduceMotion ? 0.8 : 1.8))
       withAnimation(.smooth(duration: 0.8)) { isRevealed = true }
     }
   }

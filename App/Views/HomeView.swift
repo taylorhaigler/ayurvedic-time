@@ -40,7 +40,7 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
 
-        DoshaTrio { exploring = $0 }
+        FiveElementsView { exploring = $0 }
           .frame(maxWidth: .infinity)
           .padding(.vertical, 4)
 

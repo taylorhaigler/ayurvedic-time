@@ -43,7 +43,7 @@ struct OptionCard: View {
 
   private var column: some View {
     VStack(spacing: 12) {
-      OptionArtwork(option: option, isSelected: isSelected)
+      VignetteView(option: option, isSelected: isSelected)
         .aspectRatio(0.56, contentMode: .fit)
       Text(option.quality.uppercased())
         .font(.manrope(10, .bold, relativeTo: .caption2))
@@ -65,7 +65,7 @@ struct OptionCard: View {
 
   private var row: some View {
     HStack(spacing: 14) {
-      OptionArtwork(option: option, isSelected: isSelected)
+      VignetteView(option: option, isSelected: isSelected)
         .frame(width: 72, height: 110)
       VStack(alignment: .leading, spacing: 4) {
         Text(option.quality.uppercased())
