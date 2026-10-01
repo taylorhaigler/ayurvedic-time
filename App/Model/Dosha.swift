@@ -57,15 +57,23 @@ enum Dosha: String, CaseIterable, Identifiable, Codable {
     }
   }
 
-  /// A translucent wash of the dosha color. The amount is scaled so that the
-  /// light Vintage and the dark Deep Dive read with similar visual weight.
+  /// A color that reads clearly on top of the full dosha color.
+  var onColor: Color {
+    switch self {
+    case .vata, .kapha: Palette.cream
+    case .pitta: Palette.vintageDeep
+    }
+  }
+
+  /// An opaque wash of the dosha color mixed into cream. The amount is scaled so that
+  /// the light Vintage and the dark Deep Dive read with similar visual weight.
   func tint(_ amount: Double) -> Color {
     let strength = switch self {
-    case .vata: 0.9
-    case .pitta: 2.2
-    case .kapha: 1.5
+    case .vata: 1.3
+    case .pitta: 2.8
+    case .kapha: 2.0
     }
-    return color.opacity(min(amount * strength, 1))
+    return Palette.cream.mix(with: color, by: min(amount * strength, 1))
   }
 
   var profile: DoshaProfile { DoshaProfile.profile(for: self) }

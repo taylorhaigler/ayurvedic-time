@@ -11,7 +11,7 @@ struct DoshaPrimerView: View {
           Eyebrow("The Three Doshas")
           Text("What is a dosha?")
             .font(.fraunces(36, .medium, relativeTo: .largeTitle))
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(Palette.accent)
           Text("Ayurveda sees all of nature as five elements: ether, air, fire, water and earth. In us, they combine into three energies, or doshas, that shape how we look, think and feel.")
             .font(.manrope(16, relativeTo: .body))
             .foregroundStyle(Palette.ink.opacity(0.85))
@@ -62,7 +62,7 @@ private struct DoshaRow: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(dosha.name)
           .font(.fraunces(20, .medium, relativeTo: .title3))
-          .foregroundStyle(Palette.ink)
+          .foregroundStyle(Palette.accent)
         Text("\(dosha.elements) · \(dosha.tagline)")
           .font(.manrope(13, relativeTo: .footnote))
           .foregroundStyle(Palette.softInk)

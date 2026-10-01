@@ -55,7 +55,7 @@ struct ResultView: View {
         VStack(alignment: .leading, spacing: 14) {
           Text(constitution.dominant.count > 1 ? "Your leading doshas" : "Your leading dosha")
             .font(.fraunces(22, .medium, relativeTo: .title2))
-            .foregroundStyle(Palette.ink)
+            .foregroundStyle(Palette.accent)
             .accessibilityAddTraits(.isHeader)
           ForEach(constitution.dominant) { dosha in
             DoshaSummaryCard(dosha: dosha) { exploring = dosha }
@@ -108,7 +108,7 @@ struct ResultView: View {
         Eyebrow("Your Constitution")
         Text(constitution.title)
           .font(.fraunces(46, .medium, relativeTo: .largeTitle))
-          .foregroundStyle(Palette.ink)
+          .foregroundStyle(Palette.accent)
           .multilineTextAlignment(.center)
           .minimumScaleFactor(0.7)
         if constitution.kind == .tridoshic {

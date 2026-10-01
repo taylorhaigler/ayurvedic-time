@@ -8,8 +8,8 @@ enum Palette {
   static let softInk = Color(red: 0.388, green: 0.373, blue: 0.345)
   static let line = Color(red: 0.169, green: 0.165, blue: 0.149).opacity(0.12)
 
-  /// A deepened "Branch" olive used for buttons and app chrome, distinct from the dosha colors.
-  static let accent = Color(red: 0.384, green: 0.353, blue: 0.212)
+  /// A deep gold for headings, icons and buttons.
+  static let accent = Color(red: 0.541, green: 0.392, blue: 0.125)
 
   /// Deep Dive · #2A6B70
   static let deepDive = Color(red: 0.165, green: 0.420, blue: 0.439)

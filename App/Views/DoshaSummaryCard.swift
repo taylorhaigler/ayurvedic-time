@@ -17,7 +17,7 @@ struct DoshaSummaryCard: View {
           VStack(alignment: .leading, spacing: 2) {
             Text(dosha.name)
               .font(.fraunces(22, .medium, relativeTo: .title3))
-              .foregroundStyle(Palette.ink)
+              .foregroundStyle(Palette.accent)
             Text(dosha.elements)
               .font(.manrope(13, relativeTo: .footnote))
               .foregroundStyle(Palette.softInk)

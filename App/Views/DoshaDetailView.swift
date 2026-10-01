@@ -35,7 +35,7 @@ struct DoshaDetailView: View {
         Eyebrow(dosha.elements, color: dosha.deepColor)
         Text(dosha.name)
           .font(.fraunces(40, .medium, relativeTo: .largeTitle))
-          .foregroundStyle(Palette.ink)
+          .foregroundStyle(Palette.accent)
         Text(dosha.tagline)
           .font(.manrope(15, .medium, relativeTo: .subheadline))
           .foregroundStyle(Palette.softInk)
@@ -94,7 +94,7 @@ struct DoshaDetailView: View {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         Text(title)
           .font(.fraunces(20, .medium, relativeTo: .title3))
-          .foregroundStyle(Palette.ink)
+          .foregroundStyle(Palette.accent)
         if let subtitle {
           Text(subtitle)
             .font(.fraunces(15, .italic, relativeTo: .subheadline))

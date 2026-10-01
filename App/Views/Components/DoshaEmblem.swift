@@ -17,15 +17,15 @@ struct DoshaEmblem: View {
       }
       ZStack {
         ArchShape()
-          .fill(dosha.tint(0.18))
+          .fill(LinearGradient(colors: [dosha.color, dosha.color.mix(with: Palette.cream, by: 0.25)], startPoint: .top, endPoint: .bottom))
         ArchShape()
           .stroke(dosha.deepColor.opacity(0.7), lineWidth: 1)
         ArchShape()
-          .stroke(dosha.deepColor.opacity(0.35), lineWidth: 0.75)
+          .stroke(dosha.onColor.opacity(0.5), lineWidth: 0.75)
           .padding(size * 0.07)
         Image(systemName: dosha.symbol)
           .font(.system(size: size * 0.32, weight: .ultraLight))
-          .foregroundStyle(dosha.deepColor)
+          .foregroundStyle(dosha.onColor)
           .offset(y: size * 0.06)
       }
       .frame(width: size, height: size * 1.2)

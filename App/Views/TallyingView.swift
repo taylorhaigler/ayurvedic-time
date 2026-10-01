@@ -11,9 +11,9 @@ struct TallyingView: View {
       ZStack {
         ForEach(Array(Dosha.allCases.enumerated()), id: \.element) { offset, dosha in
           Circle()
-            .fill(dosha.tint(0.55))
+            .fill(dosha.color.opacity(0.9))
             .frame(width: 70, height: 70)
-            .blur(radius: 6)
+            .blur(radius: 1.5)
             .offset(y: isGathered ? -14 : -58)
             .rotationEffect(.degrees(Double(offset) * 120))
         }

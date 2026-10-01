@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A growing vine that sprouts a leaf for every answered question.
+/// A growing vine that blooms a flower for every answered question.
 struct ProgressVine: View {
   var total: Int
   var current: Int
@@ -41,12 +41,20 @@ struct ProgressVine: View {
   private func node(_ index: Int) -> some View {
     let isUp = index.isMultiple(of: 2)
     if index < answered {
-      Image(systemName: "leaf.fill")
-        .font(.system(size: 13))
-        .foregroundStyle(Palette.accent.opacity(index == current ? 1 : 0.75))
-        .rotationEffect(.degrees(isUp ? -25 : 115))
-        .offset(y: isUp ? -6 : 6)
-        .transition(.scale(scale: 0.1, anchor: isUp ? .bottomLeading : .topLeading).combined(with: .opacity))
+      ZStack {
+        BlossomShape()
+          .fill(Palette.accent.opacity(index == current ? 1 : 0.8))
+        Circle()
+          .fill(Palette.cream)
+          .frame(width: 4, height: 4)
+      }
+      .frame(width: 14, height: 14)
+      .offset(y: isUp ? -6 : 6)
+      .transition(
+        .scale(scale: 0.1)
+          .combined(with: .opacity)
+          .combined(with: .modifier(active: SpinModifier(degrees: -90), identity: SpinModifier(degrees: 0)))
+      )
     } else if index == current {
       Circle()
         .strokeBorder(Palette.accent, lineWidth: 1.25)
@@ -62,5 +70,14 @@ struct ProgressVine: View {
         .fill(Palette.accent.opacity(0.3))
         .frame(width: 4, height: 4)
     }
+  }
+}
+
+/// Rotates a blossom as it opens.
+private struct SpinModifier: ViewModifier {
+  var degrees: Double
+
+  func body(content: Content) -> some View {
+    content.rotationEffect(.degrees(degrees))
   }
 }

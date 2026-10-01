@@ -18,7 +18,7 @@ struct ConstitutionBreakdown: View {
               .accessibilityHidden(true)
             Text(dosha.name)
               .font(.fraunces(19, .medium, relativeTo: .headline))
-              .foregroundStyle(Palette.ink)
+              .foregroundStyle(Palette.accent)
             Text(dosha.elements)
               .font(.manrope(13, relativeTo: .footnote))
               .foregroundStyle(Palette.softInk)

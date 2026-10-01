@@ -98,7 +98,7 @@ struct EvaluationView: View {
     return VStack(alignment: .leading, spacing: 22) {
       Text(question.prompt)
         .font(.fraunces(28, relativeTo: .title))
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(Palette.accent)
         .lineSpacing(2)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 4)

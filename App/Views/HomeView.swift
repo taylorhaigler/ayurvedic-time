@@ -27,17 +27,12 @@ struct HomeView: View {
           .frame(maxWidth: .infinity)
           .padding(.vertical, 4)
 
-        HStack(alignment: .firstTextBaseline) {
-          Text("14 questions · about 3 minutes")
-            .font(.manrope(14, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(Palette.softInk)
-          Spacer()
-          Button("What is a dosha?", systemImage: "leaf") {
-            isShowingPrimer = true
-          }
-          .font(.manrope(14, .semibold, relativeTo: .subheadline))
-          .foregroundStyle(Palette.accent)
+        Button("What is a dosha?", systemImage: "leaf") {
+          isShowingPrimer = true
         }
+        .font(.manrope(14, .semibold, relativeTo: .subheadline))
+        .foregroundStyle(Palette.accent)
+        .frame(maxWidth: .infinity)
       }
       .padding(.horizontal, 28)
       .padding(.top, 12)
