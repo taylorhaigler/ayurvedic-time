@@ -37,3 +37,7 @@ node_modules/
 # Build
 build/
 build-*/
+
+# XcodeGen output (regenerate with: xcodegen generate --spec Project.json)
+*.xcodeproj/
+App/Info.plist
