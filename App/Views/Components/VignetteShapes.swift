@@ -224,15 +224,6 @@ struct VignetteStrokes: Shape {
         }
       }
 
-    case .lashes:
-      for lash in 0..<7 {
-        let angle = Double.pi * (1.2 + 0.6 * Double(lash) / 6)
-        let inner = w * 0.26
-        let outer = w * 0.34
-        path.move(to: CGPoint(x: focus.x + cos(angle) * inner, y: focus.y + sin(angle) * inner * 0.62))
-        path.addLine(to: CGPoint(x: focus.x + cos(angle) * outer, y: focus.y + sin(angle) * outer * 0.66))
-      }
-
     case .energyWaves:
       path.move(to: p(0.06, 0.76))
       let peaks: [(Double, Double)] = [(0.18, 0.58), (0.3, 0.86), (0.42, 0.62), (0.54, 0.9), (0.66, 0.56), (0.78, 0.84), (0.94, 0.68)]

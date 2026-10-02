@@ -57,8 +57,6 @@ enum SceneElement: Hashable {
   case wavyStrands
   /// Quick glance lines darting beside an eye.
   case glances
-  /// Soft lashes above a large eye.
-  case lashes
 
   // Rhythms
   /// An energy line that surges and dips.

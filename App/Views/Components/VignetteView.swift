@@ -50,25 +50,71 @@ struct VignetteView: View {
 
         TimelineView(.animation(paused: !isMoving)) { context in
           let time = context.date.timeIntervalSinceReferenceDate * settings.motionSpeed
-          Image(systemName: option.symbol.isEmpty ? "circle" : option.symbol)
-            .font(.system(size: size.width * 0.3, weight: .ultraLight))
-            .foregroundStyle(ink)
-            .opacity(option.symbol.isEmpty ? 0 : 1)
-            .scaleEffect(x: option.symbolScale.width, y: option.symbolScale.height)
-            .background {
-              Circle()
-                .fill(dosha.color)
-                .frame(width: size.width * 0.34, height: size.width * 0.34)
-                .opacity(!option.symbol.isEmpty && (option.scene.contains(.rays) || option.scene.contains(.halo)) ? 1 : 0)
-            }
+          focalArt(in: size, ink: ink)
             .modifier(SymbolMotion(dosha: dosha, time: isMoving ? time : nil))
-            .symbolEffect(.bounce, value: isSelected)
-            .position(x: size.width * VignetteLayout.focus.x, y: size.height * VignetteLayout.focus.y)
         }
       }
     }
     .clipShape(ArchShape())
     .accessibilityHidden(true)
+  }
+
+  /// The tile's color at a given height, so drawings can mask the lines behind them.
+  private func backdrop(at y: Double) -> Color {
+    option.dosha.color.mix(with: Palette.cream, by: (isSelected ? 0.12 : 0.3) * y)
+  }
+
+  private var masksBackground: Bool {
+    option.scene.contains(.rays) || option.scene.contains(.halo)
+  }
+
+  @ViewBuilder
+  private func focalArt(in size: CGSize, ink: Color) -> some View {
+    let focus = CGPoint(x: size.width * VignetteLayout.focus.x, y: size.height * VignetteLayout.focus.y)
+    let line = StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
+    switch option.focal {
+    case .figure(let build):
+      // Standing on the horizon, about half the arch's height.
+      let height = size.height * 0.5
+      ZStack {
+        LineFigureShape(build: build).fill(backdrop(at: 0.6))
+        LineFigureShape(build: build).stroke(ink, style: line)
+      }
+      .frame(width: size.width * 0.9, height: height)
+      .position(x: size.width / 2, y: size.height * 0.82 - height / 2)
+
+    case .eye(let style):
+      let width = size.width * (style == .lively ? 0.42 : style == .intense ? 0.56 : 0.66)
+      let height = width * (style == .soft ? 0.38 : 0.34)
+      ZStack {
+        Ellipse().fill(backdrop(at: 0.42))
+          .opacity(masksBackground ? 1 : 0)
+        LineEyeShape(style: style).stroke(ink, style: line)
+      }
+      .frame(width: width, height: height)
+      .position(focus)
+
+    case .symbol(let name):
+      // Fit every symbol in the same box so wide and tall icons read at a similar size.
+      let box = CGSize(width: size.width * 0.44, height: size.width * 0.34)
+      Image(systemName: name)
+        .resizable()
+        .scaledToFit()
+        .font(.system(size: box.height, weight: .ultraLight))
+        .foregroundStyle(ink)
+        .frame(width: box.width, height: box.height)
+        .background {
+          Circle()
+            .fill(backdrop(at: 0.42))
+            .frame(width: size.width * 0.4, height: size.width * 0.4)
+            .opacity(masksBackground ? 1 : 0)
+        }
+        .symbolEffect(.bounce, value: isSelected)
+        .position(focus)
+
+    case .none:
+      EmptyView()
+    }
   }
 
   private func stars(in size: CGSize, ink: Color) -> some View {

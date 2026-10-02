@@ -81,7 +81,7 @@ struct HomeView: View {
             Text("Welcome back")
               .font(.fraunces(17, .italic, relativeTo: .headline))
               .foregroundStyle(Palette.ink)
-            Text("Paused at question \(saved.index + 1) of \(QuizQuestion.evaluation.count)")
+            Text("Resume question \(saved.index + 1) of \(QuizQuestion.evaluation.count)")
               .font(.manrope(13, relativeTo: .footnote))
               .foregroundStyle(Palette.softInk)
           }

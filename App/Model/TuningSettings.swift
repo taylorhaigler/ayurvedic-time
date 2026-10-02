@@ -9,6 +9,7 @@ final class TuningSettings {
     static let breathDuration = "tuning.breathDuration"
     static let elementsHold = "tuning.elementsHold"
     static let elementsGather = "tuning.elementsGather"
+    static let loopLength = "tuning.loopLength"
     static let tallyDuration = "tuning.tallyDuration"
     static let answerMotion = "tuning.answerMotion"
     static let motionSpeed = "tuning.motionSpeed"
@@ -21,6 +22,7 @@ final class TuningSettings {
     static let breathDuration = 5.0
     static let elementsHold = 3.8
     static let elementsGather = 2.8
+    static let loopLength = 10.0
     static let tallyDuration = 1.8
     static let answerMotion = true
     static let motionSpeed = 1.0
@@ -36,6 +38,8 @@ final class TuningSettings {
   var elementsHold: Double { didSet { save(elementsHold, Key.elementsHold) } }
   /// Seconds the elements take to gather into the doshas.
   var elementsGather: Double { didSet { save(elementsGather, Key.elementsGather) } }
+  /// Seconds for one full loop of the elements gathering and parting.
+  var loopLength: Double { didSet { save(loopLength, Key.loopLength) } }
   /// Seconds "Tallying your answers…" shows before the result.
   var tallyDuration: Double { didSet { save(tallyDuration, Key.tallyDuration) } }
   /// Whether chosen answers play their breeze, embers or ripples.
@@ -59,6 +63,7 @@ final class TuningSettings {
     breathDuration = double(Key.breathDuration, Default.breathDuration)
     elementsHold = double(Key.elementsHold, Default.elementsHold)
     elementsGather = double(Key.elementsGather, Default.elementsGather)
+    loopLength = double(Key.loopLength, Default.loopLength)
     tallyDuration = double(Key.tallyDuration, Default.tallyDuration)
     answerMotion = bool(Key.answerMotion, Default.answerMotion)
     motionSpeed = double(Key.motionSpeed, Default.motionSpeed)
@@ -71,6 +76,7 @@ final class TuningSettings {
     breathDuration = Default.breathDuration
     elementsHold = Default.elementsHold
     elementsGather = Default.elementsGather
+    loopLength = Default.loopLength
     tallyDuration = Default.tallyDuration
     answerMotion = Default.answerMotion
     motionSpeed = Default.motionSpeed

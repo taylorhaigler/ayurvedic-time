@@ -6,7 +6,6 @@ struct FiveElementsView: View {
   var onSelect: (Dosha) -> Void
 
   @State private var isFormed = false
-  @State private var cycle = 0
   @Environment(TuningSettings.self) private var settings
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -42,35 +41,32 @@ struct FiveElementsView: View {
       }
       .frame(width: 320, height: 310)
 
-      HStack(spacing: 8) {
-        Text(isFormed ? "…weave together into three doshas." : "Five elements: ether, air, fire, water, earth…")
-          .font(.fraunces(15, .italic, relativeTo: .subheadline))
-          .foregroundStyle(Palette.softInk)
-          .contentTransition(.opacity)
-        if isFormed && !reduceMotion {
-          Button("Replay", systemImage: "arrow.counterclockwise") {
-            cycle += 1
-          }
-          .labelStyle(.iconOnly)
-          .font(.system(size: 13, weight: .semibold))
-          .foregroundStyle(Palette.accent)
-          .frame(width: 32, height: 32)
-          .contentShape(.rect)
-          .transition(.opacity)
-        }
-      }
+      Text(isFormed ? "…weave together into three doshas." : "Five elements: ether, air, fire, water, earth…")
+        .font(.fraunces(15, .italic, relativeTo: .subheadline))
+        .foregroundStyle(Palette.softInk)
+        .contentTransition(.opacity)
       .frame(minHeight: 32)
     }
-    .task(id: cycle) {
+    .task {
       if reduceMotion {
         isFormed = true
         return
       }
-      withAnimation(.smooth(duration: 1.0)) { isFormed = false }
-      try? await Task.sleep(for: .seconds(settings.elementsHold))
-      withAnimation(.smooth(duration: settings.elementsGather)) { isFormed = true }
+      // Float, gather, rest as doshas, then drift apart and begin again.
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(settings.elementsHold))
+        withAnimation(.smooth(duration: settings.elementsGather)) { isFormed = true }
+        let rest = max(settings.loopLength - settings.elementsHold - settings.elementsGather - Self.disperse, 1)
+        try? await Task.sleep(for: .seconds(settings.elementsGather + rest))
+        guard !Task.isCancelled else { return }
+        withAnimation(.smooth(duration: Self.disperse)) { isFormed = false }
+        try? await Task.sleep(for: .seconds(Self.disperse))
+      }
     }
   }
+
+  /// Seconds the doshas take to drift back apart into elements.
+  private static let disperse = 1.6
 
   private func elementBadge(_ element: Element, isLabeled: Bool) -> some View {
     VStack(spacing: 6) {

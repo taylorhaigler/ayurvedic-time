@@ -22,6 +22,7 @@ struct SettingsView: View {
         Section {
           slider("Float before gathering", value: $settings.elementsHold, in: 1...10, unit: "s")
           slider("Gathering time", value: $settings.elementsGather, in: 0.5...6, unit: "s")
+          slider("Loop length", value: $settings.loopLength, in: 6...20, unit: "s")
         } header: {
           Text("Five Elements")
         }
