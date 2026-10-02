@@ -64,13 +64,20 @@ struct DoshaTrio: View {
             .opacity(0.92)
             .scaleEffect(0.86 + breath * 0.22)
           ripple(dosha)
-          VStack(spacing: 2) {
+          // Kept within the orb: the tagline wraps onto two short lines instead of spilling past the edge.
+          VStack(spacing: 3) {
             Text(dosha.name)
               .font(.fraunces(26, relativeTo: .title2))
+              .lineLimit(1)
+              .minimumScaleFactor(0.8)
             Text(dosha.tagline)
               .font(.manrope(10, .semibold, relativeTo: .caption2))
+              .multilineTextAlignment(.center)
+              .lineLimit(2)
+              .minimumScaleFactor(0.85)
               .opacity(0.85)
           }
+          .frame(width: 96)
           .foregroundStyle(Palette.ink)
           .scaleEffect(0.96 + breath * 0.06)
         }
