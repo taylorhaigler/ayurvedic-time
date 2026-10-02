@@ -96,16 +96,15 @@ struct HomeView: View {
             Text("Resume question \(saved.index + 1) of \(QuizQuestion.evaluation.count)")
               .font(.manrope(13, relativeTo: .footnote))
               .foregroundStyle(Palette.softInk)
+            Button("Start over", action: onBegin)
+              .font(.manrope(14, .semibold, relativeTo: .subheadline))
+              .foregroundStyle(Palette.accent)
+              .padding(.top, 6)
           }
           Spacer()
           Button("Continue", action: onResume)
             .buttonStyle(SoftButtonStyle(prominent: true))
         }
-        Button("Start over", action: onBegin)
-          .font(.manrope(14, .semibold, relativeTo: .subheadline))
-          .foregroundStyle(Palette.accent)
-          // Inset slightly so it sits between the Continue label's end and the button's edge.
-          .padding(.trailing, 12)
       } else {
         Button("Begin", action: onBegin)
           .buttonStyle(SoftButtonStyle())

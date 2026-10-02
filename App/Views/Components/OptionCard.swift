@@ -41,16 +41,16 @@ struct OptionCard: View {
   }
 
   private var column: some View {
-    VStack(spacing: 9) {
+    VStack(spacing: 12) {
       VignetteView(option: option, isSelected: isSelected)
-        .aspectRatio(0.64, contentMode: .fit)
+        .aspectRatio(0.52, contentMode: .fit)
       Text(option.quality.uppercased())
         .font(.manrope(10, .bold, relativeTo: .caption2))
         .tracking(1.2)
         .foregroundStyle(option.dosha.deepColor)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .padding(.top, 3)
+        .padding(.top, 6)
       Text(option.title)
         .font(.fraunces(15, relativeTo: .subheadline))
         .foregroundStyle(Palette.ink.opacity(0.85))
