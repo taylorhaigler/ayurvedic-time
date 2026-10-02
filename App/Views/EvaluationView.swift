@@ -28,7 +28,6 @@ struct EvaluationView: View {
             .id(evaluation.current.id)
             .transition(.identity)
             .opacity(isQuestionVisible ? 1 : 0)
-            .offset(y: isQuestionVisible ? 0 : 6)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
@@ -209,7 +208,7 @@ struct EvaluationView: View {
   }
 
   /// Moves between questions gently: the current one fades softly away, the next is put in place
-  /// while hidden (so nothing shifts or overlaps), and then it eases into view.
+  /// while hidden (so nothing shifts or overlaps), and then it fades into view without moving.
   private func turn(_ change: @escaping () -> Void) {
     guard !isTurning else { return }
     if reduceMotion {
@@ -220,9 +219,13 @@ struct EvaluationView: View {
     withAnimation(.easeIn(duration: 0.3)) { isQuestionVisible = false }
     Task {
       try? await Task.sleep(for: .milliseconds(320))
-      withAnimation(.easeInOut(duration: 0.45)) { change() }
-      withAnimation(.easeOut(duration: 0.55)) { isQuestionVisible = true }
-      try? await Task.sleep(for: .milliseconds(550))
+      // Swap instantly while hidden, so the new question is already settled when it appears.
+      var instant = Transaction()
+      instant.disablesAnimations = true
+      withTransaction(instant) { change() }
+      try? await Task.sleep(for: .milliseconds(40))
+      withAnimation(.easeInOut(duration: 0.6)) { isQuestionVisible = true }
+      try? await Task.sleep(for: .milliseconds(600))
       isTurning = false
     }
   }
