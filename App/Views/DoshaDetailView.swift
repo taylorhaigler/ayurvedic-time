@@ -50,7 +50,16 @@ struct DoshaDetailView: View {
         .lineSpacing(4)
 
       section("Qualities", subtitle: "Gunas") {
-        chips(profile.qualities)
+        VStack(alignment: .leading, spacing: 8) {
+          FlowLayout(spacing: 8) {
+            ForEach(profile.qualities, id: \.self) { quality in
+              QualityChip(quality: quality, dosha: dosha)
+            }
+          }
+          Text("Tap a quality to see what it means.")
+            .font(.manrope(12, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
+        }
       }
       section("In the body") {
         bullets(profile.body)

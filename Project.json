@@ -34,7 +34,8 @@
             "Manrope-Medium.ttf",
             "Manrope-SemiBold.ttf",
             "Manrope-Bold.ttf"
-          ]
+          ],
+          "NSPhotoLibraryAddUsageDescription": "Save your Prana keepsake card to your photo library."
         }
       },
       "platform": "iOS",

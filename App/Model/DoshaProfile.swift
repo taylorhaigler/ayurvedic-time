@@ -2,8 +2,14 @@ import Foundation
 
 /// Educational content describing a dosha's qualities and how to balance it.
 struct DoshaProfile {
+  /// One of the gunas (qualities) that characterize a dosha, with a short explanation.
+  struct Quality: Hashable {
+    var name: String
+    var meaning: String
+  }
+
   var summary: String
-  var qualities: [String]
+  var qualities: [Quality]
   var body: [String]
   var mind: [String]
   var strengths: [String]
@@ -24,7 +30,14 @@ extension DoshaProfile {
 
   private static let vata = DoshaProfile(
     summary: "Vata is the energy of movement. Like the wind, it is light, quick and ever-changing, carrying breath, circulation and the flow of thought. When you are mostly Vata, you are light, creative and full of ideas.",
-    qualities: ["Light", "Dry", "Cool", "Mobile", "Subtle", "Rough"],
+    qualities: [
+      Quality(name: "Light", meaning: "Quick to start, quick to tire, easy to lift."),
+      Quality(name: "Dry", meaning: "Craves moisture in skin, joints and digestion."),
+      Quality(name: "Cool", meaning: "Runs chilly; warmth brings comfort."),
+      Quality(name: "Mobile", meaning: "Always in motion, in body and in thought."),
+      Quality(name: "Subtle", meaning: "Sensitive to what is felt but unseen."),
+      Quality(name: "Rough", meaning: "Prone to dryness, cracking and unevenness."),
+    ],
     body: [
       "A slender, light frame with delicate bones",
       "Dry skin and hair that crave moisture",
@@ -58,7 +71,14 @@ extension DoshaProfile {
 
   private static let pitta = DoshaProfile(
     summary: "Pitta is the energy of transformation. Like fire, it is warm, sharp and bright, governing digestion, metabolism and understanding. When you are mostly Pitta, you are passionate, focused and a natural leader.",
-    qualities: ["Hot", "Sharp", "Light", "Oily", "Intense", "Spreading"],
+    qualities: [
+      Quality(name: "Hot", meaning: "Warm in body, strong in appetite and temper."),
+      Quality(name: "Sharp", meaning: "A keen mind and penetrating focus."),
+      Quality(name: "Light", meaning: "Bright and quick, never weighed down for long."),
+      Quality(name: "Oily", meaning: "Soft, supple skin that can tend to shine."),
+      Quality(name: "Intense", meaning: "Feels and acts with full force."),
+      Quality(name: "Spreading", meaning: "Heat and ideas that radiate outward."),
+    ],
     body: [
       "A medium, well-proportioned build",
       "Warm, soft skin that may flush or freckle",
@@ -92,7 +112,14 @@ extension DoshaProfile {
 
   private static let kapha = DoshaProfile(
     summary: "Kapha is the energy of structure. Like the earth, it is steady, soft and enduring, holding the body together and giving it strength. When you are mostly Kapha, you are calm, kind and strong from within.",
-    qualities: ["Heavy", "Slow", "Cool", "Smooth", "Stable", "Soft"],
+    qualities: [
+      Quality(name: "Heavy", meaning: "Grounded, solid and deeply rooted."),
+      Quality(name: "Slow", meaning: "Unhurried and deliberate in all things."),
+      Quality(name: "Cool", meaning: "Calm and moist, like the earth after rain."),
+      Quality(name: "Smooth", meaning: "Soft skin and an easygoing nature."),
+      Quality(name: "Stable", meaning: "Steady and consistent, hard to unsettle."),
+      Quality(name: "Soft", meaning: "Gentle, tender and nurturing."),
+    ],
     body: [
       "A strong, sturdy, well-built frame",
       "Smooth, thick skin and lustrous hair",

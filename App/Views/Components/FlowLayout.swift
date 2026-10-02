@@ -16,12 +16,19 @@ struct FlowLayout: Layout {
     for row in arrange(subviews: subviews, width: bounds.width) {
       var x = bounds.minX
       for index in row.indices {
-        let size = subviews[index].sizeThatFits(.unspecified)
+        let size = fittedSize(subviews[index], width: bounds.width)
         subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
         x += size.width + spacing
       }
       y += row.height + spacing
     }
+  }
+
+  /// A subview's natural size, wrapped to the available width when it would overflow.
+  private func fittedSize(_ subview: LayoutSubview, width: CGFloat) -> CGSize {
+    let ideal = subview.sizeThatFits(.unspecified)
+    guard width.isFinite, ideal.width > width else { return ideal }
+    return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
   }
 
   private struct Row {
@@ -33,7 +40,7 @@ struct FlowLayout: Layout {
   private func arrange(subviews: Subviews, width: CGFloat) -> [Row] {
     var rows: [Row] = [Row()]
     for index in subviews.indices {
-      let size = subviews[index].sizeThatFits(.unspecified)
+      let size = fittedSize(subviews[index], width: width)
       let needed = rows[rows.count - 1].indices.isEmpty ? size.width : rows[rows.count - 1].width + spacing + size.width
       if needed > width, !rows[rows.count - 1].indices.isEmpty {
         rows.append(Row())

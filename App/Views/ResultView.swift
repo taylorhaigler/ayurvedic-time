@@ -9,6 +9,8 @@ struct ResultView: View {
   @State private var isRevealed = false
   @State private var exploring: Dosha?
   @State private var isShowingPrimer = false
+  @State private var merges: [Dosha: Int] = [:]
+  @State private var keepsake: Image?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(TuningSettings.self) private var settings
 
@@ -33,6 +35,7 @@ struct ResultView: View {
     }
     .toolbarBackground(Palette.cream, for: .navigationBar)
     .sensoryFeedback(.success, trigger: isRevealed) { _, _ in settings.haptics }
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: merges) { _, _ in settings.haptics }
     .sheet(item: $exploring) { dosha in
       NavigationStack {
         DoshaDetailView(dosha: dosha)
@@ -98,6 +101,19 @@ struct ResultView: View {
         HStack(alignment: .bottom, spacing: 12) {
           ForEach(Array(constitution.dominant.enumerated()), id: \.element) { offset, dosha in
             DoshaEmblem(dosha: dosha, size: emblemSize, twinkles: true, isAlive: true)
+              // A soft swell as the elements merge into the arch.
+              .keyframeAnimator(initialValue: 1.0, trigger: merges[dosha, default: 0]) { emblem, scale in
+                emblem.scaleEffect(scale, anchor: .bottom)
+              } keyframes: { _ in
+                SpringKeyframe(1.07, duration: 0.25, spring: .snappy)
+                SpringKeyframe(1, duration: 0.6, spring: .bouncy)
+              }
+              .overlay {
+                ElementOrbit(dosha: dosha, radius: emblemSize * 0.72, delay: 0.9 + Double(offset) * 0.3) {
+                  merges[dosha, default: 0] += 1
+                }
+                .offset(y: emblemSize * 0.08)
+              }
               .staggeredAppearance(order: Double(offset) * 0.5, rise: 24)
           }
         }
@@ -123,11 +139,35 @@ struct ResultView: View {
           .multilineTextAlignment(.center)
           .lineSpacing(3)
           .fixedSize(horizontal: false, vertical: true)
+        if keepsake != nil {
+          Label("Press and hold to save a keepsake", systemImage: "hand.tap")
+            .font(.manrope(12, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
+            .padding(.top, 4)
+        }
       }
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
       .staggeredAppearance(order: 1)
+    }
+    .contentShape(.rect)
+    .contextMenu {
+      if let keepsake {
+        ShareLink(
+          item: keepsake,
+          preview: SharePreview("My Prana constitution: \(constitution.title)", image: keepsake)
+        ) {
+          Label("Share Keepsake", systemImage: "square.and.arrow.up")
+        }
+      }
+    } preview: {
+      KeepsakeCard(constitution: constitution)
+    }
+    .task {
+      if let image = KeepsakeCard.image(for: constitution) {
+        keepsake = Image(uiImage: image)
+      }
     }
   }
 
