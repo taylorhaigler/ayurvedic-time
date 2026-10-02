@@ -96,7 +96,10 @@ struct HomeView: View {
             Text("Resume question \(saved.index + 1) of \(QuizQuestion.evaluation.count)")
               .font(.manrope(13, relativeTo: .footnote))
               .foregroundStyle(Palette.softInk)
-            Button("Start over", action: onBegin)
+            // Clears the saved progress but stays here, so Begin can be pressed when ready.
+            Button("Start over") {
+              withAnimation(.smooth) { store.clear() }
+            }
               .font(.manrope(14, .semibold, relativeTo: .subheadline))
               .foregroundStyle(Palette.accent)
               .padding(.top, 6)

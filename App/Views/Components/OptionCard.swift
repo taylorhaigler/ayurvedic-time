@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// A selectable answer card, shown as a tall column (or a row at accessibility text sizes).
 struct OptionCard: View {
@@ -6,6 +7,8 @@ struct OptionCard: View {
   var isSelected: Bool
   var layout: Layout
   var action: () -> Void
+
+  @State private var columnWidth: CGFloat = 0
 
   enum Layout {
     case column
@@ -52,7 +55,7 @@ struct OptionCard: View {
         .minimumScaleFactor(0.8)
         .padding(.top, 6)
       Text(option.title)
-        .font(.fraunces(15, relativeTo: .subheadline))
+        .font(.fraunces(titleSize, relativeTo: .subheadline))
         .foregroundStyle(Palette.ink.opacity(0.85))
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -60,6 +63,24 @@ struct OptionCard: View {
       radio
         .padding(.bottom, 8)
     }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth = $0 }
+  }
+
+  /// The largest title size (up to the design's 15 pt) at which every word fits on its own line,
+  /// so long words like "overthinking" are never split across lines in narrow columns.
+  private var titleSize: CGFloat {
+    let base: CGFloat = 15
+    guard columnWidth > 0 else { return base }
+    let words = option.title.split(separator: " ").map(String.init)
+    var size = base
+    while size > 10 {
+      let points = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: size * LayoutScale.factor)
+      guard let font = UIFont(name: Font.FrauncesWeight.regular.rawValue, size: points) else { return base }
+      let widest = words.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+      if widest <= columnWidth - 2 { return size }
+      size -= 0.5
+    }
+    return size
   }
 
   private var row: some View {

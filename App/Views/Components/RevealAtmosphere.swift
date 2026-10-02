@@ -65,8 +65,8 @@ struct RevealAtmosphere: View {
       case .pitta: 3.2
       case .kapha: 4.0
       }
-    case 2: 4.9
-    default: 5.6
+    case 2: 4.4
+    default: 4.6
     }
   }
 
@@ -77,9 +77,14 @@ struct RevealAtmosphere: View {
         let overall = elapsed / duration
         if overall < 1 {
           Canvas { canvas, size in
-            // A light touch: the elements pass like a breath over the page, not a storm.
-            // Blends carry more elements, so each is drawn more faintly.
-            canvas.opacity = doshas.count >= 3 ? 0.22 : doshas.count == 2 ? 0.34 : 0.42
+            // Blended results share one soft wash rather than separate passes.
+            if doshas.count > 1 {
+              canvas.opacity = 0.5
+              drawBlend(in: &canvas, size: size, progress: overall, time: elapsed)
+              return
+            }
+            // A light touch: the element passes like a breath over the page.
+            canvas.opacity = 0.3
             for layer in layers {
               let progress = (overall - layer.start) / (layer.end - layer.start)
               guard progress > 0, progress < 1 else { continue }
@@ -107,6 +112,56 @@ struct RevealAtmosphere: View {
       .task {
         try? await Task.sleep(for: .seconds(duration))
         isFinished = true
+      }
+    }
+  }
+
+  // MARK: Blends — one shared wash
+
+  /// A single soft wash rising through the page, tinted across with each leading dosha's colour,
+  /// carrying a few small signs of each element along its edge: curls of air, sparks, droplets.
+  private func drawBlend(in canvas: inout GraphicsContext, size: CGSize, progress: Double, time: Double) {
+    let w = size.width
+    let h = size.height
+    let eased = 1 - pow(1 - progress, 2)
+    let front = h * (1.05 - 1.25 * eased)
+    let fade = progress < 0.7 ? 1 : (1 - progress) / 0.3
+    let band = CGRect(x: 0, y: front, width: w, height: 170)
+    let colors = doshas
+
+    canvas.drawLayer { layer in
+      layer.fill(Path(band), with: .linearGradient(
+        Gradient(colors: colors.map { $0.color.opacity(0.45 * fade) }),
+        startPoint: CGPoint(x: 0, y: 0),
+        endPoint: CGPoint(x: w, y: 0)
+      ))
+      layer.blendMode = .destinationIn
+      layer.fill(Path(band), with: .linearGradient(
+        Gradient(colors: [.black, .clear]),
+        startPoint: CGPoint(x: 0, y: front),
+        endPoint: CGPoint(x: 0, y: front + 170)
+      ))
+    }
+
+    for index in 0..<18 {
+      let dosha = doshas[index % doshas.count]
+      let x = (Double(index) + 0.5) / 18 * w + sin(time * 1.2 + Double(index)) * 6
+      let rise = (time * 0.55 + Double(index) * 0.37).truncatingRemainder(dividingBy: 1)
+      let y = front - 8 - rise * 56
+      let ink = dosha.deepColor.opacity(0.5 * (1 - rise) * fade)
+      switch dosha {
+      case .vata:
+        var curl = Path()
+        curl.addArc(center: CGPoint(x: x, y: y), radius: 5, startAngle: .degrees(200), endAngle: .degrees(470), clockwise: false)
+        canvas.stroke(curl, with: .color(ink), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+      case .pitta:
+        canvas.fill(Path(ellipseIn: CGRect(x: x - 1.6, y: y - 1.6, width: 3.2, height: 3.2)), with: .color(ink))
+      case .kapha:
+        var drop = Path()
+        drop.move(to: CGPoint(x: x, y: y - 4))
+        drop.addQuadCurve(to: CGPoint(x: x, y: y + 2.5), control: CGPoint(x: x + 4, y: y + 1))
+        drop.addQuadCurve(to: CGPoint(x: x, y: y - 4), control: CGPoint(x: x - 4, y: y + 1))
+        canvas.stroke(drop, with: .color(ink), style: StrokeStyle(lineWidth: 1))
       }
     }
   }

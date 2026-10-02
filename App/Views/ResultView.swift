@@ -60,7 +60,7 @@ struct ResultView: View {
       VStack(alignment: .leading, spacing: 28) {
         header
         ConstitutionBreakdown(constitution: constitution)
-          .doshaAppearance(lead, order: 2)
+          .doshaAppearance(entrance, order: 2)
         VStack(alignment: .leading, spacing: 14) {
           Text(constitution.dominant.count > 1 ? "Your leading doshas" : "Your leading dosha")
             .font(.fraunces(22, .medium, relativeTo: .title2))
@@ -70,7 +70,7 @@ struct ResultView: View {
             DoshaSummaryCard(dosha: dosha) { exploring = dosha }
           }
         }
-        .doshaAppearance(lead, order: 3)
+        .doshaAppearance(entrance, order: 3)
 
         Button("Learn about all three doshas", systemImage: "leaf") {
           isShowingPrimer = true
@@ -78,7 +78,7 @@ struct ResultView: View {
         .font(.manrope(15, .semibold, relativeTo: .subheadline))
         .foregroundStyle(Palette.accent)
         .frame(maxWidth: .infinity)
-        .doshaAppearance(lead, order: 4)
+        .doshaAppearance(entrance, order: 4)
 
         Button(action: onRetake) {
           Text("Retake Evaluation")
@@ -114,7 +114,7 @@ struct ResultView: View {
                 }
                 .offset(y: emblemSize * 0.08)
               }
-              .doshaAppearance(dosha, order: Double(offset) * 0.5)
+              .doshaAppearance(constitution.dominant.count > 1 ? nil : dosha, order: Double(offset) * 0.5)
           }
         }
       }
@@ -149,7 +149,7 @@ struct ResultView: View {
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
-      .doshaAppearance(lead, order: 1)
+      .doshaAppearance(entrance, order: 1)
     }
     .contentShape(.rect)
     .contextMenu {
@@ -174,6 +174,9 @@ struct ResultView: View {
   /// The leading dosha, whose element sets how the result arrives.
   private var lead: Dosha { constitution.dominant.first ?? .vata }
 
+  /// A single dosha arrives in its element's style; blends share one gentle, unified rise.
+  private var entrance: Dosha? { constitution.dominant.count > 1 ? nil : lead }
+
   private var emblemSize: CGFloat {
     switch constitution.dominant.count {
     case 3: LayoutScale.of(60)
@@ -186,13 +189,14 @@ struct ResultView: View {
 private extension View {
   /// Brings content in the way its dosha moves: blown in on the air, burning in like a flame,
   /// or arriving like a wave of water. One gentle step after another.
-  func doshaAppearance(_ dosha: Dosha, order: Double) -> some View {
+  func doshaAppearance(_ dosha: Dosha?, order: Double) -> some View {
     modifier(DoshaAppearance(dosha: dosha, order: order))
   }
 }
 
 private struct DoshaAppearance: ViewModifier {
-  var dosha: Dosha
+  /// The element style to arrive in, or nil for a shared, gentle rise.
+  var dosha: Dosha?
   var order: Double
   @State private var progress = 0.0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -201,8 +205,13 @@ private struct DoshaAppearance: ViewModifier {
     Group {
       if reduceMotion {
         content.opacity(progress)
-      } else {
+      } else if let dosha {
         content.modifier(DoshaEntrance(dosha: dosha, progress: progress))
+      } else {
+        content
+          .opacity(progress)
+          .blur(radius: 3 * (1 - progress))
+          .offset(y: 12 * (1 - progress))
       }
     }
     .onAppear {
@@ -214,6 +223,7 @@ private struct DoshaAppearance: ViewModifier {
 
   private var animation: Animation {
     if reduceMotion { return .smooth(duration: 0.6) }
+    guard let dosha else { return .easeOut(duration: 1.8) }
     switch dosha {
     case .vata: return .easeOut(duration: 2.0)
     case .pitta: return .easeInOut(duration: 2.0)
@@ -240,11 +250,11 @@ private struct DoshaEntrance: ViewModifier, Animatable {
       // Swept in from the side on a strong gust, tumbling and fluttering before it settles.
       content
         .opacity(min(1, p * 1.8))
-        .blur(radius: 5 * rest)
-        .rotationEffect(.degrees(-4 * rest * cos(p * 2.5 * .pi)), anchor: .leading)
+        .blur(radius: 3 * rest)
+        .rotationEffect(.degrees(-2 * rest * cos(p * 2.5 * .pi)), anchor: .leading)
         .offset(
-          x: -48 * pow(rest, 2) + 5 * sin(p * 2 * .pi) * rest,
-          y: -8 * sin(p * .pi) * rest
+          x: -26 * pow(rest, 2) + 3 * sin(p * 2 * .pi) * rest,
+          y: -4 * sin(p * .pi) * rest
         )
 
     case .pitta:
@@ -264,7 +274,7 @@ private struct DoshaEntrance: ViewModifier, Animatable {
             startPoint: .bottom,
             endPoint: .top
           )
-          .opacity(rest > 0 ? 0.45 : 0)
+          .opacity(rest > 0 ? 0.28 : 0)
           .blendMode(.sourceAtop)
         }
         .compositingGroup()
@@ -300,7 +310,7 @@ private struct DoshaEntrance: ViewModifier, Animatable {
             startPoint: .leading,
             endPoint: .trailing
           )
-          .opacity(rest > 0 ? 0.4 : 0)
+          .opacity(rest > 0 ? 0.24 : 0)
           .blendMode(.sourceAtop)
         }
         .compositingGroup()
