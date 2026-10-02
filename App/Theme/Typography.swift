@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Fraunces for display and headings, Manrope for body copy.
-/// Both scale with Dynamic Type relative to a system text style.
+/// Both scale with Dynamic Type relative to a system text style, and with the screen size.
 extension Font {
   enum FrauncesWeight: String {
     case regular = "Fraunces-Regular"
@@ -18,11 +18,11 @@ extension Font {
   }
 
   static func fraunces(_ size: CGFloat, _ weight: FrauncesWeight = .regular, relativeTo style: TextStyle = .body) -> Font {
-    .custom(weight.rawValue, size: size, relativeTo: style)
+    .custom(weight.rawValue, size: size * LayoutScale.factor, relativeTo: style)
   }
 
   static func manrope(_ size: CGFloat, _ weight: ManropeWeight = .regular, relativeTo style: TextStyle = .body) -> Font {
-    .custom(weight.rawValue, size: size, relativeTo: style)
+    .custom(weight.rawValue, size: size * LayoutScale.factor, relativeTo: style)
   }
 
   /// Small, widely tracked uppercase labels like "DOSHA EVALUATION".

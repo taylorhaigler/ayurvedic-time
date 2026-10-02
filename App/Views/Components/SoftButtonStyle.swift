@@ -11,9 +11,9 @@ struct SoftButtonStyle: ButtonStyle {
       .tracking(1.2)
       .textCase(.uppercase)
       .foregroundStyle(prominent ? Palette.cream : Palette.accent)
-      .padding(.horizontal, 24)
-      .padding(.vertical, 16)
-      .frame(minHeight: 52)
+      .padding(.horizontal, LayoutScale.of(24))
+      .padding(.vertical, LayoutScale.of(16))
+      .frame(minHeight: LayoutScale.of(52))
       .background {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
           .fill(prominent ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.parchment))

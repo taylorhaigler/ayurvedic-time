@@ -97,7 +97,7 @@ struct ResultView: View {
       ZStack(alignment: .bottom) {
         NestedArches(count: 8, spacing: 9)
           .stroke((constitution.dominant.first ?? .vata).deepColor.opacity(0.14), lineWidth: 1)
-          .frame(width: 280, height: 170)
+          .frame(width: LayoutScale.of(280), height: LayoutScale.of(170))
         HStack(alignment: .bottom, spacing: 12) {
           ForEach(Array(constitution.dominant.enumerated()), id: \.element) { offset, dosha in
             DoshaEmblem(dosha: dosha, size: emblemSize, twinkles: true, isAlive: true)
@@ -176,9 +176,9 @@ struct ResultView: View {
 
   private var emblemSize: CGFloat {
     switch constitution.dominant.count {
-    case 3: 60
-    case 2: 76
-    default: 96
+    case 3: LayoutScale.of(60)
+    case 2: LayoutScale.of(76)
+    default: LayoutScale.of(96)
     }
   }
 }

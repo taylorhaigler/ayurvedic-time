@@ -42,7 +42,10 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
 
+        // The elements and their caption scale with the screen, keeping their designed proportions.
         FiveElementsView { exploring = $0 }
+          .scaleEffect(LayoutScale.factor, anchor: .top)
+          .frame(height: 348 * LayoutScale.factor, alignment: .top)
           .frame(maxWidth: .infinity)
           .padding(.vertical, isCompact ? -6 : 4)
 
