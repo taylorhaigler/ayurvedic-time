@@ -18,16 +18,29 @@ struct EvaluationView: View {
   }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
-        header
-        questionContent
-          .id(evaluation.current.id)
-          .transition(questionTransition)
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 18) {
+          header
+          questionContent
+            .id(evaluation.current.id)
+            .transition(questionTransition)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .padding(.horizontal, 20)
-      .padding(.bottom, 24)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      // Keep the chosen answer's description in view above the Continue button.
+      .onChange(of: evaluation.selection) { _, selection in
+        guard selection != nil else { return }
+        Task {
+          try? await Task.sleep(for: .milliseconds(120))
+          withAnimation(.smooth) { proxy.scrollTo(Self.calloutAnchor, anchor: .bottom) }
+        }
+      }
+      .onChange(of: evaluation.index) {
+        proxy.scrollTo(Self.topAnchor, anchor: .top)
+      }
     }
     .scrollBounceBehavior(.basedOnSize)
     .background(Palette.cream.ignoresSafeArea())
@@ -42,10 +55,14 @@ struct EvaluationView: View {
     }
   }
 
+  private static let calloutAnchor = "callout"
+  private static let topAnchor = "top"
+
   private var header: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
         Eyebrow("What is my Dosha?")
+          .id(Self.topAnchor)
         Spacer()
         Button("Save and Exit", systemImage: "xmark") {
           dismiss()
@@ -99,9 +116,9 @@ struct EvaluationView: View {
     let question = evaluation.current
     let layout: OptionCard.Layout = dynamicTypeSize.isAccessibilitySize ? .row : .column
 
-    return VStack(alignment: .leading, spacing: 22) {
+    return VStack(alignment: .leading, spacing: 18) {
       Text(question.prompt)
-        .font(.fraunces(28, relativeTo: .title))
+        .font(.fraunces(25, relativeTo: .title))
         .foregroundStyle(Palette.accent)
         .lineSpacing(2)
         .fixedSize(horizontal: false, vertical: true)
@@ -123,6 +140,9 @@ struct EvaluationView: View {
           .id(option.dosha)
           .transition(.opacity.combined(with: .offset(y: -8)))
       }
+      Color.clear
+        .frame(height: 1)
+        .id(Self.calloutAnchor)
     }
     .animation(.smooth, value: evaluation.selection)
   }

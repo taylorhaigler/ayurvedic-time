@@ -173,7 +173,7 @@ struct VignetteView: View {
         PortraitBodyShape().stroke(ink, style: line)
         PortraitHairShape(texture: texture, part: .silhouette).fill(backdrop(at: 0.4))
         PortraitHairShape(texture: texture, part: .silhouette).stroke(ink, style: line)
-        PortraitHairShape(texture: texture, part: .strands).stroke(ink.opacity(0.85), style: sceneLine)
+        PortraitHairShape(texture: texture, part: .strands).stroke(ink.opacity(0.7), style: sceneLine)
       }
       // Slightly smaller than the tile, standing on its bottom edge, so the frame can breathe.
       .frame(width: size.width * 0.84, height: size.height * 0.84)

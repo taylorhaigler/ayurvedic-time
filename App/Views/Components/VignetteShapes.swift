@@ -163,22 +163,34 @@ struct VignetteStrokes: Shape {
       }
 
     case .cracks:
-      path.move(to: p(0.08, 0.7))
-      path.addLine(to: p(0.28, 0.74))
-      path.addLine(to: p(0.38, 0.66))
-      path.addLine(to: p(0.56, 0.72))
-      path.addLine(to: p(0.66, 0.64))
-      path.addLine(to: p(0.92, 0.7))
-      path.move(to: p(0.28, 0.74))
-      path.addLine(to: p(0.24, 0.86))
-      path.addLine(to: p(0.34, 0.94))
-      path.move(to: p(0.56, 0.72))
-      path.addLine(to: p(0.6, 0.84))
-      path.addLine(to: p(0.5, 0.92))
-      path.move(to: p(0.6, 0.84))
-      path.addLine(to: p(0.78, 0.88))
-      path.move(to: p(0.38, 0.66))
-      path.addLine(to: p(0.42, 0.58))
+      // Parched, cracked earth spreading across the whole lower half.
+      for line in [
+        [(0.0, 0.58), (0.16, 0.62), (0.28, 0.56), (0.44, 0.63), (0.6, 0.57), (0.76, 0.62), (1.0, 0.56)],
+        [(0.0, 0.76), (0.12, 0.72), (0.3, 0.78), (0.5, 0.73), (0.68, 0.8), (0.86, 0.74), (1.0, 0.78)],
+        [(0.04, 0.94), (0.22, 0.9), (0.4, 0.96), (0.62, 0.9), (0.8, 0.95), (1.0, 0.91)],
+      ] as [[(CGFloat, CGFloat)]] {
+        path.move(to: p(line[0].0, line[0].1))
+        for point in line.dropFirst() { path.addLine(to: p(point.0, point.1)) }
+      }
+      // Branching cracks joining the rows.
+      for (x0, y0, x1, y1, x2, y2) in [
+        (0.16, 0.62, 0.14, 0.68, 0.12, 0.72), (0.44, 0.63, 0.47, 0.68, 0.5, 0.73), (0.76, 0.62, 0.8, 0.68, 0.86, 0.74),
+        (0.3, 0.78, 0.26, 0.84, 0.22, 0.9), (0.68, 0.8, 0.64, 0.85, 0.62, 0.9), (0.5, 0.73, 0.53, 0.78, 0.56, 0.8),
+        (0.28, 0.56, 0.3, 0.5, 0.26, 0.46), (0.6, 0.57, 0.62, 0.52, 0.66, 0.48), (0.9, 0.75, 0.94, 0.82, 0.92, 0.9),
+      ] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] {
+        path.move(to: p(x0, y0))
+        path.addLine(to: p(x1, y1))
+        path.addLine(to: p(x2, y2))
+      }
+
+    case .gusts:
+      for (y, start, end, curl) in [(0.32, 0.18, 0.86, true), (0.44, 0.04, 0.64, true), (0.5, 0.4, 0.98, false)] as [(CGFloat, CGFloat, CGFloat, Bool)] {
+        path.move(to: p(start, y))
+        path.addCurve(to: p(end, y - 0.01), control1: p(start + (end - start) * 0.35, y - 0.04), control2: p(start + (end - start) * 0.65, y + 0.03))
+        if curl {
+          path.addArc(center: p(end, y - 0.035), radius: w * 0.05, startAngle: .degrees(90), endAngle: .degrees(-150), clockwise: true)
+        }
+      }
 
     case .dew:
       for (x, y, size) in [(0.22, 0.7, 0.07), (0.72, 0.66, 0.06), (0.44, 0.8, 0.08), (0.8, 0.84, 0.05), (0.18, 0.88, 0.05), (0.62, 0.92, 0.05), (0.2, 0.3, 0.05), (0.82, 0.24, 0.06)] {

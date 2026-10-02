@@ -435,6 +435,47 @@ struct LineMotifShape: Shape {
       path.move(to: p(0.46, 0.79))
       path.addQuadCurve(to: p(0.54, 0.79), control: p(0.5, 0.82))
 
+    case .balloon:
+      // A hot-air balloon drifting free and joyful on the breeze.
+      path.move(to: p(0.5, 0.0))
+      path.addCurve(to: p(0.4, 0.66), control1: p(-0.08, 0.02), control2: p(0.06, 0.46))
+      path.addLine(to: p(0.6, 0.66))
+      path.addCurve(to: p(0.5, 0.0), control1: p(0.94, 0.46), control2: p(1.08, 0.02))
+      // Gores down the envelope.
+      path.move(to: p(0.5, 0.0))
+      path.addCurve(to: p(0.46, 0.66), control1: p(0.28, 0.12), control2: p(0.3, 0.46))
+      path.move(to: p(0.5, 0.0))
+      path.addCurve(to: p(0.54, 0.66), control1: p(0.72, 0.12), control2: p(0.7, 0.46))
+      // A band around its widest part.
+      path.move(to: p(0.1, 0.32))
+      path.addQuadCurve(to: p(0.9, 0.32), control: p(0.5, 0.4))
+      // Ropes and basket.
+      path.move(to: p(0.4, 0.66))
+      path.addLine(to: p(0.42, 0.84))
+      path.move(to: p(0.6, 0.66))
+      path.addLine(to: p(0.58, 0.84))
+      path.addRoundedRect(in: CGRect(x: rect.minX + w * 0.4, y: rect.minY + h * 0.84, width: w * 0.2, height: h * 0.12), cornerSize: CGSize(width: w * 0.02, height: w * 0.02))
+
+    case .boulder:
+      // A great faceted stone settled into the earth: immovable, unhurried.
+      let outline: [(CGFloat, CGFloat)] = [(0.12, 1.0), (0.15, 0.62), (0.3, 0.3), (0.52, 0.16), (0.76, 0.26), (0.9, 0.56), (0.9, 1.0)]
+      path.move(to: p(outline[0].0, outline[0].1))
+      for point in outline.dropFirst() { path.addLine(to: p(point.0, point.1)) }
+      path.closeSubpath()
+      // Facets catching the light.
+      for line in [
+        [(0.3, 0.3), (0.42, 0.56), (0.36, 1.0)],
+        [(0.52, 0.16), (0.6, 0.48), (0.42, 0.56)],
+        [(0.76, 0.26), (0.6, 0.48), (0.7, 1.0)],
+        [(0.15, 0.62), (0.42, 0.56)],
+      ] as [[(CGFloat, CGFloat)]] {
+        path.move(to: p(line[0].0, line[0].1))
+        for point in line.dropFirst() { path.addLine(to: p(point.0, point.1)) }
+      }
+      // Pebbles resting at its foot.
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.0, y: rect.minY + h * 0.88, width: w * 0.1, height: h * 0.12))
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.92, y: rect.minY + h * 0.9, width: w * 0.08, height: h * 0.1))
+
     case .sun:
       path.addEllipse(in: circle(0.5, 0.5, 0.3))
       path.addEllipse(in: circle(0.5, 0.5, 0.19))
@@ -578,27 +619,41 @@ struct LineMotifShape: Shape {
       path.addLine(to: p(0.62, 0.38))
 
     case .tree:
-      let bumps = 9
+      // A full, spreading tree, deep-rooted and long-lived.
+      let crown = CGPoint(x: 0.5, y: 0.34)
+      let bumps = 13
       for index in 0...bumps {
         let angle = Double(index) / Double(bumps) * 2 * .pi + .pi / 2
-        let point = p(0.5 + cos(angle) * 0.36, 0.29 + sin(angle) * 0.27)
+        let wobble = index.isMultiple(of: 2) ? 1.0 : 0.94
+        let point = p(crown.x + cos(angle) * 0.46 * wobble, crown.y + sin(angle) * 0.32 * wobble)
         if index == 0 {
           path.move(to: point)
         } else {
           let mid = (Double(index) - 0.5) / Double(bumps) * 2 * .pi + .pi / 2
-          path.addQuadCurve(to: point, control: p(0.5 + cos(mid) * 0.44, 0.29 + sin(mid) * 0.34))
+          path.addQuadCurve(to: point, control: p(crown.x + cos(mid) * 0.53, crown.y + sin(mid) * 0.38))
         }
       }
-      path.move(to: p(0.5, 0.92))
-      path.addLine(to: p(0.5, 0.3))
-      path.move(to: p(0.5, 0.48))
-      path.addLine(to: p(0.34, 0.28))
-      path.move(to: p(0.5, 0.4))
-      path.addLine(to: p(0.66, 0.22))
-      // Roots spreading wide and deep.
-      for (x, y) in [(0.16, 1.0), (0.32, 0.98), (0.68, 0.98), (0.84, 1.0)] {
-        path.move(to: p(0.5, 0.86))
-        path.addQuadCurve(to: p(x, y), control: p((0.5 + x) / 2, 0.88))
+      path.closeSubpath()
+      // Inner clusters of leaves.
+      for (x, y, r, start, end) in [(0.3, 0.3, 0.12, 200.0, 340.0), (0.62, 0.22, 0.13, 190.0, 330.0), (0.7, 0.44, 0.11, 160.0, 300.0), (0.4, 0.48, 0.1, 170.0, 320.0)] as [(CGFloat, CGFloat, CGFloat, Double, Double)] {
+        let center = p(x, y)
+        path.move(to: CGPoint(x: center.x + cos(start * .pi / 180) * w * r, y: center.y + sin(start * .pi / 180) * w * r * 0.8))
+        path.addArc(center: center, radius: w * r, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: false)
+      }
+      // Trunk with branches reaching into the crown.
+      path.move(to: p(0.44, 0.98))
+      path.addCurve(to: p(0.46, 0.6), control1: p(0.47, 0.86), control2: p(0.47, 0.7))
+      path.addLine(to: p(0.32, 0.5))
+      path.move(to: p(0.46, 0.66))
+      path.addLine(to: p(0.5, 0.52))
+      path.addLine(to: p(0.48, 0.42))
+      path.move(to: p(0.56, 0.98))
+      path.addCurve(to: p(0.54, 0.62), control1: p(0.53, 0.86), control2: p(0.53, 0.72))
+      path.addLine(to: p(0.68, 0.52))
+      // Roots.
+      for (x, y) in [(0.3, 1.0), (0.38, 0.99), (0.64, 0.99), (0.72, 1.0)] as [(CGFloat, CGFloat)] {
+        path.move(to: p(x < 0.5 ? 0.45 : 0.55, 0.95))
+        path.addQuadCurve(to: p(x, y), control: p((x + 0.5) / 2, 0.95))
       }
 
     case .butterfly:

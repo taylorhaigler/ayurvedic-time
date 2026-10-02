@@ -80,11 +80,6 @@ struct ResultView: View {
         .frame(maxWidth: .infinity)
         .doshaAppearance(lead, order: 4)
 
-        Text("For education and self-reflection, not medical advice.")
-          .font(.manrope(12, relativeTo: .caption))
-          .foregroundStyle(Palette.softInk)
-          .frame(maxWidth: .infinity)
-
         Button(action: onRetake) {
           Text("Retake Evaluation")
             .frame(maxWidth: .infinity)

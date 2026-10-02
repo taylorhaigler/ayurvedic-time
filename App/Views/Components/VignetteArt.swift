@@ -208,15 +208,16 @@ struct PortraitHairShape: Shape {
           if normal.x * (mid.x - centroid.x) + normal.y * (mid.y - centroid.y) < 0 {
             normal = CGPoint(x: -normal.x, y: -normal.y)
           }
-          let bump = w * (index.isMultiple(of: 3) ? 0.034 : 0.026)
+          let bump = w * (index.isMultiple(of: 3) ? 0.026 : 0.018)
           path.addQuadCurve(to: point, control: CGPoint(x: mid.x + normal.x * bump, y: mid.y + normal.y * bump))
         }
         path.closeSubpath()
       } else {
         // Springy locks: each one a chain of loose loops falling from the crown to the ends.
-        let loop = w * 0.05
-        let pitch = w * 0.02
-        for fraction in [-0.72, -0.36, 0.0, 0.36, 0.72] as [CGFloat] {
+        // Kept small and open, so the curls read as texture rather than pattern.
+        let loop = w * 0.03
+        let pitch = w * 0.019
+        for fraction in [-0.66, -0.22, 0.22, 0.66] as [CGFloat] {
           let top = center.y - sqrt(max(0, 1 - fraction * fraction)) * radius * 0.72
           let bottom = hem - h * (0.03 + abs(fraction) * 0.02)
           let turns = (bottom - top) / (pitch * 2 * .pi)

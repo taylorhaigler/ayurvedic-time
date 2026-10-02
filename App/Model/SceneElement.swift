@@ -15,6 +15,8 @@ enum SceneElement: Hashable {
   case dots
   /// Curling lines of moving air.
   case wind
+  /// Extra streams of dry, gusting wind across the middle of the sky.
+  case gusts
   /// Slanted strokes of falling rain.
   case rain
   /// Sharp, zigzag lines of tension.

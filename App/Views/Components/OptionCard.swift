@@ -44,7 +44,7 @@ struct OptionCard: View {
   private var column: some View {
     VStack(spacing: 12) {
       VignetteView(option: option, isSelected: isSelected)
-        .aspectRatio(0.56, contentMode: .fit)
+        .aspectRatio(0.6, contentMode: .fit)
       Text(option.quality.uppercased())
         .font(.manrope(10, .bold, relativeTo: .caption2))
         .tracking(1.2)
@@ -57,9 +57,9 @@ struct OptionCard: View {
         .foregroundStyle(Palette.ink.opacity(0.85))
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: 12)
+      Spacer(minLength: 8)
       radio
-        .padding(.bottom, 10)
+        .padding(.bottom, 8)
     }
   }
 
