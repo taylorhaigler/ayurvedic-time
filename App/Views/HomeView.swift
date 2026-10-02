@@ -9,10 +9,12 @@ struct HomeView: View {
   @State private var exploring: Dosha?
   @State private var isShowingPrimer = false
   @State private var hasAppeared = false
+  /// Shorter screens (like iPhone 14 Pro) tighten the spacing so everything fits without shrinking.
+  @State private var isCompact = false
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 20) {
+      VStack(alignment: .leading, spacing: isCompact ? 13 : 20) {
         Eyebrow("What is my Dosha?")
         Text("Discover\nyour Dosha")
           .font(.fraunces(46, relativeTo: .largeTitle))
@@ -42,12 +44,12 @@ struct HomeView: View {
 
         FiveElementsView { exploring = $0 }
           .frame(maxWidth: .infinity)
-          .padding(.vertical, 4)
+          .padding(.vertical, isCompact ? -6 : 4)
 
 
       }
       .padding(.horizontal, 28)
-      .padding(.top, 12)
+      .padding(.top, isCompact ? 0 : 12)
       .padding(.bottom, 24)
       .frame(maxWidth: .infinity, alignment: .leading)
       .opacity(hasAppeared ? 1 : 0)
@@ -57,6 +59,11 @@ struct HomeView: View {
     .background(Palette.cream.ignoresSafeArea())
     .safeAreaInset(edge: .bottom) {
       actions
+    }
+    .onGeometryChange(for: Bool.self) { proxy in
+      proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom < 870
+    } action: { compact in
+      isCompact = compact
     }
     .toolbarVisibility(.hidden, for: .navigationBar)
     .sheet(item: $exploring) { dosha in
