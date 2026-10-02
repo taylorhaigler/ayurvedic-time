@@ -71,7 +71,7 @@ struct DoshaTrio: View {
               .font(.manrope(10, .semibold, relativeTo: .caption2))
               .opacity(0.85)
           }
-          .foregroundStyle(dosha == .vata ? Palette.cream : Palette.ink)
+          .foregroundStyle(Palette.ink)
           .scaleEffect(0.96 + breath * 0.06)
         }
         .offset(x: drift.width * breath, y: drift.height * breath)

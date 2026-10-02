@@ -25,7 +25,7 @@ struct VignetteView: View {
 
         // A soft light behind the central drawing.
         RadialGradient(
-          colors: [Palette.cream.opacity(dosha == .vata ? 0.28 : 0.45), Palette.cream.opacity(0)],
+          colors: [Palette.cream.opacity(0.45), Palette.cream.opacity(0)],
           center: UnitPoint(x: VignetteLayout.focus.x, y: VignetteLayout.focus.y),
           startRadius: 0,
           endRadius: size.width * 0.6
@@ -85,7 +85,7 @@ struct VignetteView: View {
 
   /// The tile's color near its glowing center.
   private var glowBackdrop: Color {
-    backdrop(at: 0.42).mix(with: Palette.cream, by: option.dosha == .vata ? 0.24 : 0.38)
+    backdrop(at: 0.42).mix(with: Palette.cream, by: 0.38)
   }
 
   @ViewBuilder

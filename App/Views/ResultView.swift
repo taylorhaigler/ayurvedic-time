@@ -140,7 +140,7 @@ struct ResultView: View {
           .lineSpacing(3)
           .fixedSize(horizontal: false, vertical: true)
         if keepsake != nil {
-          Label("Press and hold to save a keepsake", systemImage: "hand.tap")
+          Label("Press and hold to save or share a keepsake", systemImage: "hand.tap")
             .font(.manrope(12, relativeTo: .caption))
             .foregroundStyle(Palette.softInk)
             .padding(.top, 4)
