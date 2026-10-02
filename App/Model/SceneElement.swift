@@ -37,6 +37,8 @@ enum SceneElement: Hashable {
   case ripples
   /// A leafy branch rising from the lower corner.
   case sprig
+  /// Tall grass blades bending in a cool breeze along the ground.
+  case grass
   /// A fan palm frond.
   case frond
   /// A small flight of steps.

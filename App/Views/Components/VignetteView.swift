@@ -11,6 +11,20 @@ struct VignetteView: View {
 
   private var isMoving: Bool { isSelected && settings.answerMotion && !reduceMotion }
 
+  /// The answer's scene, with a shared horizon added when nothing else grounds the drawing.
+  private var scene: [SceneElement] {
+    if case .portrait = option.focal { return option.scene }
+    if option.scene.contains(where: VignetteLayout.groundingElements.contains) { return option.scene }
+    return option.scene + [.horizon]
+  }
+
+  /// Line weights, from the central drawing down to the faint arch frame.
+  private enum Weight {
+    static let focal: CGFloat = 1.1
+    static let scene: CGFloat = 0.7
+    static let frame: CGFloat = 0.5
+  }
+
   var body: some View {
     let dosha = option.dosha
     let ink = dosha.onColor
@@ -31,37 +45,41 @@ struct VignetteView: View {
           endRadius: size.width * 0.6
         )
 
-        // Tonal fills beneath land, water and energy lines.
-        ForEach(option.scene, id: \.self) { element in
+        // Tonal fills beneath land, water and energy lines, fading toward the bottom.
+        ForEach(scene, id: \.self) { element in
           VignetteGround(element: element)
-            .fill(ink.opacity(0.1))
+            .fill(LinearGradient(
+              colors: [ink.opacity(0.13), ink.opacity(0.03)],
+              startPoint: UnitPoint(x: 0.5, y: 0.6),
+              endPoint: .bottom
+            ))
         }
 
         PaperGrain(ink: ink, seed: option.title.count &* 31 &+ option.dosha.rawValue.count)
 
         // A double inner arch line, as in hand-drawn arch logos.
         ArchShape()
-          .stroke(ink.opacity(0.45), lineWidth: 0.6)
+          .stroke(ink.opacity(0.4), lineWidth: Weight.frame)
           .padding(size.width * 0.06)
         ArchShape()
-          .stroke(ink.opacity(0.25), lineWidth: 0.5)
+          .stroke(ink.opacity(0.22), lineWidth: Weight.frame * 0.8)
           .padding(size.width * 0.095)
 
-        ForEach(option.scene, id: \.self) { element in
+        ForEach(scene, id: \.self) { element in
           VignetteStrokes(element: element)
-            .stroke(ink.opacity(0.8), style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round))
+            .stroke(ink.opacity(0.75), style: sceneLine)
         }
 
-        if option.scene.contains(.stars) {
+        if scene.contains(.stars) {
           stars(in: size, ink: ink)
         }
-        if option.scene.contains(.dots) {
+        if scene.contains(.dots) {
           dots(in: size, ink: ink)
         }
-        if option.scene.contains(.crescent) {
-          Image(systemName: "moon.fill")
-            .font(.system(size: size.width * 0.12))
-            .foregroundStyle(ink.opacity(0.85))
+        if scene.contains(.crescent) {
+          LineMotifShape(motif: .crescent)
+            .stroke(ink.opacity(0.8), style: sceneLine)
+            .frame(width: size.width * 0.15, height: size.width * 0.15)
             .position(x: size.width * 0.74, y: size.height * 0.16)
         }
 
@@ -70,12 +88,24 @@ struct VignetteView: View {
         TimelineView(.animation(paused: !isMoving)) { context in
           let time = context.date.timeIntervalSinceReferenceDate * settings.motionSpeed
           focalArt(in: size, ink: ink)
-            .modifier(SymbolMotion(dosha: dosha, time: isMoving ? time : nil))
+            .modifier(SymbolMotion(dosha: dosha, time: isMoving && focalCanMove ? time : nil))
         }
       }
     }
     .clipShape(ArchShape())
     .accessibilityHidden(true)
+  }
+
+  /// Full-tile drawings (portraits and bowls) stay put; swaying them would swing the whole scene.
+  private var focalCanMove: Bool {
+    switch option.focal {
+    case .portrait, .bowl: false
+    default: true
+    }
+  }
+
+  private var sceneLine: StrokeStyle {
+    StrokeStyle(lineWidth: Weight.scene, lineCap: .round, lineJoin: .round)
   }
 
   /// The tile's color at a given height, so drawings can mask the lines behind them.
@@ -91,7 +121,7 @@ struct VignetteView: View {
   @ViewBuilder
   private func focalArt(in size: CGSize, ink: Color) -> some View {
     let focus = CGPoint(x: size.width * VignetteLayout.focus.x, y: size.height * VignetteLayout.focus.y)
-    let line = StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round)
+    let line = StrokeStyle(lineWidth: Weight.focal, lineCap: .round, lineJoin: .round)
     switch option.focal {
     case .figure(let build):
       // Standing on the horizon, about half the arch's height.
@@ -125,10 +155,37 @@ struct VignetteView: View {
         .position(focus)
 
     case .drawing(let motif):
-      LineMotifShape(motif: motif)
-        .stroke(ink, style: line)
-        .frame(width: size.width * motif.size.width, height: size.width * motif.size.height)
-        .position(focus)
+      let frame = CGSize(width: size.width * motif.size.width, height: size.width * motif.size.height)
+      ZStack {
+        // Grounded drawings mask the lines behind them, like the figures.
+        if motif.restsOnGround {
+          LineMotifShape(motif: motif).fill(backdrop(at: 0.7))
+        }
+        LineMotifShape(motif: motif).stroke(ink, style: line)
+      }
+      .frame(width: frame.width, height: frame.height)
+      .position(motif.restsOnGround ? CGPoint(x: size.width / 2, y: size.height * VignetteLayout.ground - frame.height / 2) : focus)
+
+    case .portrait(let texture):
+      // Fills mask the lines behind the body and hair, as with the standing figures.
+      ZStack {
+        PortraitBodyShape(closed: true).fill(backdrop(at: 0.75))
+        PortraitBodyShape().stroke(ink, style: line)
+        PortraitHairShape(texture: texture, part: .silhouette).fill(backdrop(at: 0.4))
+        PortraitHairShape(texture: texture, part: .silhouette).stroke(ink, style: line)
+        PortraitHairShape(texture: texture, part: .strands).stroke(ink.opacity(0.85), style: sceneLine)
+      }
+      // Slightly smaller than the tile, standing on its bottom edge, so the frame can breathe.
+      .frame(width: size.width * 0.84, height: size.height * 0.84)
+      .position(x: size.width / 2, y: size.height * 0.58)
+
+    case .bowl(let style):
+      ZStack {
+        LineBowlShape(style: style, part: .fill).fill(backdrop(at: 0.7))
+        LineBowlShape(style: style, part: .stroke).stroke(ink, style: line)
+      }
+      .frame(width: size.width, height: size.height)
+      .position(x: size.width / 2, y: size.height / 2)
 
     case .veiledMoon:
       // A crescent drifting behind a cloud: quiet withdrawal.
@@ -155,10 +212,10 @@ struct VignetteView: View {
 
   private func stars(in size: CGSize, ink: Color) -> some View {
     ZStack {
-      ForEach(Array([(0.22, 0.17, 0.11), (0.8, 0.27, 0.08), (0.16, 0.36, 0.06), (0.62, 0.12, 0.06)].enumerated()), id: \.offset) { _, star in
-        Image(systemName: "sparkle")
-          .font(.system(size: size.width * star.2, weight: .light))
-          .foregroundStyle(ink.opacity(0.85))
+      ForEach(Array([(0.22, 0.17, 0.11), (0.8, 0.27, 0.085), (0.16, 0.36, 0.07), (0.62, 0.12, 0.065)].enumerated()), id: \.offset) { _, star in
+        SparkleShape()
+          .stroke(ink.opacity(0.8), style: sceneLine)
+          .frame(width: size.width * star.2, height: size.width * star.2)
           .position(x: size.width * star.0, y: size.height * star.1)
       }
       ForEach(Array([(0.38, 0.1), (0.86, 0.14), (0.3, 0.27), (0.88, 0.4)].enumerated()), id: \.offset) { _, dot in

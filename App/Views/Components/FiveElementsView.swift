@@ -56,17 +56,18 @@ struct FiveElementsView: View {
       while !Task.isCancelled {
         try? await Task.sleep(for: .seconds(settings.elementsHold))
         withAnimation(.smooth(duration: settings.elementsGather)) { isFormed = true }
-        let rest = max(settings.loopLength - settings.elementsHold - settings.elementsGather - Self.disperse, 1)
+        let disperse = self.disperse
+        let rest = max(settings.loopLength - settings.elementsHold - settings.elementsGather - disperse, 0.6)
         try? await Task.sleep(for: .seconds(settings.elementsGather + rest))
         guard !Task.isCancelled else { return }
-        withAnimation(.smooth(duration: Self.disperse)) { isFormed = false }
-        try? await Task.sleep(for: .seconds(Self.disperse))
+        withAnimation(.smooth(duration: disperse)) { isFormed = false }
+        try? await Task.sleep(for: .seconds(disperse))
       }
     }
   }
 
-  /// Seconds the doshas take to drift back apart into elements.
-  private static let disperse = 1.6
+  /// Seconds the doshas take to drift back apart into elements, scaled to the loop.
+  private var disperse: Double { min(1.6, settings.loopLength * 0.2) }
 
   private func elementBadge(_ element: Element, isLabeled: Bool) -> some View {
     VStack(spacing: 6) {

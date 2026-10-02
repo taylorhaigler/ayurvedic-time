@@ -25,6 +25,11 @@ struct ResultView: View {
           .transition(.opacity.combined(with: .scale(scale: 0.9)))
       }
     }
+    .overlay {
+      if isRevealed {
+        RevealAtmosphere(doshas: constitution.dominant)
+      }
+    }
     .navigationBarBackButtonHidden()
     .toolbar {
       if isRevealed {
@@ -55,7 +60,7 @@ struct ResultView: View {
       VStack(alignment: .leading, spacing: 28) {
         header
         ConstitutionBreakdown(constitution: constitution)
-          .staggeredAppearance(order: 2)
+          .doshaAppearance(lead, order: 2)
         VStack(alignment: .leading, spacing: 14) {
           Text(constitution.dominant.count > 1 ? "Your leading doshas" : "Your leading dosha")
             .font(.fraunces(22, .medium, relativeTo: .title2))
@@ -65,7 +70,7 @@ struct ResultView: View {
             DoshaSummaryCard(dosha: dosha) { exploring = dosha }
           }
         }
-        .staggeredAppearance(order: 3)
+        .doshaAppearance(lead, order: 3)
 
         Button("Learn about all three doshas", systemImage: "leaf") {
           isShowingPrimer = true
@@ -73,7 +78,7 @@ struct ResultView: View {
         .font(.manrope(15, .semibold, relativeTo: .subheadline))
         .foregroundStyle(Palette.accent)
         .frame(maxWidth: .infinity)
-        .staggeredAppearance(order: 4)
+        .doshaAppearance(lead, order: 4)
 
         Text("For education and self-reflection, not medical advice.")
           .font(.manrope(12, relativeTo: .caption))
@@ -114,7 +119,7 @@ struct ResultView: View {
                 }
                 .offset(y: emblemSize * 0.08)
               }
-              .staggeredAppearance(order: Double(offset) * 0.5, rise: 24)
+              .doshaAppearance(dosha, order: Double(offset) * 0.5)
           }
         }
       }
@@ -140,16 +145,16 @@ struct ResultView: View {
           .lineSpacing(3)
           .fixedSize(horizontal: false, vertical: true)
         if keepsake != nil {
-          Label("Press and hold to save or share a keepsake", systemImage: "hand.tap")
-            .font(.manrope(12, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
+          Label("Press to save or share your dosha", systemImage: "hand.tap")
+            .font(.manrope(12, .semibold, relativeTo: .caption))
+            .foregroundStyle(Palette.accent)
             .padding(.top, 4)
         }
       }
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
-      .staggeredAppearance(order: 1)
+      .doshaAppearance(lead, order: 1)
     }
     .contentShape(.rect)
     .contextMenu {
@@ -171,6 +176,9 @@ struct ResultView: View {
     }
   }
 
+  /// The leading dosha, whose element sets how the result arrives.
+  private var lead: Dosha { constitution.dominant.first ?? .vata }
+
   private var emblemSize: CGFloat {
     switch constitution.dominant.count {
     case 3: 60
@@ -181,27 +189,133 @@ struct ResultView: View {
 }
 
 private extension View {
-  /// Fades and lifts content into place, one gentle step after another.
-  func staggeredAppearance(order: Double, rise: CGFloat = 14) -> some View {
-    modifier(StaggeredAppearance(order: order, rise: rise))
+  /// Brings content in the way its dosha moves: blown in on the air, burning in like a flame,
+  /// or arriving like a wave of water. One gentle step after another.
+  func doshaAppearance(_ dosha: Dosha, order: Double) -> some View {
+    modifier(DoshaAppearance(dosha: dosha, order: order))
   }
 }
 
-private struct StaggeredAppearance: ViewModifier {
+private struct DoshaAppearance: ViewModifier {
+  var dosha: Dosha
   var order: Double
-  var rise: CGFloat
-  @State private var isVisible = false
+  @State private var progress = 0.0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(TuningSettings.self) private var settings
 
   func body(content: Content) -> some View {
-    content
-      .opacity(isVisible ? 1 : 0)
-      .offset(y: isVisible || reduceMotion ? 0 : rise)
-      .onAppear {
-        withAnimation(.smooth(duration: 0.9).delay(0.15 + order * 0.25)) {
-          isVisible = true
-        }
+    Group {
+      if reduceMotion {
+        content.opacity(progress)
+      } else {
+        content.modifier(DoshaEntrance(dosha: dosha, progress: progress))
       }
+    }
+    .onAppear {
+      withAnimation(animation.delay(0.3 + order * 0.5)) {
+        progress = 1
+      }
+    }
   }
+
+  private var animation: Animation {
+    if reduceMotion { return .smooth(duration: 0.6) }
+    switch dosha {
+    case .vata: return .easeOut(duration: 2.4)
+    case .pitta: return .easeInOut(duration: 2.4)
+    case .kapha: return .easeOut(duration: 3.0)
+    }
+  }
+}
+
+/// The frame-by-frame look of a dosha entrance at a given progress, from 0 (hidden) to 1 (settled).
+private struct DoshaEntrance: ViewModifier, Animatable {
+  var dosha: Dosha
+  var progress: Double
+
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  func body(content: Content) -> some View {
+    let p = min(max(progress, 0), 1)
+    let rest = 1 - p
+    switch dosha {
+    case .vata:
+      // Swept in from the side on a strong gust, tumbling and fluttering before it settles.
+      content
+        .opacity(min(1, p * 2))
+        .blur(radius: 10 * rest)
+        .rotationEffect(.degrees(-14 * rest * cos(p * 3 * .pi)), anchor: .leading)
+        .scaleEffect(x: 1 + 0.12 * rest, y: 1 - 0.06 * rest, anchor: .leading)
+        .offset(
+          x: -160 * pow(rest, 2) + 14 * sin(p * 2.5 * .pi) * rest,
+          y: -26 * sin(p * .pi) * rest
+        )
+
+    case .pitta:
+      // Kindled from the bottom up: a bright burning edge climbs through the content,
+      // leaving it glowing hot and flickering before it steadies.
+      let edge = p * 1.5 - 0.25
+      let flicker = p < 1 ? 0.82 + 0.18 * sin(p * 52) : 1
+      content
+        .overlay {
+          LinearGradient(
+            stops: [
+              .init(color: .clear, location: clamp(edge - 0.32)),
+              .init(color: dosha.color, location: clamp(edge - 0.12)),
+              .init(color: Palette.cream, location: clamp(edge - 0.02)),
+              .init(color: .clear, location: max(clamp(edge), clamp(edge - 0.02) + 0.001)),
+            ],
+            startPoint: .bottom,
+            endPoint: .top
+          )
+          .opacity(rest > 0 ? 0.95 : 0)
+          .blendMode(.sourceAtop)
+        }
+        .compositingGroup()
+        .mask {
+          LinearGradient(
+            stops: [
+              .init(color: .black, location: clamp(edge - 0.18)),
+              .init(color: .clear, location: max(clamp(edge), clamp(edge - 0.18) + 0.001)),
+            ],
+            startPoint: .bottom,
+            endPoint: .top
+          )
+        }
+        .brightness(0.32 * rest)
+        .saturation(1 + 0.8 * rest)
+        .blur(radius: 4 * rest)
+        .scaleEffect(0.94 + 0.06 * p, anchor: .bottom)
+        .offset(y: 10 * rest)
+        .opacity(min(1, p * 1.6) * flicker)
+
+    case .kapha:
+      // Carried in on a wave: a wavy water line washes across, tinting the content as it passes,
+      // and it rises and settles with a soft swell.
+      let edge = p * 1.4 - 0.2
+      content
+        .overlay {
+          LinearGradient(
+            stops: [
+              .init(color: .clear, location: clamp(edge - 0.4)),
+              .init(color: dosha.color, location: clamp(edge - 0.08)),
+              .init(color: .clear, location: max(clamp(edge + 0.04), clamp(edge - 0.08) + 0.001)),
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+          )
+          .opacity(rest > 0 ? 0.9 : 0)
+          .blendMode(.sourceAtop)
+        }
+        .compositingGroup()
+        .mask { WaveRevealShape(progress: p) }
+        .scaleEffect(x: 1, y: 1 + 0.08 * sin(p * 2 * .pi) * rest, anchor: .bottom)
+        .offset(y: 60 * pow(rest, 2) - 12 * sin(p * .pi) * rest)
+        .opacity(min(1, p * 1.4))
+    }
+  }
+
+  private func clamp(_ value: Double) -> Double { min(max(value, 0), 1) }
 }

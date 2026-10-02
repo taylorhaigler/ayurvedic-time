@@ -18,6 +18,236 @@ struct LineMotifShape: Shape {
     var path = Path()
 
     switch motif {
+    case .gust:
+      // Three streams of moving air, each ending in a loose curl.
+      path.move(to: p(0.02, 0.3))
+      path.addCurve(to: p(0.68, 0.3), control1: p(0.24, 0.24), control2: p(0.48, 0.36))
+      path.addArc(center: p(0.68, 0.17), radius: h * 0.13, startAngle: .degrees(90), endAngle: .degrees(-160), clockwise: true)
+      path.move(to: p(0.1, 0.56))
+      path.addCurve(to: p(0.84, 0.54), control1: p(0.36, 0.5), control2: p(0.62, 0.6))
+      path.addArc(center: p(0.84, 0.42), radius: h * 0.12, startAngle: .degrees(90), endAngle: .degrees(-160), clockwise: true)
+      path.move(to: p(0.0, 0.8))
+      path.addCurve(to: p(0.52, 0.8), control1: p(0.18, 0.76), control2: p(0.36, 0.84))
+      path.addArc(center: p(0.52, 0.91), radius: h * 0.11, startAngle: .degrees(-90), endAngle: .degrees(160), clockwise: false)
+
+    case .lamp:
+      // A clay diya, its small flame burning clear and steady from the spout.
+      path.move(to: p(0.04, 0.6))
+      path.addCurve(to: p(0.6, 0.62), control1: p(0.06, 1.0), control2: p(0.56, 1.0))
+      path.addLine(to: p(0.78, 0.5))
+      path.addQuadCurve(to: p(0.04, 0.6), control: p(0.36, 0.5))
+      path.move(to: p(0.04, 0.6))
+      path.addQuadCurve(to: p(0.62, 0.6), control: p(0.32, 0.72))
+      // The wick and flame.
+      path.move(to: p(0.74, 0.5))
+      path.addLine(to: p(0.75, 0.44))
+      path.move(to: p(0.75, 0.44))
+      path.addCurve(to: p(0.74, 0.02), control1: p(0.62, 0.34), control2: p(0.64, 0.14))
+      path.addCurve(to: p(0.75, 0.44), control1: p(0.84, 0.14), control2: p(0.88, 0.34))
+      path.move(to: p(0.75, 0.38))
+      path.addQuadCurve(to: p(0.745, 0.2), control: p(0.7, 0.3))
+      // A soft glow of light lines.
+      for (x0, y0, x1, y1) in [(0.56, 0.12, 0.5, 0.06), (0.94, 0.12, 1.0, 0.06), (0.98, 0.3, 1.04, 0.3), (0.52, 0.3, 0.46, 0.3)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+        path.move(to: p(x0, y0))
+        path.addLine(to: p(x1, y1))
+      }
+
+    case .leaves:
+      // Three leaves tumbling on the wind, each turned a different way.
+      let leaf = LineMotifShape(motif: .leaf).path(in: CGRect(x: 0, y: 0, width: w * 0.42, height: w * 0.42))
+      for (x, y, angle, scale) in [(0.28, 0.28, -0.4, 1.25), (0.74, 0.5, 0.9, 1.0), (0.34, 0.8, 2.3, 0.82)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+        let center = p(x, y)
+        let transform = CGAffineTransform(translationX: center.x, y: center.y)
+          .rotated(by: angle)
+          .scaledBy(x: scale, y: scale)
+          .translatedBy(x: -w * 0.21, y: -w * 0.21)
+        path.addPath(leaf, transform: transform)
+      }
+
+    case .ember:
+      // A glowing coal with tongues of flame and rising sparks.
+      path.move(to: p(0.1, 0.92))
+      path.addCurve(to: p(0.36, 0.64), control1: p(0.04, 0.76), control2: p(0.2, 0.64))
+      path.addQuadCurve(to: p(0.64, 0.62), control: p(0.5, 0.58))
+      path.addCurve(to: p(0.92, 0.9), control1: p(0.84, 0.62), control2: p(0.98, 0.76))
+      path.addQuadCurve(to: p(0.1, 0.92), control: p(0.5, 0.98))
+      // Short glowing cracks in the coal.
+      path.move(to: p(0.24, 0.8))
+      path.addLine(to: p(0.3, 0.86))
+      path.move(to: p(0.7, 0.78))
+      path.addLine(to: p(0.66, 0.86))
+      path.addLine(to: p(0.72, 0.9))
+      // Three tongues of flame, the middle one tallest.
+      for (x, top, width) in [(0.32, 0.3, 0.08), (0.5, 0.06, 0.11), (0.68, 0.26, 0.08)] as [(CGFloat, CGFloat, CGFloat)] {
+        path.move(to: p(x - width, 0.62))
+        path.addCurve(to: p(x + 0.02, top), control1: p(x - width * 1.4, 0.48), control2: p(x - width * 0.2, top + 0.14))
+        path.addCurve(to: p(x + width, 0.62), control1: p(x + width * 0.9, top + 0.16), control2: p(x + width * 1.4, 0.48))
+      }
+      // Sparks.
+      for (x, y) in [(0.2, 0.2), (0.84, 0.12), (0.7, 0.02), (0.9, 0.36)] as [(CGFloat, CGFloat)] {
+        path.move(to: p(x, y))
+        path.addLine(to: p(x + 0.02, y - 0.05))
+      }
+
+    case .target:
+      // An arrow lodged dead centre: words that land exactly where they're meant.
+      let center = p(0.6, 0.42)
+      for radius in [0.38, 0.26, 0.14] as [CGFloat] {
+        path.addEllipse(in: circle(0.6, 0.42, radius))
+      }
+      path.addEllipse(in: circle(0.6, 0.42, 0.03))
+      path.move(to: center)
+      path.addLine(to: p(0.08, 0.94))
+      // Fletching at the tail.
+      for offset in [0.0, 0.06] as [CGFloat] {
+        let base = p(0.08 + offset, 0.94 - offset)
+        path.move(to: base)
+        path.addLine(to: CGPoint(x: base.x - w * 0.02, y: base.y - h * 0.1))
+        path.move(to: base)
+        path.addLine(to: CGPoint(x: base.x + w * 0.08, y: base.y + h * 0.02))
+      }
+      // A small burst where it struck.
+      for angle in [-0.4, 0.5, 1.4, 2.6] as [CGFloat] {
+        let inner = min(w, h) * 0.05
+        let outer = min(w, h) * 0.1
+        path.move(to: CGPoint(x: center.x + cos(angle) * inner, y: center.y + sin(angle) * inner))
+        path.addLine(to: CGPoint(x: center.x + cos(angle) * outer, y: center.y + sin(angle) * outer))
+      }
+
+    case .songbird:
+      // A bird perched on a branch, singing slow, rounded notes.
+      path.move(to: p(0.0, 0.86))
+      path.addQuadCurve(to: p(1.0, 0.78), control: p(0.5, 0.92))
+      path.move(to: p(0.74, 0.82))
+      path.addQuadCurve(to: p(0.84, 0.94), control: p(0.82, 0.84))
+      // Head, back and tail.
+      path.addEllipse(in: circle(0.5, 0.36, 0.09))
+      path.move(to: p(0.44, 0.42))
+      path.addCurve(to: p(0.24, 0.68), control1: p(0.32, 0.44), control2: p(0.24, 0.56))
+      path.addLine(to: p(0.06, 0.78))
+      path.addLine(to: p(0.22, 0.76))
+      // Belly and breast.
+      path.addCurve(to: p(0.54, 0.72), control1: p(0.3, 0.82), control2: p(0.48, 0.82))
+      path.addCurve(to: p(0.57, 0.42), control1: p(0.62, 0.62), control2: p(0.62, 0.48))
+      // Wing.
+      path.move(to: p(0.38, 0.5))
+      path.addCurve(to: p(0.22, 0.7), control1: p(0.44, 0.6), control2: p(0.34, 0.7))
+      // Open beak and eye.
+      path.move(to: p(0.58, 0.33))
+      path.addLine(to: p(0.67, 0.3))
+      path.move(to: p(0.58, 0.37))
+      path.addLine(to: p(0.66, 0.4))
+      path.addEllipse(in: circle(0.52, 0.34, 0.012))
+      // Legs gripping the branch.
+      for x in [0.38, 0.45] as [CGFloat] {
+        path.move(to: p(x, 0.79))
+        path.addLine(to: p(x + 0.01, 0.87))
+      }
+      // Rounded notes of song.
+      let mouth = p(0.68, 0.35)
+      for radius in [0.08, 0.15, 0.22] as [CGFloat] {
+        let r = w * radius
+        path.move(to: CGPoint(x: mouth.x + cos(-0.55) * r, y: mouth.y + sin(-0.55) * r))
+        path.addArc(center: mouth, radius: r, startAngle: .radians(-0.55), endAngle: .radians(0.55), clockwise: false)
+      }
+
+    case .dandelion:
+      // Gathered in a moment and scattered just as fast: seeds lifting off on the wind.
+      let head = p(0.42, 0.4)
+      path.move(to: p(0.36, 1.0))
+      path.addQuadCurve(to: head, control: p(0.3, 0.7))
+      path.addEllipse(in: circle(0.42, 0.4, 0.035))
+      func seed(from base: CGPoint, angle: CGFloat, length: CGFloat) {
+        let tip = CGPoint(x: base.x + cos(angle) * length, y: base.y + sin(angle) * length)
+        path.move(to: base)
+        path.addLine(to: tip)
+        for spread in [-0.5, 0.0, 0.5] as [CGFloat] {
+          path.move(to: tip)
+          path.addLine(to: CGPoint(x: tip.x + cos(angle + spread) * length * 0.28, y: tip.y + sin(angle + spread) * length * 0.28))
+        }
+      }
+      // Seeds still on the head, thinned out on the windward side.
+      for index in 0..<11 {
+        let angle = CGFloat.pi * (0.55 + 1.3 * CGFloat(index) / 10)
+        seed(from: head, angle: angle, length: w * 0.2)
+      }
+      // Seeds drifting away.
+      for (x, y, angle) in [(0.72, 0.3, -0.9), (0.84, 0.14, -1.2), (0.86, 0.42, -0.6), (0.98, 0.26, -1.0)] as [(CGFloat, CGFloat, CGFloat)] {
+        seed(from: p(x, y), angle: angle, length: w * 0.12)
+      }
+
+    case .key:
+      // A key cut true: recall that opens exactly the right door.
+      path.addEllipse(in: circle(0.2, 0.5, 0.4))
+      path.addEllipse(in: circle(0.2, 0.5, 0.17))
+      path.move(to: p(0.37, 0.42))
+      path.addLine(to: p(0.96, 0.42))
+      path.addLine(to: p(0.96, 0.58))
+      path.addLine(to: p(0.37, 0.58))
+      for (x0, x1, depth) in [(0.72, 0.78, 0.9), (0.84, 0.9, 0.78)] as [(CGFloat, CGFloat, CGFloat)] {
+        path.move(to: p(x0, 0.58))
+        path.addLine(to: p(x0, depth))
+        path.addLine(to: p(x1, depth))
+        path.addLine(to: p(x1, 0.58))
+      }
+
+    case .elephant:
+      // An elephant, who never forgets, walking slow and steady.
+      path.move(to: p(0.14, 0.98))
+      path.addLine(to: p(0.15, 0.66))
+      path.addCurve(to: p(0.5, 0.16), control1: p(0.1, 0.36), control2: p(0.28, 0.16))
+      path.addCurve(to: p(0.7, 0.24), control1: p(0.6, 0.16), control2: p(0.66, 0.18))
+      path.addCurve(to: p(0.87, 0.36), control1: p(0.78, 0.14), control2: p(0.88, 0.22))
+      path.addCurve(to: p(0.92, 0.86), control1: p(0.88, 0.52), control2: p(0.95, 0.7))
+      path.addQuadCurve(to: p(0.85, 0.9), control: p(0.9, 0.97))
+      path.addCurve(to: p(0.77, 0.52), control1: p(0.85, 0.74), control2: p(0.81, 0.6))
+      path.addLine(to: p(0.72, 0.62))
+      path.addLine(to: p(0.72, 0.98))
+      path.addLine(to: p(0.61, 0.98))
+      path.addLine(to: p(0.61, 0.72))
+      path.addQuadCurve(to: p(0.32, 0.72), control: p(0.47, 0.78))
+      path.addLine(to: p(0.32, 0.98))
+      path.closeSubpath()
+      // Ear, eye, tusk and tail.
+      path.move(to: p(0.65, 0.27))
+      path.addCurve(to: p(0.64, 0.6), control1: p(0.5, 0.28), control2: p(0.48, 0.56))
+      path.addEllipse(in: circle(0.79, 0.34, 0.018))
+      path.move(to: p(0.79, 0.56))
+      path.addQuadCurve(to: p(0.88, 0.62), control: p(0.81, 0.65))
+      path.move(to: p(0.15, 0.48))
+      path.addQuadCurve(to: p(0.1, 0.66), control: p(0.09, 0.54))
+      // Inner legs, a step behind.
+      path.move(to: p(0.22, 0.86))
+      path.addLine(to: p(0.22, 0.98))
+      path.move(to: p(0.68, 0.86))
+      path.addLine(to: p(0.68, 0.98))
+
+    case .snail:
+      // A snail, unhurried and unmoved, carrying its house.
+      path.move(to: p(0.04, 0.95))
+      path.addLine(to: p(0.78, 0.95))
+      path.addCurve(to: p(0.88, 0.6), control1: p(0.9, 0.95), control2: p(0.92, 0.72))
+      path.addQuadCurve(to: p(0.78, 0.62), control: p(0.82, 0.52))
+      path.addCurve(to: p(0.68, 0.86), control1: p(0.76, 0.74), control2: p(0.74, 0.84))
+      // The spiral shell.
+      let shell = p(0.4, 0.6)
+      let turns = 2.6
+      let steps = 90
+      let maxRadius = h * 0.36
+      for step in 0...steps {
+        let t = CGFloat(step) / CGFloat(steps)
+        let angle = t * turns * 2 * .pi + .pi / 2
+        let radius = maxRadius * (0.08 + 0.92 * (1 - t))
+        let point = CGPoint(x: shell.x + cos(angle) * radius * 1.05, y: shell.y + sin(angle) * radius)
+        step == 0 ? path.move(to: point) : path.addLine(to: point)
+      }
+      // Antennae with little eyes.
+      for (base, tip) in [(p(0.84, 0.56), p(0.9, 0.28)), (p(0.8, 0.57), p(0.76, 0.3))] {
+        path.move(to: base)
+        path.addQuadCurve(to: tip, control: CGPoint(x: (base.x + tip.x) / 2 + w * 0.02, y: (base.y + tip.y) / 2))
+        path.addEllipse(in: CGRect(x: tip.x - h * 0.03, y: tip.y - h * 0.03, width: h * 0.06, height: h * 0.06))
+      }
+
     case .sun:
       path.addEllipse(in: circle(0.5, 0.5, 0.3))
       path.addEllipse(in: circle(0.5, 0.5, 0.19))
@@ -41,16 +271,26 @@ struct LineMotifShape: Shape {
       path.addCurve(to: p(0.6, 0.06), control1: p(0.24, 0.76), control2: p(0.24, 0.24))
 
     case .halfMoon:
-      path.addArc(center: p(0.5, 0.5), radius: min(w, h) * 0.34, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
-      path.closeSubpath()
-      path.addEllipse(in: circle(0.4, 0.38, 0.05))
-      path.addEllipse(in: circle(0.36, 0.62, 0.035))
+      // The whole disc, with the lit half open and the shadowed half finely hatched.
+      let radius = min(w, h) * 0.4
+      let center = p(0.5, 0.5)
+      path.addEllipse(in: circle(0.5, 0.5, 0.4))
+      path.move(to: CGPoint(x: center.x, y: center.y - radius))
+      path.addLine(to: CGPoint(x: center.x, y: center.y + radius))
+      for row in 1...9 {
+        let dy = radius * (CGFloat(row) / 5 - 1)
+        let half = sqrt(max(0, radius * radius - dy * dy))
+        guard half > radius * 0.18 else { continue }
+        path.move(to: CGPoint(x: center.x - half + radius * 0.1, y: center.y + dy))
+        path.addLine(to: CGPoint(x: center.x - radius * 0.08, y: center.y + dy))
+      }
 
     case .fullMoon:
       path.addEllipse(in: circle(0.5, 0.5, 0.34))
-      path.addEllipse(in: circle(0.4, 0.4, 0.06))
-      path.addEllipse(in: circle(0.6, 0.58, 0.08))
-      path.addEllipse(in: circle(0.44, 0.66, 0.035))
+      path.addEllipse(in: circle(0.64, 0.36, 0.05))
+      // A soft shadow along one edge, for roundness.
+      path.move(to: p(0.32, 0.3))
+      path.addQuadCurve(to: p(0.32, 0.7), control: p(0.22, 0.5))
 
     case .leaf:
       path.move(to: p(0.16, 0.9))
@@ -151,7 +391,17 @@ struct LineMotifShape: Shape {
       path.addLine(to: p(0.62, 0.38))
 
     case .tree:
-      path.addEllipse(in: CGRect(x: rect.minX + w * 0.14, y: rect.minY, width: w * 0.72, height: h * 0.56))
+      let bumps = 9
+      for index in 0...bumps {
+        let angle = Double(index) / Double(bumps) * 2 * .pi + .pi / 2
+        let point = p(0.5 + cos(angle) * 0.36, 0.29 + sin(angle) * 0.27)
+        if index == 0 {
+          path.move(to: point)
+        } else {
+          let mid = (Double(index) - 0.5) / Double(bumps) * 2 * .pi + .pi / 2
+          path.addQuadCurve(to: point, control: p(0.5 + cos(mid) * 0.44, 0.29 + sin(mid) * 0.34))
+        }
+      }
       path.move(to: p(0.5, 0.92))
       path.addLine(to: p(0.5, 0.3))
       path.move(to: p(0.5, 0.48))

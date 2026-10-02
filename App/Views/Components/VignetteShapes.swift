@@ -39,8 +39,7 @@ struct VignetteStrokes: Shape {
       path.addArc(center: p(0.5, 0.175), radius: w * 0.045, startAngle: .degrees(90), endAngle: .degrees(-150), clockwise: true)
 
     case .horizon:
-      path.move(to: p(0.08, 0.82))
-      path.addLine(to: p(0.92, 0.82))
+      groundArc(&path, in: rect, at: VignetteLayout.ground)
 
     case .dunes:
       path.move(to: p(0, 0.84))
@@ -88,13 +87,18 @@ struct VignetteStrokes: Shape {
       }
 
     case .sprig:
-      path.move(to: p(0.1, 1.0))
-      path.addQuadCurve(to: p(0.34, 0.6), control: p(0.08, 0.76))
-      for (t, side) in [(0.82, 1.0), (0.74, -1.0), (0.68, 1.0), (0.62, -1.0)] {
-        let base = p(0.12 + (1 - t) * 0.55, t + 0.02)
-        let angle = side > 0 ? -0.5 : -2.3
-        let leaf = CGRect(x: 0, y: -w * 0.035, width: w * 0.16, height: w * 0.07)
-        path.addEllipse(in: leaf, transform: CGAffineTransform(translationX: base.x, y: base.y).rotated(by: angle))
+      path.addPath(SprigShape().path(in: rect))
+
+    case .grass:
+      // Blades of grass along the ground, all bending the same way in a cool breeze.
+      for blade in 0..<17 {
+        let x = 0.03 + 0.058 * Double(blade)
+        let height = 0.06 + 0.05 * Double((blade * 7) % 5) / 4
+        let lean = 0.03 + 0.012 * Double(blade % 3)
+        // Follow the horizon's gentle arc.
+        let base = VignetteLayout.ground + 0.015 - 0.06 * x * (1 - x)
+        path.move(to: p(x, base))
+        path.addQuadCurve(to: p(x + lean, base - height), control: p(x + 0.004, base - height * 0.6))
       }
 
     case .frond:
@@ -151,9 +155,11 @@ struct VignetteStrokes: Shape {
       }
 
     case .cairn:
-      for (y, width) in [(0.88, 0.5), (0.77, 0.4), (0.67, 0.32), (0.58, 0.24), (0.51, 0.16)] {
+      var base = p(0, VignetteLayout.ground).y
+      for width in [0.5, 0.4, 0.32, 0.24, 0.16] {
         let height = width * w * 0.42
-        path.addEllipse(in: CGRect(x: rect.midX - w * width / 2, y: p(0, y).y - height / 2, width: w * width, height: height))
+        path.addEllipse(in: CGRect(x: rect.midX - w * width / 2, y: base - height, width: w * width, height: height))
+        base -= height * 0.94
       }
 
     case .cracks:
@@ -225,13 +231,7 @@ struct VignetteStrokes: Shape {
       }
 
     case .energyWaves:
-      path.move(to: p(0.06, 0.76))
-      let peaks: [(Double, Double)] = [(0.18, 0.58), (0.3, 0.86), (0.42, 0.62), (0.54, 0.9), (0.66, 0.56), (0.78, 0.84), (0.94, 0.68)]
-      var previous = 0.06
-      for (x, y) in peaks {
-        path.addQuadCurve(to: p(x, y == 0.68 ? 0.7 : (y < 0.7 ? 0.73 : 0.79)), control: p((previous + x) / 2, y))
-        previous = x
-      }
+      restlessHills(&path, in: rect)
 
     case .energySteady:
       path.move(to: p(0.06, 0.9))
@@ -306,6 +306,36 @@ struct VignetteStrokes: Shape {
 enum VignetteLayout {
   /// Where the central symbol sits, in unit coordinates of the tile.
   static let focus = CGPoint(x: 0.5, y: 0.42)
+  /// The height of the shared ground line, as a fraction of the tile's height.
+  static let ground: CGFloat = 0.82
+
+  /// Scene elements that already give the vignette a ground or base of its own.
+  static let groundingElements: Set<SceneElement> = [
+    .horizon, .dunes, .hills, .mountains, .waves, .ripples, .cracks, .jagged,
+    .energyWaves, .energySteady, .energyRise, .soundSoft, .soundSharp,
+  ]
+}
+
+/// Uneven hills that rise and fall without settling, for energy that comes in waves.
+private func restlessHills(_ path: inout Path, in rect: CGRect) {
+  func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+    CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
+  }
+  path.move(to: p(0, 0.82))
+  var previous: CGFloat = 0
+  for (x, valley, peak) in [(0.2, 0.8, 0.62), (0.4, 0.83, 0.72), (0.6, 0.79, 0.58), (0.8, 0.83, 0.74), (1.0, 0.8, 0.66)] as [(CGFloat, CGFloat, CGFloat)] {
+    path.addQuadCurve(to: p(x, valley), control: p((previous + x) / 2, peak))
+    previous = x
+  }
+}
+
+/// A gentle arc across the tile, rising slightly in the middle like a distant horizon.
+private func groundArc(_ path: inout Path, in rect: CGRect, at y: CGFloat) {
+  path.move(to: CGPoint(x: rect.minX, y: rect.minY + (y + 0.015) * rect.height))
+  path.addQuadCurve(
+    to: CGPoint(x: rect.maxX, y: rect.minY + (y + 0.015) * rect.height),
+    control: CGPoint(x: rect.midX, y: rect.minY + (y - 0.015) * rect.height)
+  )
 }
 
 /// Soft tonal fills beneath a vignette's landforms, water and energy lines, for a sense of depth.
@@ -327,7 +357,8 @@ struct VignetteGround: Shape {
 
     switch element {
     case .horizon:
-      path.addRect(CGRect(x: rect.minX, y: p(0, 0.82).y, width: w, height: h * 0.18))
+      groundArc(&path, in: rect, at: VignetteLayout.ground)
+      closeToBottom(&path, from: 0, to: 1)
 
     case .dunes:
       path.move(to: p(0, 0.84))
@@ -354,10 +385,16 @@ struct VignetteGround: Shape {
       closeToBottom(&path, from: 0, to: 1)
 
     case .waves:
-      path.addRect(CGRect(x: rect.minX, y: p(0, 0.78).y, width: w, height: h * 0.22))
+      groundArc(&path, in: rect, at: 0.79)
+      closeToBottom(&path, from: 0, to: 1)
 
     case .ripples:
-      path.addRect(CGRect(x: rect.minX, y: p(0, 0.8).y, width: w, height: h * 0.2))
+      groundArc(&path, in: rect, at: 0.81)
+      closeToBottom(&path, from: 0, to: 1)
+
+    case .energyWaves:
+      restlessHills(&path, in: rect)
+      closeToBottom(&path, from: 0, to: 1)
 
     case .energySteady:
       path.move(to: p(0.06, 0.9))
@@ -373,12 +410,6 @@ struct VignetteGround: Shape {
       path.addLine(to: p(0.94, 0.94))
       path.addLine(to: p(0.06, 0.94))
       path.closeSubpath()
-
-    case .cairn:
-      for (y, width) in [(0.88, 0.5), (0.77, 0.4), (0.67, 0.32), (0.58, 0.24), (0.51, 0.16)] {
-        let height = width * w * 0.42
-        path.addEllipse(in: CGRect(x: rect.midX - w * width / 2, y: p(0, y).y - height / 2, width: w * width, height: height))
-      }
 
     case .bowl:
       let focusY = rect.minY + h * VignetteLayout.focus.y

@@ -34,8 +34,12 @@ struct LineEyeShape: Shape {
         // A point on the quadratic upper lid at parameter t.
         let y = center.y + (1 - t) * t * 2 * (-lid * 2)
         let lean = (t - 0.5) * 0.9
+        // Each lash curls gently outward from the lid.
         path.move(to: CGPoint(x: x, y: y))
-        path.addLine(to: CGPoint(x: x + lean * lid * 0.9, y: y - lid * 0.75))
+        path.addQuadCurve(
+          to: CGPoint(x: x + lean * lid * 1.3, y: y - lid * 0.72),
+          control: CGPoint(x: x + lean * lid * 0.1, y: y - lid * 0.6)
+        )
       }
       // A gentle crease above the lid.
       path.move(to: CGPoint(x: center.x - halfWidth * 0.7, y: center.y - lid * 1.35))

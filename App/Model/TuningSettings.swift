@@ -20,9 +20,9 @@ final class TuningSettings {
   enum Default {
     static let breathDepth = 1.0
     static let breathDuration = 5.0
-    static let elementsHold = 3.8
-    static let elementsGather = 2.8
-    static let loopLength = 10.0
+    static let elementsHold = 2.4
+    static let elementsGather = 2.2
+    static let loopLength = 8.0
     static let tallyDuration = 1.8
     static let answerMotion = true
     static let motionSpeed = 1.0
