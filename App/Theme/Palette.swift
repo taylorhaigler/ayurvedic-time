@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The warm, organic palette used throughout Prana.
+/// The warm, organic palette used throughout Dosha.
 enum Palette {
   static let cream = Color(red: 0.984, green: 0.969, blue: 0.941)
   static let parchment = Color(red: 0.957, green: 0.937, blue: 0.898)

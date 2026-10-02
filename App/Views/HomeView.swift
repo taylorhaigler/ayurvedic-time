@@ -47,7 +47,9 @@ struct HomeView: View {
           .scaleEffect(LayoutScale.factor, anchor: .top)
           .frame(height: 348 * LayoutScale.factor, alignment: .top)
           .frame(maxWidth: .infinity)
-          .padding(.vertical, isCompact ? -6 : 4)
+          // A little breathing room below the "What is a dosha?" button.
+          .padding(.top, isCompact ? 8 : 16)
+          .padding(.bottom, isCompact ? -6 : 4)
 
 
       }

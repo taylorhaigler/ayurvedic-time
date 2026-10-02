@@ -20,7 +20,7 @@ struct EvaluationView: View {
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
           header
           questionContent
             .id(evaluation.current.id)
@@ -107,9 +107,9 @@ struct EvaluationView: View {
     let question = evaluation.current
     let layout: OptionCard.Layout = dynamicTypeSize.isAccessibilitySize ? .row : .column
 
-    return VStack(alignment: .leading, spacing: 18) {
+    return VStack(alignment: .leading, spacing: 14) {
       Text(question.prompt)
-        .font(.fraunces(25, relativeTo: .title))
+        .font(.fraunces(23, relativeTo: .title))
         .foregroundStyle(Palette.accent)
         .lineSpacing(2)
         .fixedSize(horizontal: false, vertical: true)
@@ -144,12 +144,12 @@ struct EvaluationView: View {
   }
 
   private func detailCallout(_ option: QuizOption, showsPointer: Bool, options: [QuizOption]) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 4) {
       if showsPointer {
         HStack(spacing: 8) {
           ForEach(options) { candidate in
             Image(systemName: "arrow.down")
-              .font(.system(size: 14, weight: .light))
+              .font(.system(size: 12, weight: .light))
               .foregroundStyle(option.dosha.deepColor)
               .opacity(candidate.dosha == option.dosha ? 1 : 0)
               .frame(maxWidth: .infinity)
@@ -157,17 +157,18 @@ struct EvaluationView: View {
         }
         .accessibilityHidden(true)
       }
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: 4) {
         Text(option.title)
-          .font(.fraunces(18, .medium, relativeTo: .headline))
+          .font(.fraunces(16, .medium, relativeTo: .headline))
           .foregroundStyle(option.dosha.deepColor)
         Text(option.detail)
-          .font(.manrope(15, relativeTo: .subheadline))
+          .font(.manrope(14, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink.opacity(0.8))
-          .lineSpacing(3)
+          .lineSpacing(2)
           .fixedSize(horizontal: false, vertical: true)
       }
-      .padding(16)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 12)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(option.dosha.tint(0.16), in: .rect(cornerRadius: 16, style: .continuous))
     }

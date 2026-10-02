@@ -17,7 +17,7 @@
       "info": {
         "path": "App/Info.plist",
         "properties": {
-          "CFBundleDisplayName": "Prana",
+          "CFBundleDisplayName": "Dosha",
           "CFBundleShortVersionString": "1.0",
           "CFBundleVersion": "1",
           "ITSAppUsesNonExemptEncryption": false,
@@ -35,7 +35,7 @@
             "Manrope-SemiBold.ttf",
             "Manrope-Bold.ttf"
           ],
-          "NSPhotoLibraryAddUsageDescription": "Save your Prana keepsake card to your photo library."
+          "NSPhotoLibraryAddUsageDescription": "Save your Dosha keepsake card to your photo library."
         }
       },
       "platform": "iOS",

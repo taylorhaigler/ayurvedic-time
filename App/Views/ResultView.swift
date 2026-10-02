@@ -156,7 +156,7 @@ struct ResultView: View {
       if let keepsake {
         ShareLink(
           item: keepsake,
-          preview: SharePreview("My Prana constitution: \(constitution.title)", image: keepsake)
+          preview: SharePreview("My Dosha constitution: \(constitution.title)", image: keepsake)
         ) {
           Label("Share Keepsake", systemImage: "square.and.arrow.up")
         }
