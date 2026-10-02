@@ -158,8 +158,8 @@ struct VignetteView: View {
       let frame = CGSize(width: size.width * motif.size.width, height: size.width * motif.size.height)
       ZStack {
         // Grounded drawings mask the lines behind them, like the figures.
-        if motif.restsOnGround {
-          LineMotifShape(motif: motif).fill(backdrop(at: 0.7))
+        if motif.masksBehind {
+          LineMotifShape(motif: motif).fill(backdrop(at: motif.restsOnGround ? 0.7 : 0.42))
         }
         LineMotifShape(motif: motif).stroke(ink, style: line)
       }

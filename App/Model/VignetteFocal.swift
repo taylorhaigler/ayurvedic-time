@@ -87,13 +87,22 @@ enum VignetteFocal: Hashable {
     case kite
     case swans
     case anchor
+    case book
+    case stump
+    case windChime
+    case sloth
 
     /// Whether the drawing stands on the ground line rather than floating at the focus.
     var restsOnGround: Bool {
       switch self {
-      case .elephant, .snail, .ember, .swans, .anchor: true
+      case .elephant, .snail, .ember, .swans, .anchor, .stump, .summit: true
       default: false
       }
+    }
+
+    /// Whether the drawing hides the scene lines behind it.
+    var masksBehind: Bool {
+      restsOnGround || self == .sloth || self == .book
     }
 
     /// The drawing's size as fractions of the tile's width.
@@ -110,7 +119,7 @@ enum VignetteFocal: Hashable {
       case .drop: CGSize(width: 0.38, height: 0.48)
       case .bolt: CGSize(width: 0.3, height: 0.5)
       case .butterfly: CGSize(width: 0.56, height: 0.5)
-      case .summit: CGSize(width: 0.56, height: 0.5)
+      case .summit: CGSize(width: 0.72, height: 0.5)
       case .nest: CGSize(width: 0.56, height: 0.42)
       case .cloud: CGSize(width: 0.56, height: 0.4)
       case .lamp: CGSize(width: 0.6, height: 0.5)
@@ -123,6 +132,10 @@ enum VignetteFocal: Hashable {
       case .kite: CGSize(width: 0.62, height: 0.72)
       case .swans: CGSize(width: 0.74, height: 0.56)
       case .anchor: CGSize(width: 0.5, height: 0.62)
+      case .book: CGSize(width: 0.56, height: 0.4)
+      case .stump: CGSize(width: 0.6, height: 0.46)
+      case .windChime: CGSize(width: 0.46, height: 0.7)
+      case .sloth: CGSize(width: 0.8, height: 0.74)
       case .leaves: CGSize(width: 0.62, height: 0.56)
       case .ember: CGSize(width: 0.54, height: 0.54)
       case .halfMoon, .fullMoon: CGSize(width: 0.52, height: 0.52)

@@ -325,6 +325,116 @@ struct LineMotifShape: Shape {
       path.move(to: p(0.62, 0.99))
       path.addQuadCurve(to: p(0.78, 1.0), control: p(0.7, 0.95))
 
+    case .book:
+      // An open book, its lines crisp and clear: details recalled exactly.
+      for side in [-1.0, 1.0] as [CGFloat] {
+        func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { p(0.5 + side * x, y) }
+        path.move(to: q(0, 0.18))
+        path.addQuadCurve(to: q(0.47, 0.12), control: q(0.24, 0.02))
+        path.addLine(to: q(0.47, 0.84))
+        path.addQuadCurve(to: q(0, 0.92), control: q(0.24, 0.74))
+        for row in 0..<4 {
+          let y = 0.3 + 0.13 * CGFloat(row)
+          path.move(to: q(0.07, y + 0.02))
+          path.addQuadCurve(to: q(row == 3 ? 0.28 : 0.4, y - 0.02), control: q(0.2, y - 0.06))
+        }
+      }
+      path.move(to: p(0.5, 0.18))
+      path.addLine(to: p(0.5, 0.92))
+      // A ribbon marking the page.
+      path.move(to: p(0.5, 0.92))
+      path.addLine(to: p(0.54, 1.0))
+      path.addLine(to: p(0.5, 0.97))
+      path.addLine(to: p(0.47, 1.0))
+      path.closeSubpath()
+
+    case .stump:
+      // A tree stump showing its rings, every year kept, with new growth springing from it.
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.06, y: rect.minY + h * 0.08, width: w * 0.88, height: h * 0.3))
+      for (scale, dx) in [(0.68, 0.01), (0.44, -0.01), (0.2, 0.0)] as [(CGFloat, CGFloat)] {
+        path.addEllipse(in: CGRect(x: rect.minX + w * (0.5 + dx - 0.44 * scale), y: rect.minY + h * (0.23 - 0.15 * scale), width: w * 0.88 * scale, height: h * 0.3 * scale))
+      }
+      // Sides flaring into roots.
+      path.move(to: p(0.06, 0.23))
+      path.addCurve(to: p(0.0, 0.98), control1: p(0.08, 0.6), control2: p(0.06, 0.88))
+      path.move(to: p(0.94, 0.23))
+      path.addCurve(to: p(1.0, 0.98), control1: p(0.92, 0.6), control2: p(0.94, 0.88))
+      path.move(to: p(0.32, 0.98))
+      path.addQuadCurve(to: p(0.26, 0.8), control: p(0.27, 0.9))
+      path.move(to: p(0.7, 0.98))
+      path.addQuadCurve(to: p(0.75, 0.82), control: p(0.74, 0.92))
+      // Bark.
+      for (x0, y0, x1, y1) in [(0.2, 0.46, 0.22, 0.72), (0.42, 0.5, 0.41, 0.8), (0.6, 0.48, 0.61, 0.74), (0.8, 0.44, 0.78, 0.68)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+        path.move(to: p(x0, y0))
+        path.addLine(to: p(x1, y1))
+      }
+      // A small sprout.
+      path.move(to: p(0.74, 0.2))
+      path.addQuadCurve(to: p(0.76, -0.06), control: p(0.72, 0.06))
+      path.move(to: p(0.75, 0.04))
+      path.addQuadCurve(to: p(0.88, -0.04), control: p(0.84, 0.06))
+      path.addQuadCurve(to: p(0.75, 0.04), control: p(0.8, -0.08))
+
+    case .windChime:
+      // A wind chime singing in the breeze: light, joyful, playful.
+      path.move(to: p(0.5, 0.0))
+      path.addLine(to: p(0.5, 0.08))
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.12, y: rect.minY + h * 0.08, width: w * 0.76, height: h * 0.07))
+      for (x, top, length) in [(0.2, 0.3, 0.3), (0.38, 0.26, 0.4), (0.62, 0.27, 0.36), (0.8, 0.32, 0.26)] as [(CGFloat, CGFloat, CGFloat)] {
+        path.move(to: p(x, 0.14))
+        path.addLine(to: p(x, top))
+        path.addRoundedRect(in: CGRect(x: rect.minX + w * (x - 0.04), y: rect.minY + h * top, width: w * 0.08, height: h * length), cornerSize: CGSize(width: w * 0.03, height: w * 0.03))
+      }
+      // Clapper and sail.
+      path.move(to: p(0.5, 0.15))
+      path.addLine(to: p(0.5, 0.52))
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.44, y: rect.minY + h * 0.52, width: w * 0.12, height: w * 0.12))
+      path.move(to: p(0.5, 0.52 + 0.12 * w / h))
+      path.addLine(to: p(0.5, 0.74))
+      path.move(to: p(0.5, 0.74))
+      path.addQuadCurve(to: p(0.56, 1.0), control: p(0.64, 0.84))
+      path.addQuadCurve(to: p(0.5, 0.74), control: p(0.46, 0.86))
+      // Notes ringing out.
+      for radius in [0.1, 0.16] as [CGFloat] {
+        let center = p(0.86, 0.5)
+        path.move(to: CGPoint(x: center.x + cos(-0.5) * w * radius, y: center.y + sin(-0.5) * w * radius))
+        path.addArc(center: center, radius: w * radius, startAngle: .radians(-0.5), endAngle: .radians(0.5), clockwise: false)
+      }
+
+    case .sloth:
+      // A sloth asleep on its branch, in no hurry at all.
+      path.move(to: p(0.0, 0.14))
+      path.addQuadCurve(to: p(1.0, 0.1), control: p(0.5, 0.2))
+      path.move(to: p(0.88, 0.11))
+      path.addQuadCurve(to: p(0.98, 0.0), control: p(0.96, 0.08))
+      path.addQuadCurve(to: p(0.88, 0.11), control: p(0.9, 0.02))
+      // Body and head.
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.24, y: rect.minY + h * 0.28, width: w * 0.52, height: h * 0.4))
+      path.addEllipse(in: circle(0.5, 0.7, 0.17))
+      // Long arms reaching up, claws hooked over the branch.
+      for side in [-1.0, 1.0] as [CGFloat] {
+        func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { p(0.5 + side * x, y) }
+        path.move(to: q(0.2, 0.36))
+        path.addCurve(to: q(0.3, 0.17), control1: q(0.26, 0.3), control2: q(0.3, 0.24))
+        path.move(to: q(0.12, 0.3))
+        path.addCurve(to: q(0.22, 0.16), control1: q(0.16, 0.26), control2: q(0.2, 0.2))
+        for offset in [0.0, 0.04] as [CGFloat] {
+          path.move(to: q(0.24 + offset, 0.17))
+          path.addQuadCurve(to: q(0.27 + offset, 0.2), control: q(0.29 + offset, 0.1))
+        }
+      }
+      // The sleepy face: eye patches, closed eyes, a soft smile.
+      for side in [-1.0, 1.0] as [CGFloat] {
+        let center = p(0.5 + side * 0.075, 0.68)
+        let patch = CGRect(x: -w * 0.05, y: -h * 0.035, width: w * 0.1, height: h * 0.07)
+        path.addEllipse(in: patch, transform: CGAffineTransform(translationX: center.x, y: center.y).rotated(by: side * 0.4))
+        path.move(to: CGPoint(x: center.x - w * 0.025, y: center.y))
+        path.addQuadCurve(to: CGPoint(x: center.x + w * 0.025, y: center.y), control: CGPoint(x: center.x, y: center.y + h * 0.02))
+      }
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.485, y: rect.minY + h * 0.73, width: w * 0.03, height: h * 0.02))
+      path.move(to: p(0.46, 0.79))
+      path.addQuadCurve(to: p(0.54, 0.79), control: p(0.5, 0.82))
+
     case .sun:
       path.addEllipse(in: circle(0.5, 0.5, 0.3))
       path.addEllipse(in: circle(0.5, 0.5, 0.19))
@@ -507,18 +617,24 @@ struct LineMotifShape: Shape {
       }
 
     case .summit:
-      path.move(to: p(0.02, 0.96))
-      path.addLine(to: p(0.5, 0.3))
-      path.addLine(to: p(0.98, 0.96))
-      path.move(to: p(0.36, 0.5))
-      path.addLine(to: p(0.44, 0.56))
-      path.addLine(to: p(0.5, 0.5))
-      path.addLine(to: p(0.57, 0.57))
-      path.addLine(to: p(0.65, 0.51))
-      path.move(to: p(0.5, 0.3))
-      path.addLine(to: p(0.5, 0.02))
-      path.addLine(to: p(0.74, 0.09))
-      path.addLine(to: p(0.5, 0.16))
+      // A peak rising from the ground, its snowcap catching the light: driven and sure.
+      path.move(to: p(0.0, 1.0))
+      path.addLine(to: p(0.5, 0.04))
+      path.addLine(to: p(1.0, 1.0))
+      // A lower shoulder ridge behind.
+      path.move(to: p(0.7, 0.42))
+      path.addLine(to: p(0.84, 0.3))
+      path.addLine(to: p(1.0, 0.56))
+      // Snowcap.
+      path.move(to: p(0.36, 0.31))
+      path.addLine(to: p(0.43, 0.38))
+      path.addLine(to: p(0.5, 0.31))
+      path.addLine(to: p(0.57, 0.39))
+      path.addLine(to: p(0.64, 0.31))
+      // A ridge line down the face.
+      path.move(to: p(0.5, 0.31))
+      path.addLine(to: p(0.54, 0.56))
+      path.addLine(to: p(0.48, 0.78))
 
     case .nest:
       for (x, y) in [(0.36, 0.44), (0.5, 0.38), (0.64, 0.44)] {
