@@ -19,8 +19,8 @@ struct VignetteStrokes: Shape {
       let count = 18
       for ray in 0..<count {
         let angle = Double(ray) / Double(count) * 2 * .pi
-        let inner = w * 0.2
-        let outer = w * (ray.isMultiple(of: 2) ? 0.42 : 0.33)
+        let inner = w * 0.29
+        let outer = w * (ray.isMultiple(of: 2) ? 0.46 : 0.38)
         path.move(to: CGPoint(x: focus.x + cos(angle) * inner, y: focus.y + sin(angle) * inner))
         path.addLine(to: CGPoint(x: focus.x + cos(angle) * outer, y: focus.y + sin(angle) * outer))
       }
@@ -306,4 +306,116 @@ struct VignetteStrokes: Shape {
 enum VignetteLayout {
   /// Where the central symbol sits, in unit coordinates of the tile.
   static let focus = CGPoint(x: 0.5, y: 0.42)
+}
+
+/// Soft tonal fills beneath a vignette's landforms, water and energy lines, for a sense of depth.
+struct VignetteGround: Shape {
+  var element: SceneElement
+
+  func path(in rect: CGRect) -> Path {
+    let w = rect.width
+    let h = rect.height
+    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+      CGPoint(x: rect.minX + x * w, y: rect.minY + y * h)
+    }
+    func closeToBottom(_ path: inout Path, from start: CGFloat, to end: CGFloat) {
+      path.addLine(to: p(end, 1))
+      path.addLine(to: p(start, 1))
+      path.closeSubpath()
+    }
+    var path = Path()
+
+    switch element {
+    case .horizon:
+      path.addRect(CGRect(x: rect.minX, y: p(0, 0.82).y, width: w, height: h * 0.18))
+
+    case .dunes:
+      path.move(to: p(0, 0.84))
+      path.addQuadCurve(to: p(1, 0.76), control: p(0.42, 0.68))
+      closeToBottom(&path, from: 0, to: 1)
+      path.move(to: p(0.18, 1))
+      path.addQuadCurve(to: p(1, 0.88), control: p(0.62, 0.8))
+      closeToBottom(&path, from: 0.18, to: 1)
+
+    case .hills:
+      path.move(to: p(0, 0.86))
+      path.addQuadCurve(to: p(0.62, 0.84), control: p(0.3, 0.66))
+      closeToBottom(&path, from: 0, to: 0.62)
+      path.move(to: p(0.38, 0.86))
+      path.addQuadCurve(to: p(1, 0.8), control: p(0.72, 0.62))
+      closeToBottom(&path, from: 0.38, to: 1)
+
+    case .mountains:
+      path.move(to: p(0, 0.86))
+      path.addLine(to: p(0.3, 0.62))
+      path.addLine(to: p(0.46, 0.74))
+      path.addLine(to: p(0.68, 0.56))
+      path.addLine(to: p(1, 0.84))
+      closeToBottom(&path, from: 0, to: 1)
+
+    case .waves:
+      path.addRect(CGRect(x: rect.minX, y: p(0, 0.78).y, width: w, height: h * 0.22))
+
+    case .ripples:
+      path.addRect(CGRect(x: rect.minX, y: p(0, 0.8).y, width: w, height: h * 0.2))
+
+    case .energySteady:
+      path.move(to: p(0.06, 0.9))
+      path.addCurve(to: p(0.34, 0.68), control1: p(0.16, 0.9), control2: p(0.22, 0.68))
+      path.addLine(to: p(0.94, 0.68))
+      path.addLine(to: p(0.94, 0.94))
+      path.addLine(to: p(0.06, 0.94))
+      path.closeSubpath()
+
+    case .energyRise:
+      path.move(to: p(0.06, 0.9))
+      path.addCurve(to: p(0.94, 0.66), control1: p(0.4, 0.9), control2: p(0.6, 0.66))
+      path.addLine(to: p(0.94, 0.94))
+      path.addLine(to: p(0.06, 0.94))
+      path.closeSubpath()
+
+    case .cairn:
+      for (y, width) in [(0.88, 0.5), (0.77, 0.4), (0.67, 0.32), (0.58, 0.24), (0.51, 0.16)] {
+        let height = width * w * 0.42
+        path.addEllipse(in: CGRect(x: rect.midX - w * width / 2, y: p(0, y).y - height / 2, width: w * width, height: height))
+      }
+
+    case .bowl:
+      let focusY = rect.minY + h * VignetteLayout.focus.y
+      let rim = CGRect(x: rect.minX + w * 0.18, y: focusY - h * 0.02, width: w * 0.64, height: h * 0.05)
+      path.move(to: CGPoint(x: rim.minX, y: rim.midY))
+      path.addQuadCurve(to: CGPoint(x: rim.maxX, y: rim.midY), control: CGPoint(x: rect.midX, y: rim.midY + h * 0.26))
+      path.closeSubpath()
+
+    default:
+      break
+    }
+    return path
+  }
+}
+
+/// A fine, deterministic speckle that gives each tile the feel of printed paper.
+struct PaperGrain: View {
+  var ink: Color
+  var seed: Int
+
+  var body: some View {
+    Canvas { context, size in
+      var state = UInt64(truncatingIfNeeded: seed &* 2_654_435_761 &+ 1)
+      func next() -> Double {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return Double(state >> 33) / Double(UInt64(1) << 31)
+      }
+      for _ in 0..<220 {
+        let x = next() * size.width
+        let y = next() * size.height
+        let radius = 0.3 + next() * 0.45
+        context.fill(
+          Path(ellipseIn: CGRect(x: x, y: y, width: radius * 2, height: radius * 2)),
+          with: .color(ink.opacity(0.05 + next() * 0.07))
+        )
+      }
+    }
+    .allowsHitTesting(false)
+  }
 }

@@ -42,36 +42,37 @@ enum Dosha: String, CaseIterable, Identifiable, Codable {
 
   var color: Color {
     switch self {
-    case .vata: Palette.deepDive
-    case .pitta: Palette.vintage
-    case .kapha: Palette.seaMoss
+    case .vata: Palette.teal
+    case .pitta: Palette.flamingo
+    case .kapha: Palette.mango
     }
   }
 
   /// A deeper shade with enough contrast for text on cream.
   var deepColor: Color {
     switch self {
-    case .vata: Palette.deepDiveDeep
-    case .pitta: Palette.vintageDeep
-    case .kapha: Palette.seaMossDeep
+    case .vata: Palette.tealDeep
+    case .pitta: Palette.flamingoDeep
+    case .kapha: Palette.mangoDeep
     }
   }
 
   /// A color that reads clearly on top of the full dosha color.
   var onColor: Color {
     switch self {
-    case .vata, .kapha: Palette.cream
-    case .pitta: Palette.vintageDeep
+    case .vata: Palette.cream
+    case .pitta: Palette.flamingoDeep
+    case .kapha: Palette.mangoDeep
     }
   }
 
   /// An opaque wash of the dosha color mixed into cream. The amount is scaled so that
-  /// the light Vintage and the dark Deep Dive read with similar visual weight.
+  /// the light Flamingo and the dark Teal read with similar visual weight.
   func tint(_ amount: Double) -> Color {
     let strength = switch self {
-    case .vata: 1.3
-    case .pitta: 2.8
-    case .kapha: 2.0
+    case .vata: 1.0
+    case .pitta: 2.6
+    case .kapha: 1.6
     }
     return Palette.cream.mix(with: color, by: min(amount * strength, 1))
   }

@@ -23,14 +23,33 @@ struct VignetteView: View {
           endPoint: .bottom
         )
 
-        // An inner arch line, as in hand-drawn arch logos.
+        // A soft light behind the central drawing.
+        RadialGradient(
+          colors: [Palette.cream.opacity(dosha == .vata ? 0.28 : 0.45), Palette.cream.opacity(0)],
+          center: UnitPoint(x: VignetteLayout.focus.x, y: VignetteLayout.focus.y),
+          startRadius: 0,
+          endRadius: size.width * 0.6
+        )
+
+        // Tonal fills beneath land, water and energy lines.
+        ForEach(option.scene, id: \.self) { element in
+          VignetteGround(element: element)
+            .fill(ink.opacity(0.1))
+        }
+
+        PaperGrain(ink: ink, seed: option.title.count &* 31 &+ option.dosha.rawValue.count)
+
+        // A double inner arch line, as in hand-drawn arch logos.
         ArchShape()
-          .stroke(ink.opacity(0.4), lineWidth: 0.6)
-          .padding(size.width * 0.07)
+          .stroke(ink.opacity(0.45), lineWidth: 0.6)
+          .padding(size.width * 0.06)
+        ArchShape()
+          .stroke(ink.opacity(0.25), lineWidth: 0.5)
+          .padding(size.width * 0.095)
 
         ForEach(option.scene, id: \.self) { element in
           VignetteStrokes(element: element)
-            .stroke(ink.opacity(0.75), style: StrokeStyle(lineWidth: 0.75, lineCap: .round, lineJoin: .round))
+            .stroke(ink.opacity(0.8), style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round))
         }
 
         if option.scene.contains(.stars) {
@@ -64,10 +83,6 @@ struct VignetteView: View {
     option.dosha.color.mix(with: Palette.cream, by: (isSelected ? 0.12 : 0.3) * y)
   }
 
-  private var masksBackground: Bool {
-    option.scene.contains(.rays) || option.scene.contains(.halo)
-  }
-
   @ViewBuilder
   private func focalArt(in size: CGSize, ink: Color) -> some View {
     let focus = CGPoint(x: size.width * VignetteLayout.focus.x, y: size.height * VignetteLayout.focus.y)
@@ -87,8 +102,6 @@ struct VignetteView: View {
       let width = size.width * (style == .lively ? 0.42 : style == .intense ? 0.56 : 0.66)
       let height = width * (style == .soft ? 0.38 : 0.34)
       ZStack {
-        Ellipse().fill(backdrop(at: 0.42))
-          .opacity(masksBackground ? 1 : 0)
         LineEyeShape(style: style).stroke(ink, style: line)
       }
       .frame(width: width, height: height)
@@ -103,12 +116,6 @@ struct VignetteView: View {
         .font(.system(size: box.height, weight: .ultraLight))
         .foregroundStyle(ink)
         .frame(width: box.width, height: box.height)
-        .background {
-          Circle()
-            .fill(backdrop(at: 0.42))
-            .frame(width: size.width * 0.4, height: size.width * 0.4)
-            .opacity(masksBackground ? 1 : 0)
-        }
         .symbolEffect(.bounce, value: isSelected)
         .position(focus)
 

@@ -11,13 +11,15 @@ enum Palette {
   /// A deep gold for headings, icons and buttons.
   static let accent = Color(red: 0.541, green: 0.392, blue: 0.125)
 
-  /// Deep Dive · #2A6B70
-  static let deepDive = Color(red: 0.165, green: 0.420, blue: 0.439)
-  static let deepDiveDeep = Color(red: 0.122, green: 0.325, blue: 0.341)
-  /// Vintage · #DFC2AC
-  static let vintage = Color(red: 0.875, green: 0.761, blue: 0.675)
-  static let vintageDeep = Color(red: 0.561, green: 0.373, blue: 0.247)
-  /// Sea Moss · #8BAB94
-  static let seaMoss = Color(red: 0.545, green: 0.671, blue: 0.580)
-  static let seaMossDeep = Color(red: 0.294, green: 0.420, blue: 0.333)
+  /// Teal · #00515B
+  static let teal = Color(red: 0.0, green: 0.318, blue: 0.357)
+  static let tealDeep = Color(red: 0.0, green: 0.247, blue: 0.282)
+  /// Flamingo · #EEC7BE
+  static let flamingo = Color(red: 0.933, green: 0.780, blue: 0.745)
+  static let flamingoDeep = Color(red: 0.561, green: 0.302, blue: 0.255)
+  /// Mango · #E2B055
+  static let mango = Color(red: 0.886, green: 0.690, blue: 0.333)
+  static let mangoDeep = Color(red: 0.420, green: 0.294, blue: 0.055)
+  /// Sky · #DCF4F7
+  static let sky = Color(red: 0.863, green: 0.957, blue: 0.969)
 }

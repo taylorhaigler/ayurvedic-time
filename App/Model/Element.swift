@@ -24,16 +24,21 @@ enum Element: String, CaseIterable, Identifiable {
 
   var color: Color {
     switch self {
-    case .ether: Palette.deepDive.mix(with: Palette.cream, by: 0.45)
-    case .air: Palette.deepDive
-    case .fire: Palette.vintage.mix(with: Palette.vintageDeep, by: 0.25)
-    case .water: Palette.seaMoss.mix(with: Palette.deepDive, by: 0.35)
-    case .earth: Palette.seaMoss
+    case .ether: Palette.sky
+    case .air: Palette.teal.mix(with: Palette.sky, by: 0.35)
+    case .fire: Palette.flamingo.mix(with: Palette.flamingoDeep, by: 0.25)
+    case .water: Palette.sky.mix(with: Palette.teal, by: 0.25)
+    case .earth: Palette.mango
     }
   }
 
   var onColor: Color {
-    self == .fire ? Palette.vintageDeep : Palette.cream
+    switch self {
+    case .air: Palette.cream
+    case .fire: Palette.flamingoDeep
+    case .ether, .water: Palette.tealDeep
+    case .earth: Palette.mangoDeep
+    }
   }
 }
 
