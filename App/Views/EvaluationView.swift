@@ -5,7 +5,9 @@ struct EvaluationView: View {
   var onComplete: (Constitution) -> Void
 
   @State private var evaluation: Evaluation
-  @State private var direction: Edge = .trailing
+  /// Whether the question is showing; it fades out, changes while hidden, then eases back in.
+  @State private var isQuestionVisible = true
+  @State private var isTurning = false
   @Environment(EvaluationStore.self) private var store
   @Environment(TuningSettings.self) private var settings
   @Environment(\.dismiss) private var dismiss
@@ -24,7 +26,9 @@ struct EvaluationView: View {
           header
           questionContent
             .id(evaluation.current.id)
-            .transition(questionTransition)
+            .transition(.identity)
+            .opacity(isQuestionVisible ? 1 : 0)
+            .offset(y: isQuestionVisible ? 0 : 6)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
@@ -67,8 +71,7 @@ struct EvaluationView: View {
       }
       HStack(spacing: 12) {
         Button("Previous Question", systemImage: "chevron.left") {
-          direction = .leading
-          withAnimation(.smooth) { evaluation.goBack() }
+          turn { evaluation.goBack() }
         }
         .labelStyle(.iconOnly)
         .font(.system(size: 17, weight: .semibold))
@@ -95,8 +98,7 @@ struct EvaluationView: View {
             current: evaluation.index,
             isCurrentAnswered: evaluation.selection != nil
           ) { index in
-            direction = .leading
-            withAnimation(.smooth) { evaluation.goTo(index) }
+            turn { evaluation.goTo(index) }
           }
         }
       }
@@ -178,11 +180,14 @@ struct EvaluationView: View {
     HStack {
       Spacer()
       Button {
-        direction = .trailing
-        withAnimation(.smooth) {
-          if let constitution = evaluation.advance() {
-            onComplete(constitution)
+        if evaluation.isLast {
+          withAnimation(.smooth) {
+            if let constitution = evaluation.advance() {
+              onComplete(constitution)
+            }
           }
+        } else {
+          turn { _ = evaluation.advance() }
         }
       } label: {
         HStack(spacing: 10) {
@@ -203,13 +208,23 @@ struct EvaluationView: View {
     .background(Palette.cream.opacity(0.94).ignoresSafeArea())
   }
 
-  private var questionTransition: AnyTransition {
-    if reduceMotion { return .opacity }
-    let opposite: Edge = direction == .trailing ? .leading : .trailing
-    return .asymmetric(
-      insertion: .move(edge: direction).combined(with: .opacity),
-      removal: .move(edge: opposite).combined(with: .opacity)
-    )
+  /// Moves between questions gently: the current one fades softly away, the next is put in place
+  /// while hidden (so nothing shifts or overlaps), and then it eases into view.
+  private func turn(_ change: @escaping () -> Void) {
+    guard !isTurning else { return }
+    if reduceMotion {
+      withAnimation(.easeInOut(duration: 0.3)) { change() }
+      return
+    }
+    isTurning = true
+    withAnimation(.easeIn(duration: 0.3)) { isQuestionVisible = false }
+    Task {
+      try? await Task.sleep(for: .milliseconds(320))
+      withAnimation(.easeInOut(duration: 0.45)) { change() }
+      withAnimation(.easeOut(duration: 0.55)) { isQuestionVisible = true }
+      try? await Task.sleep(for: .milliseconds(550))
+      isTurning = false
+    }
   }
 }
 

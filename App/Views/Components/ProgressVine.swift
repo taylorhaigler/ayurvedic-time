@@ -32,7 +32,7 @@ struct ProgressVine: View {
       .frame(maxHeight: .infinity)
     }
     .frame(height: 30)
-    .animation(.bouncy(duration: 0.5, extraBounce: 0.15), value: answered)
+    .animation(.easeInOut(duration: 0.5), value: answered)
     .animation(.smooth, value: current)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Progress, \(answered) of \(total) answered")
