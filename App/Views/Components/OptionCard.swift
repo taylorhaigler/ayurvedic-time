@@ -111,17 +111,6 @@ struct OptionCard: View {
           .padding(4)
           .transition(.scale.combined(with: .opacity))
       }
-      // A soft ripple that blooms outward when the answer is chosen.
-      Circle()
-        .strokeBorder(option.dosha.deepColor, lineWidth: 1)
-        .keyframeAnimator(initialValue: 1.0, trigger: isSelected) { ring, progress in
-          ring
-            .scaleEffect(1 + progress * 1.2)
-            .opacity(isSelected ? (1 - progress) * 0.8 : 0)
-        } keyframes: { _ in
-          MoveKeyframe(0)
-          CubicKeyframe(1, duration: 0.7)
-        }
     }
     .frame(width: 22, height: 22)
     .animation(.smooth, value: isSelected)
