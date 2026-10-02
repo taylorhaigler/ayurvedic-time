@@ -64,7 +64,7 @@ extension QuizQuestion {
     QuizQuestion(id: 8, category: "Speech", prompt: "How do you tend to speak?", options: [
       QuizOption(dosha: .vata, quality: "Quick", title: "Fast and plentiful", detail: "Words flow quickly, sometimes jumping from topic to topic.", focal: .drawing(.flock), scene: [.wind]),
       QuizOption(dosha: .pitta, quality: "Precise", title: "Sharp and concise", detail: "Clear, direct and persuasive. You say exactly what you mean.", focal: .drawing(.target), scene: [.rays]),
-      QuizOption(dosha: .kapha, quality: "Calm", title: "Slow and melodic", detail: "A soothing, thoughtful voice. You choose your words with care.", focal: .drawing(.flute), scene: [.soundSoft]),
+      QuizOption(dosha: .kapha, quality: "Calm", title: "Slow and melodic", detail: "A soothing, thoughtful voice. You choose your words with care.", focal: .drawing(.notes), scene: [.soundSoft]),
     ]),
     QuizQuestion(id: 9, category: "Stress", prompt: "How do you usually handle stress?", options: [
       QuizOption(dosha: .vata, quality: "Anxious", title: "Worry and overthinking", detail: "Your mind races and you may feel fearful or unsettled.", focal: .drawing(.cloud), scene: [.rain, .wind]),

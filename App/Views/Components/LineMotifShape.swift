@@ -533,6 +533,41 @@ struct LineMotifShape: Shape {
         path.addEllipse(in: CGRect(x: rect.minX + w * (x - r), y: rect.minY + h * y - w * r, width: w * r * 2, height: w * r * 2))
       }
 
+    case .notes:
+      // Slow, melodic notes drifting along a gentle line of song.
+      path.move(to: p(0.0, 0.86))
+      path.addCurve(to: p(1.0, 0.7), control1: p(0.3, 0.98), control2: p(0.62, 0.56))
+      func head(_ x: CGFloat, _ y: CGFloat, open: Bool = false) -> CGPoint {
+        let size = CGRect(x: -w * 0.045, y: -w * 0.03, width: w * 0.09, height: w * 0.06)
+        let transform = CGAffineTransform(translationX: rect.minX + w * x, y: rect.minY + h * y).rotated(by: -0.4)
+        path.addEllipse(in: size, transform: transform)
+        if open {
+          path.addEllipse(in: size.insetBy(dx: w * 0.022, dy: w * 0.014), transform: transform)
+        }
+        return CGPoint(x: rect.minX + w * (x + 0.04), y: rect.minY + h * y - w * 0.012)
+      }
+      // A pair of beamed notes.
+      let first = head(0.16, 0.66)
+      let second = head(0.38, 0.58)
+      let rise = w * 0.24
+      path.move(to: first)
+      path.addLine(to: CGPoint(x: first.x, y: first.y - rise))
+      path.move(to: second)
+      path.addLine(to: CGPoint(x: second.x, y: second.y - rise))
+      path.move(to: CGPoint(x: first.x, y: first.y - rise))
+      path.addLine(to: CGPoint(x: second.x, y: second.y - rise))
+      path.move(to: CGPoint(x: first.x, y: first.y - rise + w * 0.04))
+      path.addLine(to: CGPoint(x: second.x, y: second.y - rise + w * 0.04))
+      // A long, open note, held.
+      let held = head(0.62, 0.42, open: true)
+      path.move(to: held)
+      path.addLine(to: CGPoint(x: held.x, y: held.y - rise))
+      // A single note with a soft flag.
+      let single = head(0.84, 0.28)
+      path.move(to: single)
+      path.addLine(to: CGPoint(x: single.x, y: single.y - rise * 0.9))
+      path.addQuadCurve(to: CGPoint(x: single.x + w * 0.07, y: single.y - rise * 0.45), control: CGPoint(x: single.x + w * 0.09, y: single.y - rise * 0.7))
+
     case .sun:
       path.addEllipse(in: circle(0.5, 0.5, 0.3))
       path.addEllipse(in: circle(0.5, 0.5, 0.19))
