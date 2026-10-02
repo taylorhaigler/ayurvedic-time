@@ -43,7 +43,7 @@ struct OptionCard: View {
   private var column: some View {
     VStack(spacing: 12) {
       VignetteView(option: option, isSelected: isSelected)
-        .aspectRatio(0.52, contentMode: .fit)
+        .aspectRatio(0.545, contentMode: .fit)
       Text(option.quality.uppercased())
         .font(.manrope(10, .bold, relativeTo: .caption2))
         .tracking(1.2)

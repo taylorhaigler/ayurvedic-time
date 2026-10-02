@@ -48,9 +48,10 @@ struct RevealAtmosphere: View {
       return [lead, second]
     default:
       return [
-        Layer(dosha: .vata, start: 0, end: 0.62, ripple: 1),
-        Layer(dosha: .pitta, start: 0.14, end: 0.78, lean: 0.5),
-        Layer(dosha: .kapha, start: 0.3, end: 1, mirrored: true, steam: true),
+        // One element after another, barely overlapping, so the blend unfolds calmly.
+        Layer(dosha: .vata, start: 0, end: 0.5),
+        Layer(dosha: .pitta, start: 0.25, end: 0.75),
+        Layer(dosha: .kapha, start: 0.5, end: 1, mirrored: true),
       ]
     }
   }
@@ -77,7 +78,8 @@ struct RevealAtmosphere: View {
         if overall < 1 {
           Canvas { canvas, size in
             // A light touch: the elements pass like a breath over the page, not a storm.
-            canvas.opacity = 0.42
+            // Blends carry more elements, so each is drawn more faintly.
+            canvas.opacity = doshas.count >= 3 ? 0.22 : doshas.count == 2 ? 0.34 : 0.42
             for layer in layers {
               let progress = (overall - layer.start) / (layer.end - layer.start)
               guard progress > 0, progress < 1 else { continue }
