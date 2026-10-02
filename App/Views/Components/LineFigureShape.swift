@@ -10,7 +10,7 @@ struct LineFigureShape: Shape {
     switch build {
     case .slender: 0.163
     case .balanced: 0.19
-    case .sturdy: 0.198
+    case .sturdy: 0.194
     }
   }
 
@@ -20,7 +20,7 @@ struct LineFigureShape: Shape {
     switch build {
     case .slender: (0.7, 0.8)
     case .balanced: (0.6, 0.76)
-    case .sturdy: (0.82, 0.94)
+    case .sturdy: (0.75, 0.87)
     }
   }
 

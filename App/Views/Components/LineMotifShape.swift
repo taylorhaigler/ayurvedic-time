@@ -476,6 +476,63 @@ struct LineMotifShape: Shape {
       path.addEllipse(in: CGRect(x: rect.minX + w * 0.0, y: rect.minY + h * 0.88, width: w * 0.1, height: h * 0.12))
       path.addEllipse(in: CGRect(x: rect.minX + w * 0.92, y: rect.minY + h * 0.9, width: w * 0.08, height: h * 0.1))
 
+    case .flute:
+      // A bamboo flute and its slow, melodic notes drifting away.
+      var flute = Path()
+      flute.addRoundedRect(in: CGRect(x: -0.46, y: -0.045, width: 0.92, height: 0.09), cornerSize: CGSize(width: 0.04, height: 0.04))
+      flute.addEllipse(in: CGRect(x: -0.36, y: -0.018, width: 0.05, height: 0.036))
+      for index in 0..<6 {
+        let x = -0.04 + 0.075 * CGFloat(index)
+        flute.addEllipse(in: CGRect(x: x, y: -0.015, width: 0.034, height: 0.03))
+      }
+      for x in [-0.42, -0.4, 0.4, 0.42] as [CGFloat] {
+        flute.move(to: CGPoint(x: x, y: -0.045))
+        flute.addLine(to: CGPoint(x: x, y: 0.045))
+      }
+      let along = CGAffineTransform(translationX: rect.minX + w * 0.46, y: rect.minY + h * 0.74)
+        .rotated(by: -0.18)
+        .scaledBy(x: w * 0.98, y: w * 0.98)
+      path.addPath(flute, transform: along)
+      // Notes rising on a gentle current.
+      path.move(to: p(0.86, 0.5))
+      path.addCurve(to: p(0.98, 0.04), control1: p(0.98, 0.42), control2: p(0.84, 0.2))
+      for (x, y) in [(0.74, 0.3), (0.9, 0.14)] as [(CGFloat, CGFloat)] {
+        let head = CGRect(x: -w * 0.03, y: -w * 0.02, width: w * 0.06, height: w * 0.04)
+        path.addEllipse(in: head, transform: CGAffineTransform(translationX: rect.minX + w * x, y: rect.minY + h * y).rotated(by: -0.4))
+        let stem = CGPoint(x: rect.minX + w * (x + 0.026), y: rect.minY + h * y - w * 0.01)
+        path.move(to: stem)
+        path.addLine(to: CGPoint(x: stem.x, y: stem.y - w * 0.12))
+        path.addQuadCurve(to: CGPoint(x: stem.x + w * 0.05, y: stem.y - w * 0.05), control: CGPoint(x: stem.x + w * 0.06, y: stem.y - w * 0.09))
+      }
+
+    case .paintbrush:
+      // A brush mid-stroke, trailing a free, joyful swirl of paint.
+      var brush = Path()
+      brush.move(to: .zero)
+      brush.addQuadCurve(to: CGPoint(x: 0.24, y: -0.07), control: CGPoint(x: 0.06, y: -0.07))
+      brush.addLine(to: CGPoint(x: 0.24, y: 0.07))
+      brush.addQuadCurve(to: .zero, control: CGPoint(x: 0.06, y: 0.07))
+      brush.addRect(CGRect(x: 0.24, y: -0.065, width: 0.11, height: 0.13))
+      brush.move(to: CGPoint(x: 0.35, y: -0.05))
+      brush.addLine(to: CGPoint(x: 0.94, y: -0.03))
+      brush.addQuadCurve(to: CGPoint(x: 0.94, y: 0.03), control: CGPoint(x: 0.99, y: 0))
+      brush.addLine(to: CGPoint(x: 0.35, y: 0.05))
+      brush.move(to: CGPoint(x: 0.29, y: -0.065))
+      brush.addLine(to: CGPoint(x: 0.29, y: 0.065))
+      let tip = p(0.4, 0.62)
+      path.addPath(brush, transform: CGAffineTransform(translationX: tip.x, y: tip.y).rotated(by: -0.82).scaledBy(x: w * 0.8, y: w * 0.8))
+      // The painted swirl.
+      path.move(to: tip)
+      path.addCurve(to: p(0.1, 0.7), control1: p(0.3, 0.74), control2: p(0.14, 0.58))
+      path.addCurve(to: p(0.32, 0.94), control1: p(0.06, 0.84), control2: p(0.18, 0.98))
+      path.addCurve(to: p(0.74, 0.84), control1: p(0.46, 0.9), control2: p(0.58, 0.8))
+      path.move(to: p(0.36, 0.66))
+      path.addCurve(to: p(0.16, 0.72), control1: p(0.28, 0.74), control2: p(0.18, 0.64))
+      // Flecks of paint.
+      for (x, y, r) in [(0.82, 0.78, 0.018), (0.88, 0.86, 0.012), (0.22, 0.5, 0.014)] as [(CGFloat, CGFloat, CGFloat)] {
+        path.addEllipse(in: CGRect(x: rect.minX + w * (x - r), y: rect.minY + h * y - w * r, width: w * r * 2, height: w * r * 2))
+      }
+
     case .sun:
       path.addEllipse(in: circle(0.5, 0.5, 0.3))
       path.addEllipse(in: circle(0.5, 0.5, 0.19))

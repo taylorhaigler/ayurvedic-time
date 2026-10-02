@@ -12,14 +12,14 @@ struct HomeView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
+      VStack(alignment: .leading, spacing: 20) {
         Eyebrow("What is my Dosha?")
         Text("Discover\nyour Dosha")
-          .font(.fraunces(42, relativeTo: .largeTitle))
+          .font(.fraunces(46, relativeTo: .largeTitle))
           .foregroundStyle(Palette.accent)
           .lineSpacing(-4)
         Text("Evaluate patterns in your body, mind and daily rhythms to identify your unique constitution.")
-          .font(.manrope(18, relativeTo: .title3))
+          .font(.manrope(19, relativeTo: .title3))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
 
@@ -40,11 +40,9 @@ struct HomeView: View {
         }
         .buttonStyle(.plain)
 
-        // Slightly scaled so the caption beneath clears the buttons on shorter phones.
         FiveElementsView { exploring = $0 }
-          .scaleEffect(0.9, anchor: .top)
           .frame(maxWidth: .infinity)
-          .frame(height: 314, alignment: .top)
+          .padding(.vertical, 4)
 
 
       }

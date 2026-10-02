@@ -16,7 +16,7 @@ struct SoftButtonStyle: ButtonStyle {
       .frame(minHeight: 52)
       .background {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .fill(prominent ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.parchment.mix(with: Palette.accent, by: 0.16)))
+          .fill(prominent ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.parchment))
           .shadow(color: Palette.ink.opacity(prominent ? 0.12 : 0.05), radius: 10, y: 4)
       }
       .opacity(isEnabled ? 1 : 0.4)

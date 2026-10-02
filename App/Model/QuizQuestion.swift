@@ -64,7 +64,7 @@ extension QuizQuestion {
     QuizQuestion(id: 8, category: "Speech", prompt: "How do you tend to speak?", options: [
       QuizOption(dosha: .vata, quality: "Quick", title: "Fast and plentiful", detail: "Words flow quickly, sometimes jumping from topic to topic.", focal: .drawing(.flock), scene: [.wind]),
       QuizOption(dosha: .pitta, quality: "Precise", title: "Sharp and concise", detail: "Clear, direct and persuasive. You say exactly what you mean.", focal: .drawing(.target), scene: [.rays]),
-      QuizOption(dosha: .kapha, quality: "Calm", title: "Slow and melodic", detail: "A soothing, thoughtful voice. You choose your words with care.", focal: .drawing(.songbird), scene: [.soundSoft]),
+      QuizOption(dosha: .kapha, quality: "Calm", title: "Slow and melodic", detail: "A soothing, thoughtful voice. You choose your words with care.", focal: .drawing(.flute), scene: [.soundSoft]),
     ]),
     QuizQuestion(id: 9, category: "Stress", prompt: "How do you usually handle stress?", options: [
       QuizOption(dosha: .vata, quality: "Anxious", title: "Worry and overthinking", detail: "Your mind races and you may feel fearful or unsettled.", focal: .drawing(.cloud), scene: [.rain, .wind]),
@@ -87,7 +87,7 @@ extension QuizQuestion {
       QuizOption(dosha: .kapha, quality: "Lasting", title: "Slow to learn, never forget", detail: "It takes time to commit something to memory, but then it stays.", focal: .drawing(.tree), scene: [.stars]),
     ]),
     QuizQuestion(id: 13, category: "Personality", prompt: "Which words feel most like you?", options: [
-      QuizOption(dosha: .vata, quality: "Free", title: "Creative, joyful, intuitive", detail: "Lively, expressive and introspective, with a love of new things.", focal: .drawing(.balloon), scene: [.wind, .dots]),
+      QuizOption(dosha: .vata, quality: "Free", title: "Creative, joyful, intuitive", detail: "Lively, expressive and introspective, with a love of new things.", focal: .drawing(.paintbrush), scene: [.stars, .dots]),
       QuizOption(dosha: .pitta, quality: "Driven", title: "Brave, perceptive, efficient", detail: "Ambitious and competitive, a natural leader.", focal: .drawing(.summit), scene: [.stars]),
       QuizOption(dosha: .kapha, quality: "Devoted", title: "Loyal, nurturing, kind", detail: "Responsible and sensitive, a faithful friend to many.", focal: .drawing(.swans), scene: [.ripples, .stars]),
     ]),

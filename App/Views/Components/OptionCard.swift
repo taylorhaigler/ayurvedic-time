@@ -31,11 +31,10 @@ struct OptionCard: View {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
           .strokeBorder(option.dosha.deepColor.opacity(isSelected ? 0.35 : 0), lineWidth: 1)
       }
-      .offset(y: isSelected ? -4 : 0)
       .contentShape(.rect(cornerRadius: 20))
     }
     .buttonStyle(CardPressStyle())
-    .animation(.bouncy, value: isSelected)
+    .animation(.smooth, value: isSelected)
     .accessibilityLabel(option.title)
     .accessibilityHint(option.detail)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -104,7 +103,7 @@ struct OptionCard: View {
         }
     }
     .frame(width: 22, height: 22)
-    .animation(.bouncy, value: isSelected)
+    .animation(.smooth, value: isSelected)
   }
 }
 

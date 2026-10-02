@@ -30,14 +30,6 @@ struct EvaluationView: View {
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      // Keep the chosen answer's description in view above the Continue button.
-      .onChange(of: evaluation.selection) { _, selection in
-        guard selection != nil else { return }
-        Task {
-          try? await Task.sleep(for: .milliseconds(120))
-          withAnimation(.smooth) { proxy.scrollTo(Self.calloutAnchor, anchor: .bottom) }
-        }
-      }
       .onChange(of: evaluation.index) {
         proxy.scrollTo(Self.topAnchor, anchor: .top)
       }
@@ -55,7 +47,6 @@ struct EvaluationView: View {
     }
   }
 
-  private static let calloutAnchor = "callout"
   private static let topAnchor = "top"
 
   private var header: some View {
@@ -140,9 +131,6 @@ struct EvaluationView: View {
           .id(option.dosha)
           .transition(.opacity.combined(with: .offset(y: -8)))
       }
-      Color.clear
-        .frame(height: 1)
-        .id(Self.calloutAnchor)
     }
     .animation(.smooth, value: evaluation.selection)
   }
