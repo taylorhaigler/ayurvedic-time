@@ -5,6 +5,9 @@ struct DoshaSummaryCard: View {
   var dosha: Dosha
   var onExplore: () -> Void
 
+  @State private var pulses = 0
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   var body: some View {
     Button(action: onExplore) {
       VStack(alignment: .leading, spacing: 14) {
@@ -40,9 +43,21 @@ struct DoshaSummaryCard: View {
         HStack(spacing: 6) {
           Text("Explore \(dosha.name)")
           Image(systemName: "chevron.right")
+            .keyframeAnimator(initialValue: 0.0, trigger: pulses) { chevron, nudge in
+              chevron.offset(x: nudge * 5)
+            } keyframes: { _ in
+              SpringKeyframe(1, duration: 0.3, spring: .snappy)
+              SpringKeyframe(0, duration: 0.5, spring: .bouncy)
+            }
         }
         .font(.manrope(14, .bold, relativeTo: .subheadline))
         .foregroundStyle(dosha.deepColor)
+        .keyframeAnimator(initialValue: 1.0, trigger: pulses) { link, scale in
+          link.scaleEffect(scale, anchor: .leading)
+        } keyframes: { _ in
+          SpringKeyframe(1.08, duration: 0.3, spring: .snappy)
+          SpringKeyframe(1, duration: 0.6, spring: .bouncy)
+        }
       }
       .padding(20)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,6 +69,14 @@ struct DoshaSummaryCard: View {
       .contentShape(.rect(cornerRadius: 22))
     }
     .buttonStyle(SummaryPressStyle())
+    .onScrollVisibilityChange(threshold: 0.9) { isVisible in
+      // Invite exploration once, the first time the card is fully in view.
+      guard isVisible, pulses == 0, !reduceMotion else { return }
+      Task {
+        try? await Task.sleep(for: .seconds(0.4))
+        pulses += 1
+      }
+    }
   }
 }
 

@@ -31,7 +31,7 @@ struct DoshaDetailView: View {
     let profile = dosha.profile
     return VStack(alignment: .leading, spacing: 26) {
       VStack(spacing: 10) {
-        DoshaEmblem(dosha: dosha, size: 80, twinkles: true)
+        DoshaEmblem(dosha: dosha, size: 80, twinkles: true, isAlive: true)
         Eyebrow(dosha.elements, color: dosha.deepColor)
         Text(dosha.name)
           .font(.fraunces(40, .medium, relativeTo: .largeTitle))

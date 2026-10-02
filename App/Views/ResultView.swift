@@ -97,7 +97,7 @@ struct ResultView: View {
           .frame(width: 280, height: 170)
         HStack(alignment: .bottom, spacing: 12) {
           ForEach(Array(constitution.dominant.enumerated()), id: \.element) { offset, dosha in
-            DoshaEmblem(dosha: dosha, size: emblemSize, twinkles: true)
+            DoshaEmblem(dosha: dosha, size: emblemSize, twinkles: true, isAlive: true)
               .staggeredAppearance(order: Double(offset) * 0.5, rise: 24)
           }
         }
