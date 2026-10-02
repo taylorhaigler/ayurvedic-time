@@ -83,6 +83,11 @@ struct VignetteView: View {
     option.dosha.color.mix(with: Palette.cream, by: (isSelected ? 0.12 : 0.3) * y)
   }
 
+  /// The tile's color near its glowing center.
+  private var glowBackdrop: Color {
+    backdrop(at: 0.42).mix(with: Palette.cream, by: option.dosha == .vata ? 0.24 : 0.38)
+  }
+
   @ViewBuilder
   private func focalArt(in size: CGSize, ink: Color) -> some View {
     let focus = CGPoint(x: size.width * VignetteLayout.focus.x, y: size.height * VignetteLayout.focus.y)
@@ -118,6 +123,30 @@ struct VignetteView: View {
         .frame(width: box.width, height: box.height)
         .symbolEffect(.bounce, value: isSelected)
         .position(focus)
+
+    case .drawing(let motif):
+      LineMotifShape(motif: motif)
+        .stroke(ink, style: line)
+        .frame(width: size.width * motif.size.width, height: size.width * motif.size.height)
+        .position(focus)
+
+    case .veiledMoon:
+      // A crescent drifting behind a cloud: quiet withdrawal.
+      let moon = size.width * 0.3
+      let cloud = CGSize(width: size.width * 0.5, height: size.width * 0.36)
+      ZStack {
+        LineMotifShape(motif: .crescent)
+          .stroke(ink, style: line)
+          .frame(width: moon, height: moon)
+          .offset(x: size.width * 0.08, y: -size.width * 0.1)
+        ZStack {
+          LineMotifShape(motif: .cloud).fill(glowBackdrop)
+          LineMotifShape(motif: .cloud).stroke(ink, style: line)
+        }
+        .frame(width: cloud.width, height: cloud.height)
+        .offset(x: -size.width * 0.06, y: size.width * 0.06)
+      }
+      .position(focus)
 
     case .none:
       EmptyView()

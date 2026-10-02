@@ -9,8 +9,8 @@ struct LineFigureShape: Shape {
   private var shoulder: CGFloat {
     switch build {
     case .slender: 0.15
-    case .balanced: 0.2
-    case .sturdy: 0.27
+    case .balanced: 0.185
+    case .sturdy: 0.22
     }
   }
 
