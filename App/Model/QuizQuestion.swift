@@ -87,14 +87,14 @@ extension QuizQuestion {
       QuizOption(dosha: .kapha, quality: "Lasting", title: "Slow to learn, never forget", detail: "It takes time to commit something to memory, but then it stays.", focal: .drawing(.elephant), scene: [.hills, .stars]),
     ]),
     QuizQuestion(id: 13, category: "Personality", prompt: "Which words feel most like you?", options: [
-      QuizOption(dosha: .vata, quality: "Free", title: "Creative, joyful, intuitive", detail: "Lively, expressive and introspective, with a love of new things.", focal: .drawing(.butterfly), scene: [.stars, .dots]),
+      QuizOption(dosha: .vata, quality: "Free", title: "Creative, joyful, intuitive", detail: "Lively, expressive and introspective, with a love of new things.", focal: .drawing(.kite), scene: [.wind, .dots]),
       QuizOption(dosha: .pitta, quality: "Driven", title: "Brave, perceptive, efficient", detail: "Ambitious and competitive, a natural leader.", focal: .drawing(.summit), scene: [.stars, .dots]),
-      QuizOption(dosha: .kapha, quality: "Devoted", title: "Loyal, nurturing, kind", detail: "Responsible and sensitive, a faithful friend to many.", focal: .drawing(.nest), scene: [.sprig, .stars]),
+      QuizOption(dosha: .kapha, quality: "Devoted", title: "Loyal, nurturing, kind", detail: "Responsible and sensitive, a faithful friend to many.", focal: .drawing(.swans), scene: [.ripples, .stars]),
     ]),
     QuizQuestion(id: 14, category: "Out of Balance", prompt: "When you’re out of balance, you tend to become…", options: [
       QuizOption(dosha: .vata, quality: "Scattered", title: "Restless, indecisive", detail: "You struggle to settle, choose or follow through.", focal: .drawing(.leaves), scene: [.wind, .dots]),
-      QuizOption(dosha: .pitta, quality: "Fiery", title: "Critical, jealous", detail: "You become judgmental of yourself and others.", focal: .drawing(.ember), scene: [.jagged]),
-      QuizOption(dosha: .kapha, quality: "Stuck", title: "Stubborn, sluggish", detail: "You resist change and find it hard to get moving.", focal: .drawing(.snail), scene: [.sprig]),
+      QuizOption(dosha: .pitta, quality: "Fiery", title: "Critical, jealous", detail: "You become judgmental of yourself and others.", focal: .drawing(.ember), scene: [.stars]),
+      QuizOption(dosha: .kapha, quality: "Stuck", title: "Stubborn, sluggish", detail: "You resist change and find it hard to get moving.", focal: .drawing(.anchor), scene: [.dots]),
     ]),
   ]
 }

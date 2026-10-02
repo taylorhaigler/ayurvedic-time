@@ -60,12 +60,12 @@ struct RevealAtmosphere: View {
     switch doshas.count {
     case 1:
       switch doshas[0] {
-      case .vata: 4.2
-      case .pitta: 3.8
-      case .kapha: 4.8
+      case .vata: 3.6
+      case .pitta: 3.2
+      case .kapha: 4.0
       }
-    case 2: 5.8
-    default: 6.6
+    case 2: 4.9
+    default: 5.6
     }
   }
 
@@ -76,6 +76,8 @@ struct RevealAtmosphere: View {
         let overall = elapsed / duration
         if overall < 1 {
           Canvas { canvas, size in
+            // A light touch: the elements pass like a breath over the page, not a storm.
+            canvas.opacity = 0.42
             for layer in layers {
               let progress = (overall - layer.start) / (layer.end - layer.start)
               guard progress > 0, progress < 1 else { continue }
@@ -112,11 +114,11 @@ struct RevealAtmosphere: View {
   private func drawGust(in canvas: inout GraphicsContext, size: CGSize, progress: Double, ink: Color) {
     let w = size.width
     let h = size.height
-    for streak in 0..<9 {
+    for streak in 0..<6 {
       let delay = Double(streak % 5) * 0.07 + Double(streak / 5) * 0.12
       let t = min(max((progress - delay) / 0.62, 0), 1)
       guard t > 0, t < 1 else { continue }
-      let baseY = h * (0.1 + 0.095 * Double(streak))
+      let baseY = h * (0.12 + 0.14 * Double(streak))
       let head = -0.3 * w + t * 1.7 * w
       let length = w * (0.38 + 0.06 * Double(streak % 3))
       let wobble = 10 + 6 * Double(streak % 4)
@@ -138,7 +140,7 @@ struct RevealAtmosphere: View {
       canvas.stroke(path, with: .color(ink.opacity(0.55 * fade)), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
     }
     // Seeds and dust carried on the air.
-    for seed in 0..<22 {
+    for seed in 0..<12 {
       let delay = Double(seed % 7) * 0.05
       let t = min(max((progress - delay) / 0.7, 0), 1)
       guard t > 0, t < 1 else { continue }
@@ -159,11 +161,11 @@ struct RevealAtmosphere: View {
     let fade = progress < 0.8 ? 1 : (1 - progress) / 0.2
 
     // Heat glow trailing below the flame front.
-    let glow = Path(CGRect(x: 0, y: front, width: w, height: 260))
+    let glow = Path(CGRect(x: 0, y: front, width: w, height: 140))
     canvas.fill(glow, with: .linearGradient(
       Gradient(colors: [dosha.color.opacity(0.55 * fade), dosha.color.opacity(0)]),
       startPoint: CGPoint(x: 0, y: front),
-      endPoint: CGPoint(x: 0, y: front + 260)
+      endPoint: CGPoint(x: 0, y: front + 140)
     ))
 
     // Tongues of flame dancing along the front.
@@ -173,7 +175,7 @@ struct RevealAtmosphere: View {
     var x = -spacing / 2
     var index = 0
     while x < w + spacing {
-      let height = 34 + 22 * sin(time * 9 + Double(index) * 1.7) + 14 * sin(time * 5.3 + Double(index))
+      let height = 18 + 10 * sin(time * 7 + Double(index) * 1.7) + 6 * sin(time * 4.3 + Double(index))
       let half = spacing * 0.62
       var tongue = Path()
       tongue.move(to: CGPoint(x: x - half, y: front))
@@ -192,7 +194,7 @@ struct RevealAtmosphere: View {
     }
 
     // Sparks rising ahead of the fire.
-    for spark in 0..<30 {
+    for spark in 0..<14 {
       let life = (time * 0.9 + Double(spark) * 0.137).truncatingRemainder(dividingBy: 1)
       let sx = Double((spark * 53) % Int(max(w, 1))) + sin(time * 3 + Double(spark)) * 8 + lean * life * 70
       let sy = front - 20 - life * 150
@@ -211,12 +213,12 @@ struct RevealAtmosphere: View {
     let crest = w * (-0.15 + 1.45 * eased)
     let fade = progress < 0.75 ? 1 : (1 - progress) / 0.25
     func edge(at y: Double) -> Double {
-      crest + sin(y / h * 3 * .pi + time * 1.6) * 22 + sin(y / h * 7 * .pi - time * 2.4) * 8 * ripple
+      crest + sin(y / h * 3 * .pi + time * 1.6) * 14 + sin(y / h * 7 * .pi - time * 2.4) * 5 * ripple
     }
 
     // The body of water trailing behind the crest.
     var water = Path()
-    let tail = crest - w * 0.75
+    let tail = crest - w * 0.45
     water.move(to: CGPoint(x: tail, y: 0))
     let steps = 40
     for step in 0...steps {
@@ -257,8 +259,8 @@ struct RevealAtmosphere: View {
     }
 
     // Spray thrown ahead of the wave.
-    for drop in 0..<26 {
-      let y = h * (0.03 + 0.037 * Double(drop))
+    for drop in 0..<12 {
+      let y = h * (0.05 + 0.08 * Double(drop))
       let lead = 8 + Double((drop * 29) % 26)
       let r = drop.isMultiple(of: 3) ? 2.4 : 1.5
       let x = edge(at: y) + lead
@@ -284,7 +286,7 @@ struct WaveRevealShape: Shape {
     for step in 0...steps {
       let t = Double(step) / Double(steps)
       let y = rect.minY + rect.height * t
-      let x = front + sin(t * 2.4 * .pi + progress * 6) * 18 * (1 - progress)
+      let x = front + sin(t * 2.4 * .pi + progress * 6) * 10 * (1 - progress)
       path.addLine(to: CGPoint(x: x, y: y))
     }
     path.addLine(to: CGPoint(x: rect.minX - 40, y: rect.maxY))

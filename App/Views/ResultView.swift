@@ -211,7 +211,7 @@ private struct DoshaAppearance: ViewModifier {
       }
     }
     .onAppear {
-      withAnimation(animation.delay(0.3 + order * 0.5)) {
+      withAnimation(animation.delay(0.25 + order * 0.4)) {
         progress = 1
       }
     }
@@ -220,9 +220,9 @@ private struct DoshaAppearance: ViewModifier {
   private var animation: Animation {
     if reduceMotion { return .smooth(duration: 0.6) }
     switch dosha {
-    case .vata: return .easeOut(duration: 2.4)
-    case .pitta: return .easeInOut(duration: 2.4)
-    case .kapha: return .easeOut(duration: 3.0)
+    case .vata: return .easeOut(duration: 2.0)
+    case .pitta: return .easeInOut(duration: 2.0)
+    case .kapha: return .easeOut(duration: 2.5)
     }
   }
 }
@@ -244,20 +244,19 @@ private struct DoshaEntrance: ViewModifier, Animatable {
     case .vata:
       // Swept in from the side on a strong gust, tumbling and fluttering before it settles.
       content
-        .opacity(min(1, p * 2))
-        .blur(radius: 10 * rest)
-        .rotationEffect(.degrees(-14 * rest * cos(p * 3 * .pi)), anchor: .leading)
-        .scaleEffect(x: 1 + 0.12 * rest, y: 1 - 0.06 * rest, anchor: .leading)
+        .opacity(min(1, p * 1.8))
+        .blur(radius: 5 * rest)
+        .rotationEffect(.degrees(-4 * rest * cos(p * 2.5 * .pi)), anchor: .leading)
         .offset(
-          x: -160 * pow(rest, 2) + 14 * sin(p * 2.5 * .pi) * rest,
-          y: -26 * sin(p * .pi) * rest
+          x: -48 * pow(rest, 2) + 5 * sin(p * 2 * .pi) * rest,
+          y: -8 * sin(p * .pi) * rest
         )
 
     case .pitta:
       // Kindled from the bottom up: a bright burning edge climbs through the content,
       // leaving it glowing hot and flickering before it steadies.
       let edge = p * 1.5 - 0.25
-      let flicker = p < 1 ? 0.82 + 0.18 * sin(p * 52) : 1
+      let flicker = p < 1 ? 0.94 + 0.06 * sin(p * 40) : 1
       content
         .overlay {
           LinearGradient(
@@ -270,7 +269,7 @@ private struct DoshaEntrance: ViewModifier, Animatable {
             startPoint: .bottom,
             endPoint: .top
           )
-          .opacity(rest > 0 ? 0.95 : 0)
+          .opacity(rest > 0 ? 0.45 : 0)
           .blendMode(.sourceAtop)
         }
         .compositingGroup()
@@ -284,11 +283,11 @@ private struct DoshaEntrance: ViewModifier, Animatable {
             endPoint: .top
           )
         }
-        .brightness(0.32 * rest)
-        .saturation(1 + 0.8 * rest)
-        .blur(radius: 4 * rest)
-        .scaleEffect(0.94 + 0.06 * p, anchor: .bottom)
-        .offset(y: 10 * rest)
+        .brightness(0.14 * rest)
+        .saturation(1 + 0.3 * rest)
+        .blur(radius: 2 * rest)
+        .scaleEffect(0.98 + 0.02 * p, anchor: .bottom)
+        .offset(y: 4 * rest)
         .opacity(min(1, p * 1.6) * flicker)
 
     case .kapha:
@@ -306,13 +305,13 @@ private struct DoshaEntrance: ViewModifier, Animatable {
             startPoint: .leading,
             endPoint: .trailing
           )
-          .opacity(rest > 0 ? 0.9 : 0)
+          .opacity(rest > 0 ? 0.4 : 0)
           .blendMode(.sourceAtop)
         }
         .compositingGroup()
         .mask { WaveRevealShape(progress: p) }
-        .scaleEffect(x: 1, y: 1 + 0.08 * sin(p * 2 * .pi) * rest, anchor: .bottom)
-        .offset(y: 60 * pow(rest, 2) - 12 * sin(p * .pi) * rest)
+        .scaleEffect(x: 1, y: 1 + 0.025 * sin(p * 2 * .pi) * rest, anchor: .bottom)
+        .offset(y: 22 * pow(rest, 2) - 4 * sin(p * .pi) * rest)
         .opacity(min(1, p * 1.4))
     }
   }

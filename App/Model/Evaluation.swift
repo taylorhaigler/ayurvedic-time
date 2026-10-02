@@ -40,6 +40,12 @@ final class Evaluation {
     index -= 1
   }
 
+  /// Returns to an earlier question, keeping every answer given so far.
+  func goTo(_ target: Int) {
+    guard target >= 0, target < index else { return }
+    index = target
+  }
+
   /// Moves to the next question, or returns the finished constitution after the last one.
   func advance() -> Constitution? {
     guard selection != nil else { return nil }

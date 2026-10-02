@@ -248,6 +248,83 @@ struct LineMotifShape: Shape {
         path.addEllipse(in: CGRect(x: tip.x - h * 0.03, y: tip.y - h * 0.03, width: h * 0.06, height: h * 0.06))
       }
 
+    case .kite:
+      // A kite riding the wind, free and joyful, its tail dancing behind.
+      let top = p(0.68, 0.02)
+      let right = p(0.96, 0.24)
+      let bottom = p(0.62, 0.48)
+      let left = p(0.42, 0.18)
+      path.move(to: top)
+      path.addLine(to: right)
+      path.addLine(to: bottom)
+      path.addLine(to: left)
+      path.closeSubpath()
+      path.move(to: top)
+      path.addLine(to: bottom)
+      path.move(to: left)
+      path.addLine(to: right)
+      // The tail, with little bows along it.
+      path.move(to: bottom)
+      path.addCurve(to: p(0.34, 0.74), control1: p(0.58, 0.62), control2: p(0.3, 0.56))
+      path.addCurve(to: p(0.08, 0.98), control1: p(0.38, 0.9), control2: p(0.12, 0.8))
+      for (x, y, angle) in [(0.5, 0.6, 0.6), (0.36, 0.76, -0.3), (0.2, 0.9, 0.5)] as [(CGFloat, CGFloat, CGFloat)] {
+        let center = p(x, y)
+        let size = w * 0.05
+        for side in [-1.0, 1.0] as [CGFloat] {
+          let a = angle + (side < 0 ? .pi : 0)
+          let tipA = CGPoint(x: center.x + cos(a - 0.5) * size, y: center.y + sin(a - 0.5) * size)
+          let tipB = CGPoint(x: center.x + cos(a + 0.5) * size, y: center.y + sin(a + 0.5) * size)
+          path.move(to: center)
+          path.addLine(to: tipA)
+          path.addLine(to: tipB)
+          path.closeSubpath()
+        }
+      }
+
+    case .swans:
+      // Two swans facing one another, their necks drawing a heart: loyal and devoted.
+      var swan = Path()
+      // Body, from the breast round the belly to the raised tail and along the back.
+      swan.move(to: p(0.47, 0.84))
+      swan.addCurve(to: p(0.1, 0.88), control1: p(0.42, 0.99), control2: p(0.16, 0.99))
+      swan.addLine(to: p(0.02, 0.7))
+      swan.addCurve(to: p(0.34, 0.76), control1: p(0.12, 0.78), control2: p(0.24, 0.72))
+      // Folded wing.
+      swan.move(to: p(0.14, 0.84))
+      swan.addQuadCurve(to: p(0.38, 0.82), control: p(0.26, 0.72))
+      // Neck rising into the heart's lobe, the head bowing to meet its mate.
+      swan.move(to: p(0.47, 0.82))
+      swan.addCurve(to: p(0.25, 0.42), control1: p(0.36, 0.7), control2: p(0.22, 0.56))
+      swan.addCurve(to: p(0.4, 0.17), control1: p(0.26, 0.28), control2: p(0.32, 0.17))
+      swan.addCurve(to: p(0.49, 0.33), control1: p(0.46, 0.17), control2: p(0.5, 0.24))
+      swan.addLine(to: p(0.495, 0.41))
+      swan.addEllipse(in: CGRect(x: rect.minX + w * 0.425, y: rect.minY + h * 0.245, width: w * 0.022, height: w * 0.022))
+      path.addPath(swan)
+      path.addPath(swan, transform: CGAffineTransform(translationX: rect.minX * 2 + w, y: 0).scaledBy(x: -1, y: 1))
+
+    case .anchor:
+      // An anchor sunk and settled: stubborn, steady, hard to move.
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.43, y: rect.minY, width: w * 0.14, height: w * 0.14))
+      path.move(to: p(0.5, 0.12 + 0.02))
+      path.addLine(to: p(0.5, 0.94))
+      path.move(to: p(0.28, 0.27))
+      path.addLine(to: p(0.72, 0.27))
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.22, y: rect.minY + h * 0.27 - w * 0.03, width: w * 0.06, height: w * 0.06))
+      path.addEllipse(in: CGRect(x: rect.minX + w * 0.72, y: rect.minY + h * 0.27 - w * 0.03, width: w * 0.06, height: w * 0.06))
+      path.move(to: p(0.1, 0.62))
+      path.addCurve(to: p(0.9, 0.62), control1: p(0.12, 1.0), control2: p(0.88, 1.0))
+      for side in [-1.0, 1.0] as [CGFloat] {
+        let tip = p(0.5 + side * 0.4, 0.62)
+        path.move(to: CGPoint(x: tip.x - side * w * 0.1, y: tip.y + h * 0.08))
+        path.addLine(to: tip)
+        path.addLine(to: CGPoint(x: tip.x + side * w * 0.04, y: tip.y + h * 0.1))
+      }
+      // Silt settled around its base.
+      path.move(to: p(0.22, 1.0))
+      path.addQuadCurve(to: p(0.38, 0.99), control: p(0.3, 0.95))
+      path.move(to: p(0.62, 0.99))
+      path.addQuadCurve(to: p(0.78, 1.0), control: p(0.7, 0.95))
+
     case .sun:
       path.addEllipse(in: circle(0.5, 0.5, 0.3))
       path.addEllipse(in: circle(0.5, 0.5, 0.19))

@@ -86,7 +86,10 @@ struct EvaluationView: View {
             total: evaluation.questions.count,
             current: evaluation.index,
             isCurrentAnswered: evaluation.selection != nil
-          )
+          ) { index in
+            direction = .leading
+            withAnimation(.smooth) { evaluation.goTo(index) }
+          }
         }
       }
     }

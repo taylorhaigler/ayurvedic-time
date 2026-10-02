@@ -92,6 +92,8 @@ struct HomeView: View {
         Button("Start over", action: onBegin)
           .font(.manrope(14, .semibold, relativeTo: .subheadline))
           .foregroundStyle(Palette.accent)
+          // Inset to match the Continue button's label, so the two lines of text end together.
+          .padding(.trailing, 24)
       } else {
         Button("Begin", action: onBegin)
           .buttonStyle(SoftButtonStyle())

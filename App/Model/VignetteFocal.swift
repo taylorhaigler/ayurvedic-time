@@ -84,11 +84,14 @@ enum VignetteFocal: Hashable {
     case key
     case elephant
     case snail
+    case kite
+    case swans
+    case anchor
 
     /// Whether the drawing stands on the ground line rather than floating at the focus.
     var restsOnGround: Bool {
       switch self {
-      case .elephant, .snail: true
+      case .elephant, .snail, .ember, .swans, .anchor: true
       default: false
       }
     }
@@ -117,6 +120,9 @@ enum VignetteFocal: Hashable {
       case .key: CGSize(width: 0.54, height: 0.3)
       case .elephant: CGSize(width: 0.76, height: 0.54)
       case .snail: CGSize(width: 0.66, height: 0.44)
+      case .kite: CGSize(width: 0.62, height: 0.72)
+      case .swans: CGSize(width: 0.74, height: 0.56)
+      case .anchor: CGSize(width: 0.5, height: 0.62)
       case .leaves: CGSize(width: 0.62, height: 0.56)
       case .ember: CGSize(width: 0.54, height: 0.54)
       case .halfMoon, .fullMoon: CGSize(width: 0.52, height: 0.52)
