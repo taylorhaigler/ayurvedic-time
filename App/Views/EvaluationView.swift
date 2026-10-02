@@ -22,12 +22,9 @@ struct EvaluationView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           header
-          // Old and new questions overlap while they cross-fade, so nothing jumps in the layout.
-          ZStack(alignment: .topLeading) {
-            questionContent
-              .id(evaluation.current.id)
-              .transition(questionTransition)
-          }
+          questionContent
+            .id(evaluation.current.id)
+            .transition(questionTransition)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
@@ -71,7 +68,7 @@ struct EvaluationView: View {
       HStack(spacing: 12) {
         Button("Previous Question", systemImage: "chevron.left") {
           direction = .leading
-          withAnimation(Self.pageTurn) { evaluation.goBack() }
+          withAnimation(.smooth) { evaluation.goBack() }
         }
         .labelStyle(.iconOnly)
         .font(.system(size: 17, weight: .semibold))
@@ -99,7 +96,7 @@ struct EvaluationView: View {
             isCurrentAnswered: evaluation.selection != nil
           ) { index in
             direction = .leading
-            withAnimation(Self.pageTurn) { evaluation.goTo(index) }
+            withAnimation(.smooth) { evaluation.goTo(index) }
           }
         }
       }
@@ -182,7 +179,7 @@ struct EvaluationView: View {
       Spacer()
       Button {
         direction = .trailing
-        withAnimation(Self.pageTurn) {
+        withAnimation(.smooth) {
           if let constitution = evaluation.advance() {
             onComplete(constitution)
           }
@@ -206,16 +203,12 @@ struct EvaluationView: View {
     .background(Palette.cream.opacity(0.94).ignoresSafeArea())
   }
 
-  /// A slow, soft turn between questions.
-  private static let pageTurn = Animation.easeInOut(duration: 0.65)
-
-  /// Questions drift a short way and cross-fade, rather than sliding fully across the screen.
   private var questionTransition: AnyTransition {
     if reduceMotion { return .opacity }
-    let shift: CGFloat = direction == .trailing ? 36 : -36
+    let opposite: Edge = direction == .trailing ? .leading : .trailing
     return .asymmetric(
-      insertion: .offset(x: shift).combined(with: .opacity),
-      removal: .offset(x: -shift).combined(with: .opacity)
+      insertion: .move(edge: direction).combined(with: .opacity),
+      removal: .move(edge: opposite).combined(with: .opacity)
     )
   }
 }
