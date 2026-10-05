@@ -34,7 +34,11 @@ struct AppRoot: View {
         TodayView(
           onDiscover: { tab = .dosha },
           onReflect: { tab = .reflection },
-          onSettings: { isShowingSettings = true }
+          onSettings: { isShowingSettings = true },
+          onSeeDosha: {
+            tab = .dosha
+            path = reflections.constitution.map { [.result($0)] } ?? []
+          }
         )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)

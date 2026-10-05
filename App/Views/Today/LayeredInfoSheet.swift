@@ -27,6 +27,16 @@ enum LearnTopic: Identifiable {
     }
   }
 
+  /// A single line for a quick peek when the link is held.
+  var peek: String {
+    let text: String
+    switch self {
+    case .season(let season): text = season.why
+    case .time(let phase, _): text = phase.feel
+    }
+    return text.split(separator: ".").first.map { $0 + "." } ?? text
+  }
+
   var intro: String {
     switch self {
     case .season(let season): "\(season.name) carries the qualities of \(season.dosha.name)."
@@ -83,6 +93,8 @@ extension DayPhase {
 /// A short sheet that unfolds a topic layer by layer, along a thin thread, as the person goes deeper.
 struct LayeredInfoSheet: View {
   var topic: LearnTopic
+  /// A gentle link onward to the person's own dosha, e.g. "See your Vata qualities".
+  var link: (title: String, action: () -> Void)? = nil
 
   @State private var depth = 0
   @Environment(\.dismiss) private var dismiss
@@ -132,6 +144,17 @@ struct LayeredInfoSheet: View {
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
+        }
+
+        if let link {
+          Button(action: link.action) {
+            Label(link.title, systemImage: "arrow.right")
+              .labelStyle(TrailingIconLabelStyle())
+              .font(.fraunces(17, .italic, relativeTo: .callout))
+              .foregroundStyle(ink)
+          }
+          .buttonStyle(.plain)
+          .padding(.top, 8)
         }
       }
       .padding(26)
