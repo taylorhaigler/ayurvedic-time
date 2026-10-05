@@ -75,7 +75,7 @@ struct ResultView: View {
           .font(.manrope(15, .semibold, relativeTo: .subheadline))
           .foregroundStyle(Palette.accent)
           .frame(maxWidth: .infinity)
-          .padding(.top, 10)
+          .padding(.top, 32)
         }
         .doshaAppearance(entrance, order: 3)
 
