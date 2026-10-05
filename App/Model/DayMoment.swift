@@ -182,4 +182,14 @@ enum Season: Int, CaseIterable, Identifiable {
   }
 
   var caption: String { "\(name) · \(dosha.name) season" }
+
+  /// A colour the season lends the sky: cool in winter, fresh in spring, golden in summer, russet in autumn.
+  var tint: Color {
+    switch self {
+    case .winter: Color(red: 0.76, green: 0.82, blue: 0.92)
+    case .spring: Color(red: 0.80, green: 0.90, blue: 0.80)
+    case .summer: Color(red: 0.98, green: 0.84, blue: 0.56)
+    case .autumn: Color(red: 0.90, green: 0.70, blue: 0.56)
+    }
+  }
 }

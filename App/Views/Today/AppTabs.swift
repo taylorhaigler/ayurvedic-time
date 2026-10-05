@@ -23,6 +23,11 @@ struct AppRoot: View {
   @State private var skyObstacles: [CGRect] = []
   @State private var learning: LearnTopic?
 
+  @Environment(TuningSettings.self) private var settings
+
+  /// The hour on Today, for colouring the tab bar's glow.
+  private var currentPhase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at() }
+
   /// The onward link from a learn pop-up: to your dosha's (or doshas') qualities in the lotus.
   private var seeQualitiesTitle: String {
     guard let constitution = reflections.constitution else { return "Discover your dosha" }
@@ -52,7 +57,7 @@ struct AppRoot: View {
     }
     .frame(maxHeight: .infinity)
     if showsTabBar {
-      FloatingTabBar(selection: $tab)
+      FloatingTabBar(selection: $tab, glowColor: tab == .today ? currentPhase.orb[0] : Palette.starburst)
         .padding(.top, 6)
         .background(tab == .today ? Color.clear : Palette.cream)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -125,6 +130,8 @@ struct AppRoot: View {
 /// A small floating pill of line icons. The active tab glows softly from beneath, like the dosha orbs.
 struct FloatingTabBar: View {
   @Binding var selection: AppTab
+  /// The glow beneath the active tab; on Today it takes the colour of the sun or moon.
+  var glowColor: Color = Palette.starburst
   @Namespace private var glow
 
   var body: some View {
@@ -136,7 +143,7 @@ struct FloatingTabBar: View {
           ZStack {
             if selection == tab {
               Circle()
-                .fill(Palette.starburst.opacity(0.55))
+                .fill(glowColor.opacity(0.6))
                 .frame(width: 34, height: 34)
                 .blur(radius: 8)
                 .matchedGeometryEffect(id: "glow", in: glow)

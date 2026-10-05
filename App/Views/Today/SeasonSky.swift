@@ -14,10 +14,14 @@ struct SeasonSky: View {
     GeometryReader { proxy in
       let size = proxy.size
       ZStack(alignment: .topLeading) {
+        // A long, gentle fall from the hour's colour into cream, warmed or cooled by the season.
+        let top = phase.sky[0].mix(with: season.tint, by: 0.18)
+        let bottom = phase.sky[1].mix(with: season.tint, by: 0.06)
         LinearGradient(
           stops: [
-            .init(color: phase.sky[0], location: 0),
-            .init(color: phase.sky[1], location: 0.6),
+            .init(color: top, location: 0),
+            .init(color: top.mix(with: bottom, by: 0.45), location: 0.35),
+            .init(color: bottom, location: 0.8),
           ],
           startPoint: .top,
           endPoint: .bottom
@@ -104,6 +108,10 @@ struct SkyOrb: View {
           .fill(phase.orb[0].opacity(0.25))
           .frame(width: diameter * 1.25, height: diameter * 1.25)
           .blur(radius: 24)
+        // A faint halo ring, so the sun or moon feels luminous rather than flat.
+        Circle()
+          .stroke(phase.orb[0].opacity(0.22), lineWidth: 1)
+          .frame(width: diameter * 1.16, height: diameter * 1.16)
         Circle()
           .fill(LinearGradient(
             stops: [
@@ -116,6 +124,10 @@ struct SkyOrb: View {
           ))
           .frame(width: diameter, height: diameter)
           .blur(radius: 1.5)
+        // A soft inner glow toward the upper side.
+        Circle()
+          .fill(RadialGradient(colors: [Color.white.opacity(0.35), .clear], center: UnitPoint(x: 0.42, y: 0.32), startRadius: 0, endRadius: diameter * 0.45))
+          .frame(width: diameter, height: diameter)
         if phase.isMoon {
           // A few soft shadows on the moon's face.
           Circle().fill(phase.orb[0].opacity(0.5)).frame(width: diameter * 0.16).offset(x: -diameter * 0.18, y: -diameter * 0.1).blur(radius: 3)

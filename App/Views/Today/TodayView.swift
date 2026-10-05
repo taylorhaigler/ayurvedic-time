@@ -14,6 +14,8 @@ struct TodayView: View {
   @State private var now = Date.now
   /// The topic popped up over the page; held by the app so its overlay can cover the tab bar too.
   @Binding var learning: LearnTopic?
+  /// Drives the gentle arrival: the sun rises into place, then the words fade in.
+  @State private var hasArrived = false
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
   private var season: Season { Season(rawValue: settings.seasonOverride) ?? .at(now) }
@@ -34,25 +36,29 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 0) {
           header
             .padding(.bottom, 28)
-          if let constitution = store.constitution, let dosha = constitution.dominant.first {
-            moment(constitution, lead: dosha)
-              .padding(.bottom, 44)
-            EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
-              .skyObstacle()
-          } else {
-            VStack(alignment: .leading, spacing: 16) {
-              HStack(spacing: 4) {
-                Text("Now:")
-                learnLink("\(phase.dosha.name) time", topic: .time(phase))
+          Group {
+            if let constitution = store.constitution, let dosha = constitution.dominant.first {
+              moment(constitution, lead: dosha)
+                .padding(.bottom, 44)
+              EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
+                .skyObstacle()
+            } else {
+              VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 4) {
+                  Text("Now:")
+                  learnLink("\(phase.dosha.name) time", topic: .time(phase))
+                }
+                .font(TodayType.detail)
+                .foregroundStyle(ink.opacity(0.75))
+                invitation
               }
-              .font(.manrope(14, .medium, relativeTo: .subheadline))
-              .foregroundStyle(ink.opacity(0.8))
-              invitation
+              .padding(.bottom, 44)
+              discover
+                .skyObstacle()
             }
-            .padding(.bottom, 44)
-            discover
-              .skyObstacle()
           }
+          .opacity(hasArrived ? 1 : 0)
+          .offset(y: hasArrived ? 0 : 8)
         }
         .padding(.horizontal, 26)
         .padding(.bottom, 28)
@@ -62,6 +68,10 @@ struct TodayView: View {
     .overlay(alignment: .topTrailing) {
       // Testing tools: preview any dosha, time of day or season.
       SettingsButton(action: onSettings, color: ink.opacity(0.55))
+    }
+    .onAppear {
+      guard !hasArrived else { return }
+      withAnimation(.easeOut(duration: 1.1).delay(0.5)) { hasArrived = true }
     }
     .animation(.easeInOut(duration: 0.8), value: phase)
     .animation(.easeInOut(duration: 0.8), value: season)
@@ -81,21 +91,28 @@ struct TodayView: View {
     ZStack(alignment: .bottomLeading) {
       SunPath(phase: phase, hour: hour)
         .padding(.horizontal, -26)
+        // The sun rises gently into place as the page arrives.
+        .opacity(hasArrived ? 0.9 : 0)
+        .offset(y: hasArrived ? 0 : 36)
+        .animation(.easeOut(duration: 1.6), value: hasArrived)
       VStack(alignment: .leading, spacing: 4) {
         Text(phase.name)
-          .font(.fraunces(30, .regular, relativeTo: .title))
+          .font(TodayType.phase)
           .foregroundStyle(phase.ink.opacity(0.75))
         HStack(spacing: 5) {
           Text(season.name)
           Text("·")
           learnLink("\(season.dosha.name) season", topic: .season(season))
         }
-        .font(.manrope(13, .medium, relativeTo: .footnote))
+        .font(TodayType.detail)
         .foregroundStyle(ink.opacity(0.65))
       }
       .skyObstacle()
+      .opacity(hasArrived ? 1 : 0)
+      .animation(.easeOut(duration: 1).delay(0.3), value: hasArrived)
     }
-    .frame(height: LayoutScale.of(318))
+    // A shorter sky lets the invitation sit nearer the middle of the screen, as the page's hero.
+    .frame(height: LayoutScale.of(256))
   }
 
   /// Words that open a little more to learn, marked by a soft dotted underline. A tap pops up the layers.
@@ -121,7 +138,7 @@ struct TodayView: View {
 
   /// One small line tying you to the hour, then the single invitation.
   private func moment(_ constitution: Constitution, lead: Dosha) -> some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 10) {
         HStack(spacing: -6) {
           ForEach(constitution.dominant) { dosha in
@@ -132,8 +149,8 @@ struct TodayView: View {
           Text("\(constitution.title), in")
           learnLink("\(phase.dosha.name) time", topic: .time(phase))
         }
-        .font(.manrope(14, .medium, relativeTo: .subheadline))
-        .foregroundStyle(ink.opacity(0.8))
+        .font(TodayType.detail)
+        .foregroundStyle(ink.opacity(0.75))
       }
       invitation
     }
@@ -142,9 +159,9 @@ struct TodayView: View {
 
   private var invitation: some View {
     Text(phase.invitation)
-      .font(.fraunces(27, .regular, relativeTo: .title))
-      .foregroundStyle(ink)
-      .lineSpacing(4)
+      .font(TodayType.invitation)
+      .foregroundStyle(ink.opacity(0.88))
+      .lineSpacing(7)
       .fixedSize(horizontal: false, vertical: true)
       .skyObstacle()
   }
@@ -244,9 +261,9 @@ struct EnergyCheckIn: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
-      Text("How does your energy feel?")
-        .font(.fraunces(22, .regular, relativeTo: .title3))
-        .foregroundStyle(ink)
+      Text("How are you feeling right now?")
+        .font(TodayType.detail)
+        .foregroundStyle(ink.opacity(0.75))
       HStack(spacing: 0) {
         ForEach(Energy.allCases) { energy in
           Button {
@@ -255,14 +272,13 @@ struct EnergyCheckIn: View {
               store.record(energy, phase: phase, season: season)
             }
           } label: {
-            VStack(spacing: 10) {
-              Circle()
-                .fill(energy.color)
-                .frame(width: 48, height: 48)
-                .blur(radius: 5)
-                .scaleEffect(chosen == energy ? 1.2 : 1)
+            VStack(spacing: 12) {
+              BreathingOrb(color: energy.color, seed: Double(Energy.allCases.firstIndex(of: energy) ?? 0) * 1.3)
+                .frame(width: 58, height: 58)
+                .scaleEffect(chosen == energy ? 1.18 : 1)
               Text(energy.rawValue)
-                .font(.manrope(12, chosen == energy ? .semibold : .regular, relativeTo: .caption))
+                .font(TodayType.detail)
+                .fontWeight(chosen == energy ? .semibold : .regular)
                 .foregroundStyle(chosen == energy ? ink : ink.opacity(0.6))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -370,6 +386,31 @@ struct TodaySky: View {
         try? await Task.sleep(for: .seconds(60))
         now = .now
       }
+    }
+  }
+}
+
+/// Three text styles for Today: the phase name, the invitation, and small details.
+enum TodayType {
+  static let phase = Font.fraunces(30, .regular, relativeTo: .title)
+  static let invitation = Font.fraunces(25, .regular, relativeTo: .title2)
+  static let detail = Font.manrope(14, .medium, relativeTo: .subheadline)
+}
+
+/// A soft orb that breathes slowly, each a little out of step with its neighbours.
+struct BreathingOrb: View {
+  var color: Color
+  var seed: Double
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    TimelineView(.animation(paused: reduceMotion)) { context in
+      let breath = reduceMotion ? 0 : sin(context.date.timeIntervalSinceReferenceDate * 0.8 + seed)
+      Circle()
+        .fill(color)
+        .blur(radius: 6)
+        .scaleEffect(1 + 0.05 * breath)
     }
   }
 }
