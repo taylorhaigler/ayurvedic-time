@@ -92,10 +92,11 @@ struct SkyOrb: View {
 
   var body: some View {
     TimelineView(.animation(paused: reduceMotion)) { context in
-      let breath = reduceMotion ? 0 : sin(context.date.timeIntervalSinceReferenceDate * 0.5)
+      // One slow breath every six seconds: a quiet invitation to slow down.
+      let breath = reduceMotion ? 0 : sin(context.date.timeIntervalSinceReferenceDate * 2 * .pi / 6)
       ZStack {
         Circle()
-          .fill(phase.orb[0].opacity(0.25))
+          .fill(phase.orb[0].opacity(0.22 + 0.1 * (breath + 1) / 2))
           .frame(width: diameter * 1.25, height: diameter * 1.25)
           .blur(radius: 24)
         // A faint halo ring, so the sun or moon feels luminous rather than flat.
@@ -124,7 +125,7 @@ struct SkyOrb: View {
           Circle().fill(phase.orb[0].opacity(0.4)).frame(width: diameter * 0.1).offset(x: diameter * 0.16, y: diameter * 0.14).blur(radius: 3)
         }
       }
-      .scaleEffect(1 + 0.012 * breath)
+      .scaleEffect(1 + 0.035 * breath)
     }
     .accessibilityHidden(true)
   }
