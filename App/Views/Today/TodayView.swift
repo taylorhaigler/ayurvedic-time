@@ -77,14 +77,14 @@ struct TodayView: View {
 
   // MARK: Header
 
-  /// The sun on today's arc, with the name of the hour and the season beneath it.
+  /// The name of the hour and the season at the top, beside the sun or moon on today's arc.
   private var header: some View {
-    ZStack(alignment: .bottomLeading) {
+    ZStack(alignment: .topLeading) {
       SunPath(phase: phase, hour: hour)
         .padding(.horizontal, -26)
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: 4) {
         Text(phase.name)
-          .font(.fraunces(46, .regular, relativeTo: .largeTitle))
+          .font(.fraunces(40, .regular, relativeTo: .largeTitle))
           .foregroundStyle(phase.ink)
         Text(season.caption)
           .font(.manrope(13, .medium, relativeTo: .footnote))
@@ -92,7 +92,7 @@ struct TodayView: View {
       }
       .skyObstacle()
     }
-    .frame(height: LayoutScale.of(318))
+    .frame(height: LayoutScale.of(300))
     .accessibilityElement(children: .combine)
   }
 
@@ -199,9 +199,10 @@ struct SunPath: View {
     GeometryReader { proxy in
       let w = proxy.size.width
       let h = proxy.size.height
-      let start = CGPoint(x: -70, y: h * 0.9)
-      let control = CGPoint(x: w / 2, y: -h * 0.42)
-      let end = CGPoint(x: w + 70, y: h * 0.9)
+      // The arc peaks toward the right, so the sun rises beneath the words and climbs beside them.
+      let start = CGPoint(x: -70, y: h * 0.95)
+      let control = CGPoint(x: w * 0.8, y: -h * 0.25)
+      let end = CGPoint(x: w + 70, y: h * 0.95)
       let point = Self.curve(progress, start, control, end)
       ZStack {
         Path { path in
@@ -210,7 +211,7 @@ struct SunPath: View {
         }
         .stroke(phase.ink.opacity(0.28), style: StrokeStyle(lineWidth: 0.8, dash: [2, 5]))
 
-        SkyOrb(phase: phase, diameter: LayoutScale.of(200))
+        SkyOrb(phase: phase, diameter: LayoutScale.of(170))
           .position(point)
       }
     }
