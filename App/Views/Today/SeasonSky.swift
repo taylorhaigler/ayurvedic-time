@@ -26,17 +26,7 @@ struct SeasonSky: View {
           startPoint: .top,
           endPoint: .bottom
         )
-
-
-        // The season drifts down the whole screen, but never over the words.
-        let origin = proxy.frame(in: .global).origin
-        let local = obstacles.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
-        TimelineView(.animation(paused: reduceMotion)) { context in
-          let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-          Canvas { canvas, canvasSize in
-            drawSeason(in: &canvas, size: canvasSize, time: time, avoiding: local)
-          }
-        }
+        // Seasonal particles are paused for now; the season shows through the sky's tint.
       }
     }
     .allowsHitTesting(false)
