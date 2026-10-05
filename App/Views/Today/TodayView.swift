@@ -130,8 +130,7 @@ struct TodayView: View {
           }
         }
         HStack(spacing: 4) {
-          (Text(constitution.title).font(.manrope(16, .bold, relativeTo: .subheadline)).foregroundColor(lead.deepColor)
-            + Text(", in"))
+          Text("\(constitution.title), in")
           learnLink("\(phase.dosha.name) time") { learning = .time(phase, lead) }
         }
         .font(.manrope(14, .medium, relativeTo: .subheadline))
