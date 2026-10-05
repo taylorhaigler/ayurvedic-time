@@ -317,17 +317,19 @@ struct EnergyCheckIn: View {
               store.record(energy, phase: phase, season: season)
             }
           } label: {
-            VStack(spacing: 12) {
+            // Each word sits at the centre of its own orb.
+            ZStack {
               BreathingOrb(color: energy.color, seed: Double(Energy.allCases.firstIndex(of: energy) ?? 0) * 1.3)
-                .frame(width: 58, height: 58)
-                .scaleEffect(chosen == energy ? 1.18 : 1)
+                .frame(width: 66, height: 66)
+                .scaleEffect(chosen == energy ? 1.15 : 1)
               Text(energy.rawValue)
-                .font(TodayType.detail)
-                .fontWeight(chosen == energy ? .semibold : .regular)
-                .foregroundStyle(chosen == energy ? ink : ink.opacity(0.6))
+                .font(.manrope(12, chosen == energy ? .semibold : .medium, relativeTo: .caption))
+                .foregroundStyle(chosen == energy ? ink : ink.opacity(0.75))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 2)
             }
+            .frame(height: 76)
             .opacity(chosen == nil || chosen == energy ? 1 : 0.45)
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
