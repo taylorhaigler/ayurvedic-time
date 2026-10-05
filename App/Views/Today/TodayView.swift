@@ -41,11 +41,11 @@ struct TodayView: View {
           header
             .padding(.bottom, 36)
           Group {
-            if let constitution = store.constitution, let lead = constitution.dominant.first {
+            if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
                 .padding(.bottom, 16)
               // A quiet second thought beneath the invitation, in the same voice.
-              discovery(DailyDiscovery(dosha: lead, phase: phase, season: season, date: now))
+              discovery(DailyDiscovery(doshas: constitution.dominant, phase: phase, season: season, date: now))
                 .skyObstacle()
               // The check-in rests at the bottom of the screen, in its own quiet zone.
               Spacer(minLength: 56)
@@ -463,39 +463,54 @@ struct BreathingOrb: View {
 /// which side of the dosha it shows: the mind in Vata hours, gifts in Pitta hours, the body in Kapha
 /// hours, and every few days how the season meets them.
 struct DailyDiscovery {
-  var dosha: Dosha
+  /// The person's leading doshas: one, two or all three.
+  var doshas: [Dosha]
   var phase: DayPhase
   var season: Season
   var date: Date
 
+  /// The first leading dosha, for colouring the link.
+  var dosha: Dosha { doshas.first ?? .vata }
+
   private var day: Int { Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1 }
   private var showsSeason: Bool { day % 4 == 0 }
 
-  /// What today's discovery is about, e.g. "Vata and the body".
+  /// The doshas named together: "Vata", "Vata and Kapha" or "Vata, Pitta and Kapha".
+  private var names: String {
+    let all = doshas.map(\.name)
+    guard all.count > 1 else { return all.first ?? "" }
+    return all.dropLast().joined(separator: ", ") + " and " + (all.last ?? "")
+  }
+
+  /// What today's discovery is about, e.g. "Vata and Kapha in the body".
   var topic: String {
-    if showsSeason { return "\(dosha.name) and \(season.name.lowercased())" }
+    if showsSeason { return "\(names) in \(season.name.lowercased())" }
     switch phase.dosha {
-    case .vata: return "\(dosha.name) and the mind"
-    case .pitta: return "\(dosha.name) and its gifts"
-    case .kapha: return "\(dosha.name) and the body"
+    case .vata: return "\(names) in the mind"
+    case .pitta: return doshas.count > 1 ? "the gifts of \(names)" : "\(names) and its gifts"
+    case .kapha: return "\(names) in the body"
     }
   }
 
+  /// One short line for each of the person's leading doshas.
   var text: String {
+    doshas.map(line(for:)).joined(separator: "\n\n")
+  }
+
+  private func line(for dosha: Dosha) -> String {
     let profile = dosha.profile
     if showsSeason {
       return LearnTopic.meeting(season.dosha, with: dosha, during: "this season")
     }
+    func lower(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
     switch phase.dosha {
     case .vata:
-      let item = profile.mind[day % profile.mind.count]
-      return "In the mind, \(dosha.name) can show up as: \(item.prefix(1).lowercased() + item.dropFirst())."
+      return "In the mind, \(dosha.name) can show up as: \(lower(profile.mind[day % profile.mind.count]))."
     case .pitta:
       let gift = profile.gifts[day % profile.gifts.count]
-      return "One of your gifts is \(gift.name.lowercased()). \(gift.meaning)"
+      return "\(dosha.name)'s gift of \(gift.name.lowercased()): \(lower(gift.meaning))"
     case .kapha:
-      let item = profile.body[day % profile.body.count]
-      return "In the body, \(dosha.name) can show up as: \(item.prefix(1).lowercased() + item.dropFirst())."
+      return "In the body, \(dosha.name) can show up as: \(lower(profile.body[day % profile.body.count]))."
     }
   }
 }
