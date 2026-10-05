@@ -27,10 +27,11 @@ struct DoshaLotus: View {
     var petal: LotusShape.Petal {
       switch self {
       case .essence: .center
-      case .qualities: .risingLeading
-      case .mind: .risingTrailing
-      case .body: .lowLeading
-      case .balance: .lowTrailing
+      // LotusShape's "leading" petals are drawn on the right, so the left-hand facets take "trailing".
+      case .qualities: .risingTrailing
+      case .mind: .risingLeading
+      case .body: .lowTrailing
+      case .balance: .lowLeading
       }
     }
 
@@ -232,6 +233,8 @@ struct DoshaLotus: View {
           Label("Go deeper", systemImage: "chevron.down")
             .font(.manrope(14, .semibold, relativeTo: .subheadline))
             .foregroundStyle(Palette.accent)
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
       } else {
