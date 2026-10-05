@@ -39,14 +39,19 @@ struct TodayView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           header
-            .padding(.bottom, store.constitution == nil ? 36 : 10)
+            .padding(.bottom, 36)
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
-              // Tucked just beneath the moment line, then the invitation.
-              discovery(DailyDiscovery(doshas: constitution.dominant, phase: phase, season: season, date: now))
-                .skyObstacle()
-                .padding(.bottom, 30)
               invitation
+                .padding(.bottom, 14)
+              // A quiet second thought beneath the invitation; a tap unfolds it.
+              VStack(alignment: .leading, spacing: 12) {
+                discoveryLabel
+                if isDiscoveryOpen {
+                  discovery(DailyDiscovery(doshas: constitution.dominant, phase: phase, season: season, date: now))
+                }
+              }
+              .skyObstacle()
               // The check-in rests at the bottom of the screen, in its own quiet zone.
               Spacer(minLength: 56)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
@@ -156,47 +161,45 @@ struct TodayView: View {
   }
 
   /// Today's discovery: just its topic at first; a tap unfolds the insight beneath.
-  private func discovery(_ discovery: DailyDiscovery) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Button {
-        withAnimation(.easeInOut(duration: 0.5)) { isDiscoveryOpen.toggle() }
-      } label: {
-        HStack {
-          Text("Today's discovery")
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.75))
-            .overlay(alignment: .bottom) {
-              Line()
-                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                .frame(height: 1)
-                .offset(y: 3)
-                .foregroundStyle(ink.opacity(0.4))
-            }
+  /// The "Today's discovery" label beside the hour's name; a tap unfolds the insight below.
+  private var discoveryLabel: some View {
+    Button {
+      withAnimation(.easeInOut(duration: 0.5)) { isDiscoveryOpen.toggle() }
+    } label: {
+      Text("Today's discovery")
+        .font(.fraunces(16, .italic, relativeTo: .callout))
+        .foregroundStyle(ink.opacity(0.75))
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(ink.opacity(0.4))
         }
         .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint(isDiscoveryOpen ? "Hides today's discovery" : "Reveals today's discovery")
+  }
+
+  /// Today's insight, shown beneath the header once the label is tapped.
+  private func discovery(_ discovery: DailyDiscovery) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(discovery.text)
+        .font(.fraunces(18, relativeTo: .body))
+        .foregroundStyle(ink.opacity(0.75))
+        .lineSpacing(5)
+        .fixedSize(horizontal: false, vertical: true)
+      Button(action: onExplore) {
+        Label((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha", systemImage: "arrow.right")
+          .labelStyle(TrailingIconLabelStyle())
+          .font(TodayType.detail)
+          .foregroundStyle(discovery.dosha.deepColor)
       }
       .buttonStyle(.plain)
-      .accessibilityHint(isDiscoveryOpen ? "Hides today's discovery" : "Reveals today's discovery")
-
-      if isDiscoveryOpen {
-        VStack(alignment: .leading, spacing: 10) {
-          Text(discovery.text)
-            .font(.fraunces(18, relativeTo: .body))
-            .foregroundStyle(ink.opacity(0.75))
-            .lineSpacing(5)
-            .fixedSize(horizontal: false, vertical: true)
-          Button(action: onExplore) {
-            Label((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha", systemImage: "arrow.right")
-              .labelStyle(TrailingIconLabelStyle())
-              .font(TodayType.detail)
-              .foregroundStyle(discovery.dosha.deepColor)
-          }
-          .buttonStyle(.plain)
-          .padding(.top, 2)
-        }
-        .transition(.opacity.combined(with: .offset(y: -4)))
-      }
+      .padding(.top, 2)
     }
+    .transition(.opacity.combined(with: .offset(y: -4)))
   }
 
   private var invitation: some View {
