@@ -31,12 +31,12 @@ extension DoshaProfile {
   private static let vata = DoshaProfile(
     summary: "Vata is the energy of movement. Like the wind, it is light, quick and ever-changing, carrying breath, circulation and the flow of thought. When you are mostly Vata, you are light, creative and full of ideas.",
     qualities: [
-      Quality(name: "Light", meaning: "Quick to start, quick to tire, easy to lift."),
-      Quality(name: "Dry", meaning: "Craves moisture in skin, joints and digestion."),
-      Quality(name: "Cool", meaning: "Runs chilly; warmth brings comfort."),
-      Quality(name: "Mobile", meaning: "Always in motion, in body and in thought."),
-      Quality(name: "Subtle", meaning: "Sensitive to what is felt but unseen."),
-      Quality(name: "Rough", meaning: "Prone to dryness, cracking and unevenness."),
+      Quality(name: "Light", meaning: "Like a breeze, lightness rises and moves easily. In you: a slight frame, quick energy and a mind that lifts into ideas."),
+      Quality(name: "Dry", meaning: "Like autumn air, dryness absorbs moisture. In you: skin, hair and joints that tend toward dryness."),
+      Quality(name: "Cool", meaning: "Like a windy morning, coolness lowers heat. In you: cool hands and feet and a sensitivity to cold."),
+      Quality(name: "Mobile", meaning: "Like moving air, mobility never stays still. In you: restless energy, quick speech and thoughts that leap."),
+      Quality(name: "Subtle", meaning: "Like space itself, subtlety reaches into the finest places. In you: sensitivity to atmosphere, mood and the unspoken."),
+      Quality(name: "Rough", meaning: "Like bark or parched earth, roughness is uneven to the touch. In you: dry, textured skin and rhythms that vary."),
     ],
     body: [
       "A slender, light frame with delicate bones",
@@ -72,12 +72,12 @@ extension DoshaProfile {
   private static let pitta = DoshaProfile(
     summary: "Pitta is the energy of transformation. Like fire, it is warm, sharp and bright, governing digestion, metabolism and understanding. When you are mostly Pitta, you are passionate, focused and a natural leader.",
     qualities: [
-      Quality(name: "Hot", meaning: "Warm in body, strong in appetite and temper."),
-      Quality(name: "Sharp", meaning: "A keen mind and penetrating focus."),
-      Quality(name: "Light", meaning: "Bright and quick, never weighed down for long."),
-      Quality(name: "Oily", meaning: "Soft, supple skin that can tend to shine."),
-      Quality(name: "Intense", meaning: "Feels and acts with full force."),
-      Quality(name: "Spreading", meaning: "Heat and ideas that radiate outward."),
+      Quality(name: "Hot", meaning: "Like the midday sun, heat transforms whatever it meets. In you: a warm body, a strong appetite and a quick temper."),
+      Quality(name: "Sharp", meaning: "Like a blade, sharpness cuts through. In you: a keen intellect, precise words and penetrating focus."),
+      Quality(name: "Light", meaning: "Like a flame, lightness flickers upward. In you: a medium build, bright energy and a mind that is rarely weighed down."),
+      Quality(name: "Oily", meaning: "Like warm oil, this quality is slick and penetrating. In you: soft, supple skin that can shine or flush."),
+      Quality(name: "Intense", meaning: "Like a fire at full blaze, intensity holds nothing back. In you: strong feelings, strong opinions and full commitment."),
+      Quality(name: "Spreading", meaning: "Like heat radiating from a fire, this quality moves outward. In you: warmth, influence and ideas that reach others."),
     ],
     body: [
       "A medium, well-proportioned build",
@@ -113,12 +113,12 @@ extension DoshaProfile {
   private static let kapha = DoshaProfile(
     summary: "Kapha is the energy of structure. Like the earth, it is steady, soft and enduring, holding the body together and giving it strength. When you are mostly Kapha, you are calm, kind and strong from within.",
     qualities: [
-      Quality(name: "Heavy", meaning: "Grounded, solid and deeply rooted."),
-      Quality(name: "Slow", meaning: "Unhurried and deliberate in all things."),
-      Quality(name: "Cool", meaning: "Calm and moist, like the earth after rain."),
-      Quality(name: "Smooth", meaning: "Soft skin and an easygoing nature."),
-      Quality(name: "Stable", meaning: "Steady and consistent, hard to unsettle."),
-      Quality(name: "Soft", meaning: "Gentle, tender and nurturing."),
+      Quality(name: "Heavy", meaning: "Like stone or rich soil, heaviness settles and grounds. In you: a solid build, deep sleep and a sense of weight and presence."),
+      Quality(name: "Slow", meaning: "Like a river in summer, slowness moves at its own pace. In you: unhurried movement, steady digestion and careful decisions."),
+      Quality(name: "Cool", meaning: "Like the earth after rain, coolness is calm and moist. In you: a cool body and an even, unflustered temperament."),
+      Quality(name: "Smooth", meaning: "Like a river stone, smoothness has no rough edges. In you: soft skin and an easygoing, harmonious nature."),
+      Quality(name: "Stable", meaning: "Like a mountain, stability stays where it is. In you: steady energy, lasting memory and calm under pressure."),
+      Quality(name: "Soft", meaning: "Like moss or fresh clay, softness yields gently. In you: a tender heart and a nurturing, affectionate way."),
     ],
     body: [
       "A strong, sturdy, well-built frame",

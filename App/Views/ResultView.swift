@@ -66,23 +66,22 @@ struct ResultView: View {
             .font(.fraunces(22, .medium, relativeTo: .title2))
             .foregroundStyle(Palette.accent)
             .accessibilityAddTraits(.isHeader)
+          Button {
+            isShowingPrimer = true
+          } label: {
+            HStack(spacing: 8) {
+              DoshaGlyph()
+              Text("Learn about all three doshas")
+            }
+          }
+          .font(.manrope(15, .semibold, relativeTo: .subheadline))
+          .foregroundStyle(Palette.accent)
           // Each petal opens one facet, and each facet goes deeper one layer at a time.
           DoshaLotus(doshas: constitution.dominant) { exploring = $0 }
+            .padding(.top, 6)
         }
         .doshaAppearance(entrance, order: 3)
 
-        Button {
-          isShowingPrimer = true
-        } label: {
-          HStack(spacing: 8) {
-            DoshaGlyph()
-            Text("Learn about all three doshas")
-          }
-        }
-        .font(.manrope(15, .semibold, relativeTo: .subheadline))
-        .foregroundStyle(Palette.accent)
-        .frame(maxWidth: .infinity)
-        .doshaAppearance(entrance, order: 4)
 
         Button(action: onRetake) {
           Text("Retake Evaluation")
