@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// A hidden pane for fine-tuning motion, timing and scoring. Opened by shaking the device.
+/// A pane for fine-tuning and testing: motion, timing, scoring, result previews and jumping to questions.
+/// Opened from the home screen's settings button, or by shaking the device.
 struct SettingsView: View {
   var onPreview: (Constitution) -> Void
+  /// Opens the evaluation at a given question index.
+  var onJump: (Int) -> Void = { _ in }
 
   @Environment(TuningSettings.self) private var settings
   @Environment(EvaluationStore.self) private var store
@@ -12,6 +15,37 @@ struct SettingsView: View {
     @Bindable var settings = settings
     NavigationStack {
       Form {
+        Section {
+          Button("Vata") { preview([.vata: 9, .pitta: 3, .kapha: 2]) }
+          Button("Pitta") { preview([.vata: 3, .pitta: 9, .kapha: 2]) }
+          Button("Kapha") { preview([.vata: 2, .pitta: 3, .kapha: 9]) }
+          Button("Vata–Pitta") { preview([.vata: 6, .pitta: 6, .kapha: 2]) }
+          Button("Pitta–Kapha") { preview([.vata: 2, .pitta: 6, .kapha: 6]) }
+          Button("Vata–Kapha") { preview([.vata: 6, .pitta: 2, .kapha: 6]) }
+          Button("Tridoshic") { preview([.vata: 5, .pitta: 5, .kapha: 4]) }
+        } header: {
+          Text("Preview a Result")
+        }
+
+        Section {
+          ForEach(Array(QuizQuestion.evaluation.enumerated()), id: \.offset) { index, question in
+            Button {
+              dismiss()
+              onJump(index)
+            } label: {
+              HStack {
+                Text("\(index + 1)")
+                  .monospacedDigit()
+                  .foregroundStyle(Palette.softInk)
+                  .frame(width: 28, alignment: .leading)
+                Text(question.category)
+              }
+            }
+          }
+        } header: {
+          Text("Jump to a Question")
+        }
+
         Section {
           slider("Breath depth", value: $settings.breathDepth, in: 0...2, format: .percent.precision(.fractionLength(0)))
           slider("Breath length", value: $settings.breathDuration, in: 2...12, unit: "s")
@@ -45,14 +79,6 @@ struct SettingsView: View {
           Text("Results")
         } footer: {
           Text("A second or third dosha is shown as leading when it scores at least this share of the top dosha. Lower values show blended results more often.")
-        }
-
-        Section {
-          Button("Single dosha · Vata") { preview([.vata: 9, .pitta: 3, .kapha: 2]) }
-          Button("Two doshas · Pitta–Kapha") { preview([.vata: 2, .pitta: 6, .kapha: 6]) }
-          Button("Three doshas · Tridoshic") { preview([.vata: 5, .pitta: 5, .kapha: 4]) }
-        } header: {
-          Text("Preview a Result")
         }
 
         Section {

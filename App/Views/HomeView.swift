@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
   var onBegin: () -> Void
   var onResume: () -> Void
+  var onSettings: () -> Void = {}
 
   @Environment(EvaluationStore.self) private var store
   @State private var exploring: Dosha?
@@ -15,7 +16,17 @@ struct HomeView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: isCompact ? 13 : 20) {
-        Eyebrow("What is my Dosha?")
+        HStack {
+          Eyebrow("What is my Dosha?")
+          Spacer()
+          // Testing tools: previews of every result and a jump to any question.
+          Button("Settings", systemImage: "slider.horizontal.3", action: onSettings)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 16, weight: .regular))
+            .foregroundStyle(Palette.accent)
+            .frame(width: 40, height: 40)
+            .contentShape(.rect)
+        }
         Text("Discover\nyour Dosha")
           .font(.fraunces(46, relativeTo: .largeTitle))
           .foregroundStyle(Palette.accent)

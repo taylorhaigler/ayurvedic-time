@@ -14,7 +14,8 @@ struct ContentView: View {
         },
         onResume: {
           path = [.evaluation(resuming: store.saved)]
-        }
+        },
+        onSettings: { isShowingSettings = true }
       )
       .navigationDestination(for: Route.self) { route in
         switch route {
@@ -35,9 +36,10 @@ struct ContentView: View {
     .tint(Palette.accent)
     .onShake { isShowingSettings = true }
     .sheet(isPresented: $isShowingSettings) {
-      SettingsView { constitution in
-        path = [.result(constitution)]
-      }
+      SettingsView(
+        onPreview: { path = [.result($0)] },
+        onJump: { path = [.evaluation(resuming: EvaluationProgress(index: $0, answers: [:]))] }
+      )
     }
   }
 }

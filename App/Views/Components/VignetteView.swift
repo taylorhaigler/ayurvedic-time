@@ -11,9 +11,6 @@ struct VignetteView: View {
 
   private var isMoving: Bool { isSelected && settings.answerMotion && !reduceMotion }
 
-  /// Colour comes from the subject drawn, never from the dosha.
-  private var tone: VignetteTone { VignetteTone(for: option) }
-
   /// Unchosen cards rest a little lighter; the chosen one deepens and fills in.
   private var strength: Double { isSelected ? 1 : 0.72 }
 
@@ -36,12 +33,13 @@ struct VignetteView: View {
 
   var body: some View {
     let dosha = option.dosha
-    let ink = tone.ink
+    // Every answer shares one neutral palette, so colour never hints at a dosha.
+    let ink = Palette.sandDeep
     GeometryReader { proxy in
       let size = proxy.size
       ZStack {
         LinearGradient(
-          colors: [tone.background, tone.background.mix(with: Palette.cream, by: isSelected ? 0.1 : 0.32)],
+          colors: [Palette.sand, Palette.sand.mix(with: Palette.cream, by: isSelected ? 0.1 : 0.32)],
           startPoint: .top,
           endPoint: .bottom
         )
@@ -125,7 +123,7 @@ struct VignetteView: View {
 
   /// The tile's color at a given height, so drawings can mask the lines behind them.
   private func backdrop(at y: Double) -> Color {
-    tone.background.mix(with: Palette.cream, by: (isSelected ? 0.1 : 0.32) * y)
+    Palette.sand.mix(with: Palette.cream, by: (isSelected ? 0.1 : 0.32) * y)
   }
 
   /// The tile's color near its glowing center.
