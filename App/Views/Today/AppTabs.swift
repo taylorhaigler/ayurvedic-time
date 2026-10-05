@@ -1,25 +1,25 @@
 import SwiftUI
 
 enum AppTab: CaseIterable, Hashable {
-  case today, dosha, explore, reflection, profile
+  case today, dosha, reflection
 
   var title: String {
     switch self {
     case .today: "Today"
     case .dosha: "Dosha"
-    case .explore: "Explore"
     case .reflection: "Reflection"
-    case .profile: "Profile"
     }
   }
 }
 
-/// The app's frame: five tabs, with the dosha evaluation living under Dosha.
+/// The app's frame: three tabs in a floating bar. Explore lives inside Dosha;
+/// Profile opens from the corner of Today.
 struct AppRoot: View {
   @Environment(ReflectionStore.self) private var reflections
   @State private var tab: AppTab = .today
   @State private var path: [Route] = []
   @State private var isShowingSettings = false
+  @State private var isShowingProfile = false
 
   /// The evaluation and its reveal are focused moments, so the tab bar steps aside.
   private var showsTabBar: Bool { !(tab == .dosha && !path.isEmpty) }
@@ -28,33 +28,46 @@ struct AppRoot: View {
     ZStack {
       switch tab {
       case .today:
-        TodayView(onDiscover: { tab = .dosha }, onReflect: { tab = .reflection })
+        TodayView(
+          onDiscover: { tab = .dosha },
+          onReflect: { tab = .reflection },
+          onProfile: { isShowingProfile = true }
+        )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
-      case .explore:
-        DoshaPrimerView(showsDone: false)
       case .reflection:
         ReflectionView()
-      case .profile:
-        ProfileView(
-          onOpenResult: { constitution in
-            tab = .dosha
-            path = [.result(constitution)]
-          },
-          onDiscover: { tab = .dosha; path = [] },
-          onSettings: { isShowingSettings = true }
-        )
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if showsTabBar {
-        AppTabBar(selection: $tab)
+        FloatingTabBar(selection: $tab)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
     .animation(.easeInOut(duration: 0.35), value: showsTabBar)
     .tint(Palette.accent)
     .onShake { isShowingSettings = true }
+    .sheet(isPresented: $isShowingProfile) {
+      ProfileView(
+        onOpenResult: { constitution in
+          isShowingProfile = false
+          tab = .dosha
+          path = [.result(constitution)]
+        },
+        onDiscover: {
+          isShowingProfile = false
+          tab = .dosha
+          path = []
+        },
+        onSettings: {
+          isShowingProfile = false
+          isShowingSettings = true
+        }
+      )
+      .presentationDetents([.medium, .large])
+      .presentationBackground(Palette.cream)
+    }
     .sheet(isPresented: $isShowingSettings) {
       SettingsView(
         onPreview: { constitution in
@@ -70,49 +83,55 @@ struct AppRoot: View {
   }
 }
 
-/// A quiet row of line icons along the bottom of the screen.
-struct AppTabBar: View {
+/// A small floating pill of line icons. The active tab glows softly from beneath, like the dosha orbs.
+struct FloatingTabBar: View {
   @Binding var selection: AppTab
+  @Namespace private var glow
 
   var body: some View {
-    VStack(spacing: 0) {
-      Rectangle()
-        .fill(Palette.line)
-        .frame(height: 1)
-      HStack(spacing: 0) {
-        ForEach(AppTab.allCases, id: \.self) { tab in
-          Button {
-            selection = tab
-          } label: {
-            VStack(spacing: 5) {
-              icon(tab)
-                .frame(width: 28, height: 24)
-              Text(tab.title)
-                .font(.manrope(11, selection == tab ? .bold : .medium, relativeTo: .caption2))
+    HStack(spacing: 6) {
+      ForEach(AppTab.allCases, id: \.self) { tab in
+        Button {
+          withAnimation(.easeInOut(duration: 0.4)) { selection = tab }
+        } label: {
+          ZStack {
+            if selection == tab {
+              Circle()
+                .fill(Palette.starburst.opacity(0.55))
+                .frame(width: 34, height: 34)
+                .blur(radius: 8)
+                .matchedGeometryEffect(id: "glow", in: glow)
             }
-            .foregroundStyle(selection == tab ? Palette.accent : Palette.softInk.opacity(0.85))
-            .frame(maxWidth: .infinity)
-            .padding(.top, 8)
-            .padding(.bottom, 2)
-            .contentShape(.rect)
+            icon(tab)
+              .foregroundStyle(selection == tab ? Palette.accent : Palette.softInk.opacity(0.75))
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(tab.title)
-          .accessibilityAddTraits(selection == tab ? .isSelected : [])
+          .frame(width: 60, height: 50)
+          .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(selection == tab ? .isSelected : [])
       }
     }
-    .background(Palette.cream.ignoresSafeArea(edges: .bottom))
+    .padding(.horizontal, 10)
+    .padding(.vertical, 4)
+    .background {
+      Capsule()
+        .fill(.ultraThinMaterial)
+        .overlay(Capsule().fill(Palette.cream.opacity(0.55)))
+        .overlay(Capsule().strokeBorder(Palette.line, lineWidth: 0.75))
+        .shadow(color: Palette.ink.opacity(0.08), radius: 16, y: 6)
+    }
+    .padding(.bottom, 6)
+    .frame(maxWidth: .infinity)
   }
 
   @ViewBuilder
   private func icon(_ tab: AppTab) -> some View {
     switch tab {
     case .today: Image(systemName: "sun.max").font(.system(size: 21, weight: .light))
-    case .dosha: Image(systemName: "drop").font(.system(size: 20, weight: .light))
-    case .explore: LotusShape().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 27, height: 18)
+    case .dosha: LotusShape().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 27, height: 18)
     case .reflection: Image(systemName: "book").font(.system(size: 19, weight: .light))
-    case .profile: Image(systemName: "person").font(.system(size: 20, weight: .light))
     }
   }
 }

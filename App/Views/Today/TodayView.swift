@@ -5,6 +5,7 @@ import SwiftUI
 struct TodayView: View {
   var onDiscover: () -> Void
   var onReflect: () -> Void
+  var onProfile: () -> Void = {}
 
   @Environment(ReflectionStore.self) private var store
   @Environment(TuningSettings.self) private var settings
@@ -38,6 +39,17 @@ struct TodayView: View {
         .padding(.bottom, 28)
       }
       .scrollBounceBehavior(.basedOnSize)
+    }
+    .overlay(alignment: .topTrailing) {
+      // Profile lives quietly in the corner rather than in the tab bar.
+      Button("Profile", systemImage: "person", action: onProfile)
+        .labelStyle(.iconOnly)
+        .font(.system(size: 17, weight: .light))
+        .foregroundStyle(Palette.softInk)
+        .frame(width: 40, height: 40)
+        .background(.ultraThinMaterial, in: .circle)
+        .padding(.trailing, 20)
+        .padding(.top, 4)
     }
     .animation(.easeInOut(duration: 0.8), value: phase)
     .animation(.easeInOut(duration: 0.8), value: season)
