@@ -7,6 +7,8 @@ struct TodayView: View {
   var onDiscover: () -> Void
   var onReflect: () -> Void
   var onSettings: () -> Void = {}
+  /// Opens the person's dosha cards.
+  var onExplore: () -> Void = {}
   /// Opens the person's dosha (its lotus), or the evaluation if they haven't one yet.
 
   @Environment(ReflectionStore.self) private var store
@@ -37,10 +39,13 @@ struct TodayView: View {
           header
             .padding(.bottom, 36)
           Group {
-            if store.constitution != nil {
+            if let constitution = store.constitution, let lead = constitution.dominant.first {
               invitation
-                // The check-in gets its own quiet zone, set apart from the invitation.
-                .padding(.bottom, 64)
+                .padding(.bottom, 48)
+              discovery(DailyDiscovery(dosha: lead, phase: phase, season: season, date: now))
+                .skyObstacle()
+                // The check-in gets its own quiet zone, set apart from what comes before.
+                .padding(.bottom, 56)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
                 .skyObstacle()
             } else {
@@ -142,6 +147,31 @@ struct TodayView: View {
     }
     .buttonStyle(.plain)
     .accessibilityHint("Learn about \(topic.title)")
+  }
+
+  /// Today's discovery: one facet of your dosha, new each day, chosen through the hour and season.
+  private func discovery(_ discovery: DailyDiscovery) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 6) {
+        Circle().fill(discovery.dosha.color).frame(width: 10, height: 10).blur(radius: 1.5)
+        Text("Today's discovery · \(discovery.lens)")
+      }
+      .font(TodayType.detail)
+      .foregroundStyle(ink.opacity(0.7))
+      Text(discovery.text)
+        .font(.fraunces(19, .italic, relativeTo: .title3))
+        .foregroundStyle(ink.opacity(0.85))
+        .lineSpacing(5)
+        .fixedSize(horizontal: false, vertical: true)
+      Button(action: onExplore) {
+        Label("More about your \(discovery.dosha.name)", systemImage: "arrow.right")
+          .labelStyle(TrailingIconLabelStyle())
+          .font(TodayType.detail)
+          .foregroundStyle(discovery.dosha.deepColor)
+      }
+      .buttonStyle(.plain)
+      .padding(.top, 2)
+    }
   }
 
   private var invitation: some View {
@@ -457,6 +487,42 @@ struct BreathingOrb: View {
         .fill(color)
         .blur(radius: 6)
         .scaleEffect(1 + 0.05 * breath)
+    }
+  }
+}
+
+/// One facet of the person's dosha for today. It changes each day, and the hour and season choose
+/// which side of the dosha it shows: the mind in Vata hours, gifts in Pitta hours, the body in Kapha
+/// hours, and every few days how the season meets them.
+struct DailyDiscovery {
+  var dosha: Dosha
+  var phase: DayPhase
+  var season: Season
+  var date: Date
+
+  private var day: Int { Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1 }
+  private var showsSeason: Bool { day % 4 == 0 }
+
+  /// What frames today's discovery, e.g. "seen in Kapha time".
+  var lens: String {
+    showsSeason ? "seen in \(season.dosha.name) season" : "seen in \(phase.dosha.name) time"
+  }
+
+  var text: String {
+    let profile = dosha.profile
+    if showsSeason {
+      return LearnTopic.meeting(season.dosha, with: dosha, during: "this season")
+    }
+    switch phase.dosha {
+    case .vata:
+      let item = profile.mind[day % profile.mind.count]
+      return "In the mind, \(dosha.name) can show up as: \(item.prefix(1).lowercased() + item.dropFirst())."
+    case .pitta:
+      let gift = profile.gifts[day % profile.gifts.count]
+      return "One of your gifts is \(gift.name.lowercased()). \(gift.meaning)"
+    case .kapha:
+      let item = profile.body[day % profile.body.count]
+      return "In the body, \(dosha.name) can show up as: \(item.prefix(1).lowercased() + item.dropFirst())."
     }
   }
 }

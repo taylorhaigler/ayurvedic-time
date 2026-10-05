@@ -47,6 +47,10 @@ struct AppRoot: View {
           onDiscover: { tab = .dosha },
           onReflect: { tab = .reflection },
           onSettings: { isShowingSettings = true },
+          onExplore: {
+            tab = .dosha
+            path = reflections.constitution.map { [.explore($0)] } ?? []
+          },
           learning: $learning
         )
       case .dosha:
