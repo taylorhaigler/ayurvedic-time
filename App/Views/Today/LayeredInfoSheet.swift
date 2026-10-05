@@ -157,15 +157,16 @@ struct LayeredInfoSheet: View {
     }
   }
 
-  /// One step on the path: a small numbered marker on the thread, its name, its words, and any diagram.
+  /// One step on the path: a soft dot on the thread, its name, its words, and any diagram.
   private func layer(_ layer: LearnTopic.Layer, number: Int) -> some View {
     HStack(alignment: .top, spacing: 14) {
       VStack(spacing: 4) {
-        Text("\(number)")
-          .font(.manrope(11, .bold, relativeTo: .caption2))
-          .foregroundStyle(topic.dosha.deepColor)
-          .frame(width: 22, height: 22)
-          .background(topic.dosha.tint(0.25), in: .circle)
+        // A small soft dot marks each step on the thread.
+        Circle()
+          .fill(topic.dosha.color)
+          .frame(width: 10, height: 10)
+          .blur(radius: 1)
+          .padding(.top, 6)
         if number < topic.layers.count && number <= depth {
           Capsule()
             .fill(topic.dosha.deepColor.opacity(0.2))
