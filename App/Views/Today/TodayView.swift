@@ -35,25 +35,17 @@ struct TodayView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           header
-            .padding(.bottom, 28)
+            .padding(.bottom, 36)
           Group {
-            if let constitution = store.constitution, let dosha = constitution.dominant.first {
-              moment(constitution, lead: dosha)
+            if store.constitution != nil {
+              invitation
                 // The check-in gets its own quiet zone, set apart from the invitation.
                 .padding(.bottom, 64)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
                 .skyObstacle()
             } else {
-              VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 4) {
-                  Text("Now:")
-                  learnLink("\(phase.dosha.name) time", topic: .time(phase))
-                }
-                .font(TodayType.detail)
-                .foregroundStyle(ink.opacity(0.75))
-                invitation
-              }
-              .padding(.bottom, 44)
+              invitation
+                .padding(.bottom, 44)
               discover
                 .skyObstacle()
             }
@@ -96,17 +88,11 @@ struct TodayView: View {
         .opacity(hasArrived ? 0.9 : 0)
         .offset(y: hasArrived ? 0 : 36)
         .animation(.easeOut(duration: 1.6), value: hasArrived)
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 2) {
         Text(phase.name)
           .font(TodayType.phase)
           .foregroundStyle(phase.ink.opacity(0.75))
-        HStack(spacing: 5) {
-          Text(season.name)
-          Text("·")
-          learnLink("\(season.dosha.name) season", topic: .season(season))
-        }
-        .font(TodayType.detail)
-        .foregroundStyle(ink.opacity(0.65))
+        momentLine
       }
       .skyObstacle()
       .opacity(hasArrived ? 1 : 0)
@@ -116,46 +102,46 @@ struct TodayView: View {
     .frame(height: LayoutScale.of(256))
   }
 
-  /// Words that open a little more to learn, marked by a soft dotted underline. A tap pops up the layers.
-  private func learnLink(_ title: String, topic: LearnTopic) -> some View {
-    Button {
-      withAnimation(.easeOut(duration: 0.3)) { learning = topic }
-    } label: {
-      Text(title)
-        .overlay(alignment: .bottom) {
-          Line()
-            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-            .frame(height: 1)
-            .offset(y: 3)
-            .opacity(0.6)
-        }
-        .contentShape(.rect)
-    }
-    .buttonStyle(.plain)
-    .accessibilityHint("Learn more")
-  }
-
   // MARK: With a dosha
 
   /// One small line tying you to the hour, then the single invitation.
-  private func moment(_ constitution: Constitution, lead: Dosha) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack(spacing: 10) {
+  /// One quiet sentence beneath the hour: "A Kapha sunset in Vata season". The two dosha words
+  /// are softly tinted in their own colours and open their pop-ups. Your own dosha shows as a small orb.
+  private var momentLine: some View {
+    HStack(spacing: 4) {
+      if let constitution = store.constitution {
         HStack(spacing: -6) {
           ForEach(constitution.dominant) { dosha in
-            Circle().fill(dosha.color).frame(width: 16, height: 16).blur(radius: 2.5)
+            Circle().fill(dosha.color).frame(width: 14, height: 14).blur(radius: 2.5)
           }
         }
-        HStack(spacing: 4) {
-          Text("\(constitution.title), in")
-          learnLink("\(phase.dosha.name) time", topic: .time(phase))
-        }
-        .font(TodayType.detail)
-        .foregroundStyle(ink.opacity(0.75))
+        .padding(.trailing, 2)
+        .accessibilityLabel("Your dosha: \(constitution.title)")
       }
-      invitation
+      Text("A")
+      doshaWord(phase.dosha, topic: .time(phase))
+      Text("\(phase.name.lowercased()) in")
+      doshaWord(season.dosha, topic: .season(season))
+      Text("season")
     }
-    .skyObstacle()
+    .font(TodayType.detail)
+    .foregroundStyle(ink.opacity(0.65))
+    .lineLimit(1)
+    .minimumScaleFactor(0.85)
+  }
+
+  /// A dosha name tinted in its own colour, opening its pop-up when tapped.
+  private func doshaWord(_ dosha: Dosha, topic: LearnTopic) -> some View {
+    Button {
+      withAnimation(.easeOut(duration: 0.3)) { learning = topic }
+    } label: {
+      Text(dosha.name)
+        .fontWeight(.semibold)
+        .foregroundStyle(dosha.deepColor.mix(with: dosha.color, by: 0.25))
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Learn about \(topic.title)")
   }
 
   private var invitation: some View {
@@ -249,9 +235,9 @@ struct SunPath: View {
   }
 }
 
-/// How are you feeling right now: one soft orb you slide along a spectrum from still to moving.
-/// Its colour and word change as it moves; on release it glows, lifts, says "Noted", then settles
-/// into a small chip beside the question, which can be tapped to change.
+/// How are you feeling right now: five soft orbs gathered loosely together, like the dosha trio.
+/// Tapping one brings it forward and enlarges it while the others drift back; it glows, says "Noted",
+/// then the cluster folds into a small chip beside the question, which can be tapped to change.
 struct EnergyCheckIn: View {
   var phase: DayPhase
   var season: Season
@@ -261,27 +247,27 @@ struct EnergyCheckIn: View {
   @Environment(ReflectionStore.self) private var store
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  /// Where the orb sits along the spectrum, from 0 (quiet) to 1 (restless).
-  @State private var position = 0.5
-  @State private var isDragging = false
   @State private var chosen: Energy?
-  /// After a choice is noted, the track folds away into a chip.
+  /// After a choice is noted, the cluster folds away into a chip.
   @State private var isSettled = false
   @State private var isNoting = false
 
   private let energies = Energy.allCases
 
-  private var hovered: Energy {
-    energies[min(max(Int((position * Double(energies.count - 1)).rounded()), 0), energies.count - 1)]
+  /// Where each orb rests in the cluster, staggered so the words stay clear of one another.
+  private func spot(_ index: Int, in width: CGFloat) -> CGPoint {
+    let step = (width - 76) / 4
+    let lift: [CGFloat] = [8, -22, 12, -20, 10]
+    return CGPoint(x: 38 + step * CGFloat(index), y: 58 + lift[index])
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    VStack(alignment: .leading, spacing: 16) {
       HStack(alignment: .center) {
         Text("How are you feeling right now?")
           .font(TodayType.question)
           .foregroundStyle(ink.opacity(0.9))
-        Spacer()
+        Spacer(minLength: 8)
         if isSettled, let chosen {
           Button {
             withAnimation(.easeInOut(duration: 0.5)) { isSettled = false }
@@ -303,17 +289,15 @@ struct EnergyCheckIn: View {
       }
 
       if !isSettled {
-        spectrum
+        cluster
           .transition(.opacity)
       }
 
       if isNoting, let chosen {
-        HStack(spacing: 14) {
-          Text("Noted, feeling \(chosen.rawValue) this \(phase.name.lowercased()).")
-            .font(.fraunces(16, .italic, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.75))
-        }
-        .transition(.opacity)
+        Text("Noted, feeling \(chosen.rawValue) this \(phase.name.lowercased()).")
+          .font(.fraunces(16, .italic, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.75))
+          .transition(.opacity)
       } else if isSettled {
         Button(action: onReflect) {
           Label("Reflect", systemImage: "arrow.right")
@@ -327,91 +311,66 @@ struct EnergyCheckIn: View {
     }
   }
 
-  /// The soft gradient track, the orb that rides it, and the five words beneath.
-  private var spectrum: some View {
+  private var cluster: some View {
     GeometryReader { proxy in
       let width = proxy.size.width
-      let orb: CGFloat = 54
-      let x = orb / 2 + (width - orb) * position
-      ZStack(alignment: .topLeading) {
-        Capsule()
-          .fill(LinearGradient(colors: energies.map(\.color), startPoint: .leading, endPoint: .trailing))
-          .frame(height: 6)
-          .opacity(0.7)
-          .offset(y: orb / 2 - 3)
-
-        // The orb: its colour follows its place on the spectrum.
-        BreathingOrb(color: color(at: position), seed: 0)
-          .frame(width: orb, height: orb)
-          .overlay {
-            if chosen != nil && isNoting {
-              Circle().fill(color(at: position).opacity(0.5)).blur(radius: 14).scaleEffect(1.5)
-            }
-          }
-          .scaleEffect(isDragging ? 1.12 : (isNoting ? 1.15 : 1))
-          .offset(x: x - orb / 2, y: isNoting ? -8 : 0)
-          .allowsHitTesting(false)
-
-        // The five words, the one under the orb a little stronger.
+      let center = CGPoint(x: width / 2, y: 58)
+      ZStack {
         ForEach(Array(energies.enumerated()), id: \.offset) { index, energy in
-          let fx = orb / 2 + (width - orb) * Double(index) / Double(energies.count - 1)
-          Text(energy.rawValue)
-            .font(TodayType.detail)
-            .fontWeight(hovered == energy && (isDragging || chosen != nil) ? .semibold : .regular)
-            .foregroundStyle(ink.opacity(hovered == energy && (isDragging || chosen != nil) ? 0.9 : 0.45))
-            .fixedSize()
-            .position(x: fx, y: orb + 22)
+          let isChosen = chosen == energy
+          let isOther = chosen != nil && !isChosen
+          let home = spot(index, in: width)
+          // Unchosen orbs drift a little away from the chosen one, as if stepping back.
+          let drift: CGPoint = {
+            guard isOther, let chosen, let chosenIndex = energies.firstIndex(of: chosen) else { return .zero }
+            let away = home.x - spot(chosenIndex, in: width).x
+            return CGPoint(x: away > 0 ? 8 : -8, y: 6)
+          }()
+          Button {
+            choose(energy)
+          } label: {
+            ZStack {
+              BreathingOrb(color: energy.color, seed: Double(index) * 1.3)
+                .frame(width: 78, height: 78)
+              if isChosen && isNoting {
+                Circle().fill(energy.color.opacity(0.5)).frame(width: 78, height: 78).blur(radius: 16).scaleEffect(1.4)
+              }
+              Text(energy.rawValue)
+                .font(TodayType.detail)
+                .fontWeight(isChosen ? .semibold : .regular)
+                .foregroundStyle(ink.opacity(isChosen ? 0.95 : 0.7))
+            }
+            .frame(width: 78, height: 78)
+            .contentShape(.circle)
+          }
+          .buttonStyle(.plain)
+          .scaleEffect(isChosen ? 1.22 : (isOther ? 0.86 : 1))
+          .opacity(isOther ? 0.5 : 1)
+          .position(x: home.x + drift.x, y: (isChosen ? center.y - 4 : home.y) + drift.y)
+          .zIndex(isChosen ? 1 : 0)
+          .accessibilityLabel(energy.rawValue)
+          .accessibilityAddTraits(isChosen ? .isSelected : [])
         }
       }
-      // Drag anywhere along the track (or tap a word) to move the orb there.
-      .frame(width: width, height: 94, alignment: .topLeading)
-      .contentShape(.rect)
-      .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { value in
-            isDragging = true
-            isNoting = false
-            position = min(max((value.location.x - orb / 2) / (width - orb), 0), 1)
-          }
-          .onEnded { _ in commit() }
-      )
     }
-    .frame(height: 94)
-    .accessibilityElement()
-    .accessibilityLabel("How are you feeling right now?")
-    .accessibilityValue(chosen?.rawValue ?? "Not chosen")
-    .accessibilityAdjustableAction { direction in
-      let step = 1.0 / Double(energies.count - 1)
-      position = min(max(position + (direction == .increment ? step : -step), 0), 1)
-      commit()
-    }
+    .frame(height: 118)
   }
 
-  /// Snaps to the nearest word, saves it for today, glows and notes it, then folds into a chip.
-  private func commit() {
-    isDragging = false
-    let energy = hovered
-    withAnimation(.easeOut(duration: 0.4)) {
-      position = Double(energies.firstIndex(of: energy) ?? 0) / Double(energies.count - 1)
+  /// Brings the orb forward, saves it for today, notes it, then folds the cluster into a chip.
+  private func choose(_ energy: Energy) {
+    withAnimation(.spring(duration: 0.6, bounce: 0.15)) {
       chosen = energy
       isNoting = true
     }
     store.record(energy, phase: phase, season: season)
     Task {
       try? await Task.sleep(for: .seconds(reduceMotion ? 1.2 : 2.2))
-      guard chosen == energy, !isDragging else { return }
+      guard chosen == energy else { return }
       withAnimation(.easeInOut(duration: 0.6)) {
         isNoting = false
         isSettled = true
       }
     }
-  }
-
-  /// The colour along the spectrum at a position, blending between neighbouring energies.
-  private func color(at position: Double) -> Color {
-    let scaled = position * Double(energies.count - 1)
-    let index = min(Int(scaled), energies.count - 2)
-    return energies[index].color.mix(with: energies[index + 1].color, by: scaled - Double(index))
   }
 }
 
