@@ -87,7 +87,7 @@ extension QuizQuestion {
       QuizOption(dosha: .kapha, quality: "Lasting", title: "Slow to learn, never forget", detail: "It takes time to commit something to memory, but then it stays.", focal: .drawing(.tree), scene: [.stars]),
     ]),
     QuizQuestion(id: 13, category: "Personality", prompt: "Which words feel most like you?", options: [
-      QuizOption(dosha: .vata, quality: "Free", title: "Creative, joyful, intuitive", detail: "Lively, expressive and introspective, with a love of new things.", focal: .drawing(.pinwheel), scene: [.wind, .dots]),
+      QuizOption(dosha: .vata, quality: "Free", title: "Creative, joyful, intuitive", detail: "Lively, expressive and introspective, with a love of new things.", focal: .drawing(.windChime), scene: [.wind, .dots]),
       QuizOption(dosha: .pitta, quality: "Driven", title: "Brave, perceptive, efficient", detail: "Ambitious and competitive, a natural leader.", focal: .drawing(.summit), scene: [.stars]),
       QuizOption(dosha: .kapha, quality: "Devoted", title: "Loyal, nurturing, kind", detail: "Responsible and sensitive, a faithful friend to many.", focal: .drawing(.swans), scene: [.ripples, .stars]),
     ]),
