@@ -39,14 +39,14 @@ struct TodayView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           header
-            .padding(.bottom, 36)
+            .padding(.bottom, store.constitution == nil ? 36 : 10)
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
-              invitation
-                .padding(.bottom, 16)
-              // A quiet second thought beneath the invitation, in the same voice.
+              // Tucked just beneath the moment line, then the invitation.
               discovery(DailyDiscovery(doshas: constitution.dominant, phase: phase, season: season, date: now))
                 .skyObstacle()
+                .padding(.bottom, 30)
+              invitation
               // The check-in rests at the bottom of the screen, in its own quiet zone.
               Spacer(minLength: 56)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
@@ -162,7 +162,7 @@ struct TodayView: View {
         withAnimation(.easeInOut(duration: 0.5)) { isDiscoveryOpen.toggle() }
       } label: {
         HStack {
-          Text("Today's discovery: \(discovery.topic)")
+          Text("Today's discovery")
             .font(.fraunces(17, .italic, relativeTo: .callout))
             .foregroundStyle(ink.opacity(0.75))
             .overlay(alignment: .bottom) {
