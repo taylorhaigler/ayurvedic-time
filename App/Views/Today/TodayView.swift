@@ -10,28 +10,30 @@ struct TodayView: View {
   @Environment(ReflectionStore.self) private var store
   @Environment(TuningSettings.self) private var settings
   @State private var now = Date.now
+  @State private var obstacles: [CGRect] = []
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
   private var season: Season { Season(rawValue: settings.seasonOverride) ?? .at(now) }
 
   var body: some View {
     ZStack(alignment: .top) {
-      SeasonSky(phase: phase, season: season)
+      SeasonSky(phase: phase, season: season, obstacles: obstacles)
         .ignoresSafeArea()
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
           header
           if let constitution = store.constitution, let dosha = constitution.dominant.first {
-            doshaRow(constitution, lead: dosha)
-            momentCard(dosha)
-            EnergyCheckIn(phase: phase, season: season, onReflect: onReflect)
+            doshaRow(constitution, lead: dosha).skyObstacle()
+            momentCard(dosha).skyObstacle()
+            EnergyCheckIn(phase: phase, season: season, onReflect: onReflect).skyObstacle()
           } else {
             Text(phase.invitation)
               .font(.fraunces(30, .medium, relativeTo: .title))
               .foregroundStyle(Palette.accent)
               .lineSpacing(2)
               .fixedSize(horizontal: false, vertical: true)
-            discoverCard
+              .skyObstacle()
+            discoverCard.skyObstacle()
           }
         }
         .padding(.horizontal, 24)
@@ -39,6 +41,7 @@ struct TodayView: View {
         .padding(.bottom, 28)
       }
       .scrollBounceBehavior(.basedOnSize)
+      .onPreferenceChange(SkyObstacleKey.self) { obstacles = $0 }
     }
     .overlay(alignment: .topTrailing) {
       // Profile lives quietly in the corner rather than in the tab bar.
@@ -89,6 +92,7 @@ struct TodayView: View {
           .foregroundStyle(Palette.softInk)
           .padding(.top, 4)
       }
+      .skyObstacle()
       .padding(.top, 12)
     }
     .frame(minHeight: LayoutScale.of(228), alignment: .top)
@@ -270,6 +274,25 @@ struct TrailingIconLabelStyle: LabelStyle {
     HStack(spacing: 6) {
       configuration.title
       configuration.icon
+    }
+  }
+}
+
+/// Collects the global frames of text and cards, so the season's particles can drift around them.
+struct SkyObstacleKey: PreferenceKey {
+  static var defaultValue: [CGRect] = []
+  static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+    value.append(contentsOf: nextValue())
+  }
+}
+
+extension View {
+  /// Keeps the season's falling leaves, snow and petals from drifting over this view.
+  func skyObstacle() -> some View {
+    background {
+      GeometryReader { proxy in
+        Color.clear.preference(key: SkyObstacleKey.self, value: [proxy.frame(in: .global)])
+      }
     }
   }
 }

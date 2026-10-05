@@ -5,6 +5,8 @@ import SwiftUI
 struct SeasonSky: View {
   var phase: DayPhase
   var season: Season
+  /// Areas holding text or cards, in global coordinates; the season's particles fade away around them.
+  var obstacles: [CGRect] = []
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -27,22 +29,34 @@ struct SeasonSky: View {
           .frame(width: size.width * 1.7, height: size.width * 1.7)
           .position(x: size.width * 0.78, y: size.width * 0.62)
 
+        // The season drifts down the whole screen, but never over the words.
+        let origin = proxy.frame(in: .global).origin
+        let local = obstacles.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
         TimelineView(.animation(paused: reduceMotion)) { context in
           let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
           Canvas { canvas, canvasSize in
-            drawSeason(in: &canvas, size: canvasSize, time: time)
+            drawSeason(in: &canvas, size: canvasSize, time: time, avoiding: local)
           }
         }
-        .frame(height: size.height * 0.62)
-        .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
       }
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
   }
 
-  private func drawSeason(in canvas: inout GraphicsContext, size: CGSize, time: Double) {
-    let count = season == .summer ? 18 : 14
+  /// 0 inside or right beside a text area, rising to 1 a little way off, so particles melt away softly.
+  private func clearance(_ point: CGPoint, from rects: [CGRect]) -> Double {
+    var nearest = Double.greatestFiniteMagnitude
+    for rect in rects {
+      let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
+      let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
+      nearest = min(nearest, (dx * dx + dy * dy).squareRoot())
+    }
+    return min(max((nearest - 6) / 22, 0), 1)
+  }
+
+  private func drawSeason(in canvas: inout GraphicsContext, size: CGSize, time: Double, avoiding rects: [CGRect]) {
+    let count = season == .summer ? 26 : 22
     for index in 0..<count {
       let seed = Double(index) * 12.9898
       let column = (sin(seed) * 43758.5453).truncatingRemainder(dividingBy: 1).magnitude
@@ -53,7 +67,8 @@ struct SeasonSky: View {
       let sway = sin(time * 0.6 + seed) * 18
       let x = column * size.width + sway
       let y = progress * size.height
-      let fade = sin(progress * .pi)
+      let fade = sin(progress * .pi) * clearance(CGPoint(x: x, y: y), from: rects)
+      guard fade > 0.01 else { continue }
 
       switch season {
       case .autumn:
