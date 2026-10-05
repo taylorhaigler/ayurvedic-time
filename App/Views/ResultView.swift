@@ -25,11 +25,6 @@ struct ResultView: View {
           .transition(.opacity.combined(with: .scale(scale: 0.9)))
       }
     }
-    .overlay {
-      if isRevealed {
-        RevealAtmosphere(doshas: constitution.dominant)
-      }
-    }
     .navigationBarBackButtonHidden()
     .toolbar {
       if isRevealed {
@@ -66,6 +61,9 @@ struct ResultView: View {
             .font(.fraunces(22, .medium, relativeTo: .title2))
             .foregroundStyle(Palette.accent)
             .accessibilityAddTraits(.isHeader)
+          // Each petal opens one facet, and each facet goes deeper one layer at a time.
+          DoshaLotus(doshas: constitution.dominant) { exploring = $0 }
+            .padding(.top, 6)
           Button {
             isShowingPrimer = true
           } label: {
@@ -76,18 +74,17 @@ struct ResultView: View {
           }
           .font(.manrope(15, .semibold, relativeTo: .subheadline))
           .foregroundStyle(Palette.accent)
-          // Each petal opens one facet, and each facet goes deeper one layer at a time.
-          DoshaLotus(doshas: constitution.dominant) { exploring = $0 }
-            .padding(.top, 6)
+          .frame(maxWidth: .infinity)
+          .padding(.top, 10)
         }
         .doshaAppearance(entrance, order: 3)
 
 
         Button(action: onRetake) {
           Text("Retake Evaluation")
-            .frame(maxWidth: .infinity)
         }
         .buttonStyle(SoftButtonStyle())
+        .frame(maxWidth: .infinity)
         .padding(.top, 56)
       }
       .padding(.horizontal, 24)
@@ -118,7 +115,7 @@ struct ResultView: View {
                 }
                 .offset(y: emblemSize * 0.08)
               }
-              .doshaAppearance(constitution.dominant.count > 1 ? nil : dosha, order: Double(offset) * 0.5)
+              .doshaAppearance(nil, order: Double(offset) * 0.5)
           }
         }
       }
@@ -181,7 +178,7 @@ struct ResultView: View {
   private var lead: Dosha { constitution.dominant.first ?? .vata }
 
   /// A single dosha arrives in its element's style; blends share one gentle, unified rise.
-  private var entrance: Dosha? { constitution.dominant.count > 1 ? nil : lead }
+  private var entrance: Dosha? { nil }
 
   private var emblemSize: CGFloat {
     switch constitution.dominant.count {

@@ -104,6 +104,24 @@ struct DoshaLotus: View {
         petal(facet)
       }
     }
+    // A soft glow of the dosha's colour behind the flower, outside its layout.
+    .background {
+      Ellipse()
+        .fill(RadialGradient(colors: [selected.color.opacity(0.3), selected.color.opacity(0)], center: .center, startRadius: 0, endRadius: 140))
+        .frame(width: 300, height: 200)
+        .offset(y: 16)
+        .allowsHitTesting(false)
+    }
+    // The still water it rests on.
+    .overlay(alignment: .bottom) {
+      VStack(spacing: 5) {
+        Capsule().fill(selected.deepColor.opacity(0.28)).frame(width: 190, height: 1.2)
+        Capsule().fill(selected.deepColor.opacity(0.16)).frame(width: 120, height: 1)
+        Capsule().fill(selected.deepColor.opacity(0.1)).frame(width: 60, height: 1)
+      }
+      .offset(y: 16)
+      .allowsHitTesting(false)
+    }
     .overlay {
       GeometryReader { proxy in
         ForEach(Facet.allCases, id: \.self) { facet in
@@ -124,12 +142,20 @@ struct DoshaLotus: View {
     let isOpen = focus == facet
     let isFocused = isOpen
     let shape = LotusShape(petals: [facet.petal])
+    // Every petal blushes from a pale base to its tip; the open one deepens and lifts.
     return shape
-      .fill(isOpen ? selected.color.opacity(isFocused ? 0.95 : 0.7) : selected.tint(0.1))
+      .fill(LinearGradient(
+        colors: isOpen
+          ? [selected.color.mix(with: Palette.cream, by: 0.15), selected.color]
+          : [Palette.cream, selected.tint(0.22)],
+        startPoint: .bottom,
+        endPoint: .top
+      ))
       .overlay {
-        shape.stroke(isOpen ? selected.deepColor.opacity(0.7) : Palette.softInk.opacity(0.35), lineWidth: isFocused ? 1.5 : 1)
+        shape.stroke(selected.deepColor.opacity(isOpen ? 0.6 : 0.28), lineWidth: isFocused ? 1.25 : 0.9)
       }
-      .scaleEffect(isOpen ? 1 : 0.94, anchor: .bottom)
+      .shadow(color: selected.deepColor.opacity(isOpen ? 0.18 : 0), radius: 8, y: 4)
+      .scaleEffect(isOpen ? 1.04 : 0.96, anchor: .bottom)
       .contentShape(shape)
       .onTapGesture { open(facet) }
       .accessibilityElement()
