@@ -73,7 +73,7 @@ struct DoshaLotus: View {
       if doshas.count > 1 {
         doshaPicker
       }
-      Text(doshas.count > 1 ? "Five lenses to explore each dosha. Open one to begin." : "Five lenses to explore your dosha. Open one to begin.")
+      Text(doshas.count > 1 ? "Explore each dosha one petal at a time." : "Explore your dosha one petal at a time.")
         .font(.fraunces(16, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.softInk)
         .multilineTextAlignment(.center)
