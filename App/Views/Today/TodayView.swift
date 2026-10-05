@@ -18,6 +18,7 @@ struct TodayView: View {
   @Binding var learning: LearnTopic?
   /// Drives the gentle arrival: the sun rises into place, then the words fade in.
   @State private var hasArrived = false
+  @State private var isDiscoveryOpen = false
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
   private var season: Season { Season(rawValue: settings.seasonOverride) ?? .at(now) }
@@ -149,28 +150,45 @@ struct TodayView: View {
     .accessibilityHint("Learn about \(topic.title)")
   }
 
-  /// Today's discovery: one facet of your dosha, new each day, chosen through the hour and season.
+  /// Today's discovery: just its topic at first; a tap unfolds the insight beneath.
   private func discovery(_ discovery: DailyDiscovery) -> some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 6) {
-        Circle().fill(discovery.dosha.color).frame(width: 10, height: 10).blur(radius: 1.5)
-        Text("Today's discovery · \(discovery.lens)")
-      }
-      .font(TodayType.detail)
-      .foregroundStyle(ink.opacity(0.7))
-      Text(discovery.text)
-        .font(.fraunces(19, .italic, relativeTo: .title3))
-        .foregroundStyle(ink.opacity(0.85))
-        .lineSpacing(5)
-        .fixedSize(horizontal: false, vertical: true)
-      Button(action: onExplore) {
-        Label((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha", systemImage: "arrow.right")
-          .labelStyle(TrailingIconLabelStyle())
-          .font(TodayType.detail)
-          .foregroundStyle(discovery.dosha.deepColor)
+      Button {
+        withAnimation(.easeInOut(duration: 0.5)) { isDiscoveryOpen.toggle() }
+      } label: {
+        HStack(spacing: 8) {
+          Circle().fill(discovery.dosha.color).frame(width: 10, height: 10).blur(radius: 1.5)
+          Text("Today's discovery: \(discovery.topic)")
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.8))
+          Image(systemName: "sparkle")
+            .font(.system(size: 11, weight: .light))
+            .foregroundStyle(discovery.dosha.deepColor.opacity(0.8))
+            .rotationEffect(.degrees(isDiscoveryOpen ? 45 : 0))
+        }
+        .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .padding(.top, 2)
+      .accessibilityHint(isDiscoveryOpen ? "Hides today's discovery" : "Reveals today's discovery")
+
+      if isDiscoveryOpen {
+        VStack(alignment: .leading, spacing: 10) {
+          Text(discovery.text)
+            .font(.fraunces(19, .italic, relativeTo: .title3))
+            .foregroundStyle(ink.opacity(0.85))
+            .lineSpacing(5)
+            .fixedSize(horizontal: false, vertical: true)
+          Button(action: onExplore) {
+            Label((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha", systemImage: "arrow.right")
+              .labelStyle(TrailingIconLabelStyle())
+              .font(TodayType.detail)
+              .foregroundStyle(discovery.dosha.deepColor)
+          }
+          .buttonStyle(.plain)
+          .padding(.top, 2)
+        }
+        .transition(.opacity.combined(with: .offset(y: -4)))
+      }
     }
   }
 
@@ -278,6 +296,8 @@ struct EnergyCheckIn: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   @State private var chosen: Energy?
+  /// Which word sits in the centre, starting from the middle of the spectrum.
+  @State private var focusIndex = 2
   /// After a choice is noted, the words fold away into a chip.
   @State private var isSettled = false
   @State private var isNoting = false
@@ -291,6 +311,8 @@ struct EnergyCheckIn: View {
         Spacer(minLength: 8)
         if isSettled, let chosen {
           Button {
+            // Reopen with the last choice in the centre.
+            focusIndex = Energy.allCases.firstIndex(of: chosen) ?? 2
             withAnimation(.easeInOut(duration: 0.5)) { isSettled = false }
           } label: {
             HStack(spacing: 6) {
@@ -332,39 +354,74 @@ struct EnergyCheckIn: View {
     }
   }
 
-  /// The five words, evenly spaced; the chosen one glows softly in its own colour.
+  /// One word at a time: the centred word is large in its colour, its neighbours small and faded.
+  /// Swipe (or tap a neighbour) to move through them; tap the centred word to choose it.
   private var words: some View {
-    HStack(spacing: 0) {
-      ForEach(Array(Energy.allCases.enumerated()), id: \.offset) { index, energy in
-        let isChosen = chosen == energy
-        if index > 0 { Spacer(minLength: 8) }
-        Button {
-          choose(energy)
-        } label: {
-          Text(energy.rawValue)
-            .font(.fraunces(18, isChosen ? .medium : .regular, relativeTo: .body))
-            .foregroundStyle(isChosen ? energy.color.mix(with: ink, by: 0.55) : ink.opacity(0.8))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .padding(.vertical, 14)
-            .fixedSize()
-            // Every word rests on a soft wash of its own colour; the chosen one glows more fully.
-            .background {
-              Capsule()
-                .fill(energy.color.opacity(isChosen ? 0.95 : 0.75))
-                .padding(.horizontal, -10)
-                .padding(.vertical, 6)
-                .blur(radius: isChosen ? 8 : 6)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .opacity(chosen == nil || isChosen ? 1 : 0.35)
-        .scaleEffect(isChosen ? 1.08 : 1)
-        .accessibilityLabel(energy.rawValue)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    let all = Energy.allCases
+    let current = all[focusIndex]
+    return HStack(spacing: 0) {
+      neighbour(at: focusIndex - 1)
+      Spacer(minLength: 8)
+      Button {
+        choose(current)
+      } label: {
+        Text(current.rawValue)
+          .font(.fraunces(30, chosen == current ? .medium : .regular, relativeTo: .title))
+          .foregroundStyle(current.color.mix(with: ink, by: 0.55))
+          .padding(.vertical, 18)
+          .padding(.horizontal, 22)
+          .background {
+            Capsule()
+              .fill(current.color.opacity(chosen == current ? 1 : 0.8))
+              .blur(radius: 10)
+          }
+          .contentShape(.rect)
       }
+      .buttonStyle(.plain)
+      .id(current)
+      .transition(.opacity.combined(with: .scale(scale: 0.9)))
+      .accessibilityLabel(current.rawValue)
+      .accessibilityHint("Chooses this feeling. Swipe left or right for others.")
+      Spacer(minLength: 8)
+      neighbour(at: focusIndex + 1)
     }
+    .frame(maxWidth: .infinity, minHeight: 84)
+    .contentShape(.rect)
+    .gesture(
+      DragGesture(minimumDistance: 20)
+        .onEnded { value in
+          if value.translation.width < -30 { move(1) }
+          if value.translation.width > 30 { move(-1) }
+        }
+    )
+    .accessibilityAdjustableAction { direction in
+      move(direction == .increment ? 1 : -1)
+    }
+  }
+
+  /// A faded neighbour word either side; tapping it brings it to the centre.
+  @ViewBuilder
+  private func neighbour(at index: Int) -> some View {
+    let all = Energy.allCases
+    if all.indices.contains(index) {
+      Button { move(index - focusIndex) } label: {
+        Text(all[index].rawValue)
+          .font(.fraunces(17, relativeTo: .body))
+          .foregroundStyle(ink.opacity(0.4))
+          .frame(width: 92)
+          .contentShape(.rect)
+      }
+      .buttonStyle(.plain)
+      .accessibilityHidden(true)
+    } else {
+      Color.clear.frame(width: 92, height: 1)
+    }
+  }
+
+  private func move(_ delta: Int) {
+    let next = focusIndex + delta
+    guard Energy.allCases.indices.contains(next) else { return }
+    withAnimation(.easeInOut(duration: 0.35)) { focusIndex = next }
   }
 
   /// Glows the chosen word, saves it for today, notes it, then folds the words into a chip.
@@ -503,9 +560,14 @@ struct DailyDiscovery {
   private var day: Int { Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1 }
   private var showsSeason: Bool { day % 4 == 0 }
 
-  /// What frames today's discovery, e.g. "seen in Kapha time".
-  var lens: String {
-    showsSeason ? "seen in \(season.dosha.name) season" : "seen in \(phase.dosha.name) time"
+  /// What today's discovery is about, e.g. "Vata and the body".
+  var topic: String {
+    if showsSeason { return "\(dosha.name) and \(season.name.lowercased())" }
+    switch phase.dosha {
+    case .vata: return "\(dosha.name) and the mind"
+    case .pitta: return "\(dosha.name) and its gifts"
+    case .kapha: return "\(dosha.name) and the body"
+    }
   }
 
   var text: String {
