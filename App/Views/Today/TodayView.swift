@@ -42,7 +42,8 @@ struct TodayView: View {
           Group {
             if let constitution = store.constitution, let lead = constitution.dominant.first {
               invitation
-                .padding(.bottom, 48)
+                .padding(.bottom, 16)
+              // A quiet second thought beneath the invitation, in the same voice.
               discovery(DailyDiscovery(dosha: lead, phase: phase, season: season, date: now))
                 .skyObstacle()
                 // The check-in gets its own quiet zone, set apart from what comes before.
@@ -157,13 +158,12 @@ struct TodayView: View {
         withAnimation(.easeInOut(duration: 0.5)) { isDiscoveryOpen.toggle() }
       } label: {
         HStack(spacing: 8) {
-          Circle().fill(discovery.dosha.color).frame(width: 10, height: 10).blur(radius: 1.5)
           Text("Today's discovery: \(discovery.topic)")
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.8))
+            .font(.fraunces(17, .italic, relativeTo: .callout))
+            .foregroundStyle(ink.opacity(0.7))
           Image(systemName: "sparkle")
             .font(.system(size: 11, weight: .light))
-            .foregroundStyle(discovery.dosha.deepColor.opacity(0.8))
+            .foregroundStyle(ink.opacity(0.55))
             .rotationEffect(.degrees(isDiscoveryOpen ? 45 : 0))
         }
         .contentShape(.rect)
@@ -174,8 +174,8 @@ struct TodayView: View {
       if isDiscoveryOpen {
         VStack(alignment: .leading, spacing: 10) {
           Text(discovery.text)
-            .font(.fraunces(19, .italic, relativeTo: .title3))
-            .foregroundStyle(ink.opacity(0.85))
+            .font(.fraunces(18, relativeTo: .body))
+            .foregroundStyle(ink.opacity(0.75))
             .lineSpacing(5)
             .fixedSize(horizontal: false, vertical: true)
           Button(action: onExplore) {
