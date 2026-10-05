@@ -293,7 +293,9 @@ struct SunPath: View {
   }
 }
 
-/// Five soft orbs for how your energy feels; a choice leads gently into reflection.
+/// Five soft orbs for how your energy feels, each with its word at the centre. Choosing one makes it
+/// glow and lift while the others drift away; a line notes the feeling, then the row settles into a
+/// small chip beside the question, which can be tapped to choose again.
 struct EnergyCheckIn: View {
   var phase: DayPhase
   var season: Season
@@ -301,58 +303,127 @@ struct EnergyCheckIn: View {
   var onReflect: () -> Void
 
   @Environment(ReflectionStore.self) private var store
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
   /// Each visit begins with the orbs unselected; a choice is still saved for the day.
   @State private var chosen: Energy?
+  @State private var isNoting = false
+  /// After a choice is noted, the orbs fold away into a chip.
+  @State private var isSettled = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
-      Text("How are you feeling right now?")
-        .font(TodayType.question)
-        .foregroundStyle(ink.opacity(0.9))
-      HStack(spacing: 0) {
-        ForEach(Energy.allCases) { energy in
+      HStack(alignment: .center) {
+        Text("How are you feeling right now?")
+          .font(TodayType.question)
+          .foregroundStyle(ink.opacity(0.9))
+        Spacer(minLength: 8)
+        if isSettled, let chosen {
           Button {
             withAnimation(.easeInOut(duration: 0.5)) {
-              chosen = energy
-              store.record(energy, phase: phase, season: season)
+              self.chosen = nil
+              isSettled = false
             }
           } label: {
-            // Each word sits at the centre of its own orb.
-            ZStack {
-              BreathingOrb(color: energy.color, seed: Double(Energy.allCases.firstIndex(of: energy) ?? 0) * 1.3)
-                .frame(width: 66, height: 66)
-                .scaleEffect(chosen == energy ? 1.15 : 1)
-              Text(energy.rawValue)
-                .font(.manrope(12, chosen == energy ? .semibold : .medium, relativeTo: .caption))
-                .foregroundStyle(chosen == energy ? ink : ink.opacity(0.75))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.horizontal, 2)
+            HStack(spacing: 6) {
+              Circle().fill(chosen.color).frame(width: 12, height: 12).blur(radius: 1.5)
+              Text(chosen.rawValue)
             }
-            .frame(height: 76)
-            .opacity(chosen == nil || chosen == energy ? 1 : 0.45)
-            .frame(maxWidth: .infinity)
-            .contentShape(.rect)
+            .font(TodayType.detail)
+            .foregroundStyle(ink)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(chosen.color.opacity(0.4), in: .capsule)
           }
           .buttonStyle(.plain)
-          .accessibilityLabel(energy.name)
-          .accessibilityAddTraits(chosen == energy ? .isSelected : [])
+          .accessibilityLabel("Feeling \(chosen.rawValue). Change")
+          .transition(.opacity.combined(with: .scale(scale: 0.8)))
         }
       }
-      if chosen != nil {
-        HStack(spacing: 16) {
-          Text("Noted.")
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.7))
-          Button(action: onReflect) {
-            Label("Reflect", systemImage: "arrow.right")
-              .labelStyle(TrailingIconLabelStyle())
-              .font(.manrope(15, .semibold, relativeTo: .subheadline))
-              .foregroundStyle(ink)
-          }
-          .buttonStyle(.plain)
+
+      if !isSettled {
+        orbs
+          .transition(.opacity)
+      }
+
+      if isNoting, let chosen {
+        Text("Noted, feeling \(chosen.rawValue) this \(phase.name.lowercased()).")
+          .font(.fraunces(17, .italic, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.75))
+          .transition(.opacity)
+      } else if isSettled {
+        Button(action: onReflect) {
+          Label("Reflect", systemImage: "arrow.right")
+            .labelStyle(TrailingIconLabelStyle())
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.8))
         }
+        .buttonStyle(.plain)
         .transition(.opacity)
+      }
+    }
+  }
+
+  private var orbs: some View {
+    let all = Energy.allCases
+    let chosenIndex = chosen.flatMap { all.firstIndex(of: $0) }
+    return HStack(spacing: 0) {
+      ForEach(Array(all.enumerated()), id: \.offset) { index, energy in
+        let isChosen = chosen == energy
+        let isOther = chosen != nil && !isChosen
+        // Unchosen orbs drift away from the chosen one, as if stepping back.
+        let drift: CGFloat = {
+          guard isOther, let chosenIndex else { return 0 }
+          return index < chosenIndex ? -10 : 10
+        }()
+        Button {
+          choose(energy)
+        } label: {
+          ZStack {
+            if isChosen && isNoting {
+              Circle()
+                .fill(energy.color.opacity(0.6))
+                .frame(width: 66, height: 66)
+                .blur(radius: 16)
+                .scaleEffect(1.5)
+            }
+            BreathingOrb(color: energy.color, seed: Double(index) * 1.3)
+              .frame(width: 66, height: 66)
+            Text(energy.rawValue)
+              .font(.manrope(12, isChosen ? .semibold : .medium, relativeTo: .caption))
+              .foregroundStyle(isChosen ? ink : ink.opacity(0.75))
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
+              .padding(.horizontal, 2)
+          }
+          .frame(height: 76)
+          .scaleEffect(isChosen ? 1.18 : (isOther ? 0.85 : 1))
+          .offset(x: drift, y: isChosen ? -8 : (isOther ? 4 : 0))
+          .opacity(isOther ? 0.3 : 1)
+          .frame(maxWidth: .infinity)
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(chosen != nil)
+        .accessibilityLabel(energy.name)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+      }
+    }
+  }
+
+  /// Glows and lifts the chosen orb, saves it for today, notes it, then folds the row into a chip.
+  private func choose(_ energy: Energy) {
+    withAnimation(.easeInOut(duration: 0.6)) {
+      chosen = energy
+      isNoting = true
+    }
+    store.record(energy, phase: phase, season: season)
+    Task {
+      try? await Task.sleep(for: .seconds(reduceMotion ? 1.2 : 2.4))
+      guard chosen == energy else { return }
+      withAnimation(.easeInOut(duration: 0.7)) {
+        isNoting = false
+        isSettled = true
       }
     }
   }
