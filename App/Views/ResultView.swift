@@ -71,8 +71,13 @@ struct ResultView: View {
         }
         .doshaAppearance(entrance, order: 3)
 
-        Button("Learn about all three doshas", systemImage: "leaf") {
+        Button {
           isShowingPrimer = true
+        } label: {
+          HStack(spacing: 8) {
+            DoshaGlyph()
+            Text("Learn about all three doshas")
+          }
         }
         .font(.manrope(15, .semibold, relativeTo: .subheadline))
         .foregroundStyle(Palette.accent)
@@ -132,8 +137,8 @@ struct ResultView: View {
             .font(.fraunces(18, .italic, relativeTo: .headline))
             .foregroundStyle(Palette.softInk)
         }
-        Text(constitution.subtitle)
-          .font(.manrope(17, relativeTo: .body))
+        Text(constitution.overview)
+          .font(.manrope(16, relativeTo: .body))
           .foregroundStyle(Palette.softInk)
           .multilineTextAlignment(.center)
           .lineSpacing(3)

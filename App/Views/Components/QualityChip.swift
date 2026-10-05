@@ -56,7 +56,7 @@ struct QualityChip: View {
         isShowingMeaning.toggle()
         angle = -90
       }
-      withAnimation(.bouncy(duration: 0.4, extraBounce: 0.1)) { angle = 0 }
+      withAnimation(.easeOut(duration: 0.3)) { angle = 0 }
     }
   }
 }

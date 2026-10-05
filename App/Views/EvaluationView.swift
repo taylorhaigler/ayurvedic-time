@@ -142,7 +142,7 @@ struct EvaluationView: View {
     // Questions whose answers read as a natural progression keep that order.
     let progressions: [Int: [Dosha]] = [
       1: [.vata, .pitta, .kapha],  // Body frame: slim → medium → sturdy
-      4: [.vata, .kapha, .pitta],  // Eyes: lively → soft → intense
+      4: [.vata, .pitta, .kapha],  // Eyes: lively → intense → soft
       5: [.kapha, .vata, .pitta],  // Energy: slow → variable → steady
       6: [.vata, .kapha, .pitta],  // Appetite: irregular → gentle → strong
     ]

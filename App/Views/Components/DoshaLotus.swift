@@ -22,7 +22,7 @@ struct DoshaLotus: View {
 
   /// The five facets, one per petal, from the core outward.
   enum Facet: CaseIterable, Hashable {
-    case essence, qualities, mind, body, balance
+    case essence, qualities, mind, body, rhythm
 
     var petal: LotusShape.Petal {
       switch self {
@@ -31,7 +31,7 @@ struct DoshaLotus: View {
       case .qualities: .risingTrailing
       case .mind: .risingLeading
       case .body: .lowTrailing
-      case .balance: .lowLeading
+      case .rhythm: .lowLeading
       }
     }
 
@@ -41,7 +41,7 @@ struct DoshaLotus: View {
       case .qualities: "Qualities"
       case .mind: "Mind"
       case .body: "Body"
-      case .balance: "Balance"
+      case .rhythm: "Rhythm"
       }
     }
 
@@ -52,7 +52,7 @@ struct DoshaLotus: View {
       case .qualities: UnitPoint(x: 0.1, y: 0.0)
       case .mind: UnitPoint(x: 0.9, y: 0.0)
       case .body: UnitPoint(x: 0.0, y: 0.52)
-      case .balance: UnitPoint(x: 1.0, y: 0.52)
+      case .rhythm: UnitPoint(x: 1.0, y: 0.52)
       }
     }
   }
@@ -90,7 +90,7 @@ struct DoshaLotus: View {
   private var lotus: some View {
     ZStack {
       // Drawn back to front so the centre petal sits on top and receives its own taps.
-      ForEach([Facet.body, .balance, .qualities, .mind, .essence], id: \.self) { facet in
+      ForEach([Facet.body, .rhythm, .qualities, .mind, .essence], id: \.self) { facet in
         petal(facet)
       }
     }
@@ -162,42 +162,69 @@ struct DoshaLotus: View {
   private struct Layer {
     var text: String?
     var items: [String] = []
+    /// Qualities shown as pills that open to their meaning.
+    var pills: [DoshaProfile.Quality] = []
   }
 
+  /// Descriptions only: what each facet of the dosha is and means, never advice.
   private func layers(_ facet: Facet) -> [Layer] {
     let profile = selected.profile
-    let sentences = profile.summary.split(separator: ".").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     switch facet {
     case .essence:
       return [
-        Layer(text: (sentences.first ?? profile.summary) + "."),
-        Layer(text: sentences.dropFirst().map { $0 + "." }.joined(separator: " ")),
-        Layer(text: "\(selected.name) is made of \(selected.elements.lowercased()): \(selected.tagline.lowercased())."),
+        Layer(text: "\(selected.name) is made of \(selected.elements.lowercased()), the energy of \(selected.tagline.lowercased())."),
+        Layer(text: role),
+        Layer(text: "Its gifts: " + profile.strengths.joined(separator: ", ").lowercased() + "."),
       ]
     case .qualities:
       return [
-        Layer(text: "Your nature is " + profile.qualities.prefix(3).map { $0.name.lowercased() }.joined(separator: ", ") + "."),
-        Layer(items: profile.qualities.map { "\($0.name): \($0.meaning)" }),
-        Layer(text: "Ayurveda describes everything through pairs of opposite qualities. Like increases like, and opposites bring balance."),
+        Layer(text: "Tap a quality to see what it means.", pills: profile.qualities),
+        Layer(text: "Ayurveda describes everything in nature through ten pairs of opposite qualities, such as light and heavy, hot and cold, mobile and stable. Like increases like, and opposites bring balance."),
       ]
     case .mind:
       return [
         Layer(text: profile.mind.first.map { $0 + "." }),
         Layer(items: Array(profile.mind.dropFirst())),
-        Layer(text: "Your gifts: " + profile.strengths.joined(separator: ", ").lowercased() + "."),
+        Layer(text: "When out of balance, \(selected.name) can show up as:", items: profile.imbalance),
       ]
     case .body:
       return [
         Layer(text: profile.body.first.map { $0 + "." }),
         Layer(items: Array(profile.body.dropFirst())),
-        Layer(text: profile.season),
       ]
-    case .balance:
+    case .rhythm:
       return [
-        Layer(text: profile.balanceWith),
-        Layer(text: "When out of balance, you may notice:", items: profile.imbalance),
-        Layer(text: "Small rituals that help:", items: profile.rituals.prefix(3).map { "\($0.name): \($0.detail)" }),
+        Layer(text: profile.season),
+        Layer(text: timeOfDay),
+        Layer(text: lifeStage),
       ]
+    }
+  }
+
+  /// What the dosha governs in the body and mind.
+  private var role: String {
+    switch selected {
+    case .vata: "Vata governs all movement: breath, circulation, the nervous system and the flow of thought."
+    case .pitta: "Pitta governs transformation: digestion, metabolism, body heat and the sharpness of understanding."
+    case .kapha: "Kapha governs structure and cohesion: the body's strength, its fluids and joints, and steadiness of mind."
+    }
+  }
+
+  /// When the dosha is strongest in the day, as the Ayurvedic clock describes it.
+  private var timeOfDay: String {
+    switch selected {
+    case .vata: "In the day, Vata time is 2 to 6, at dawn and in the late afternoon, when the air feels light and the mind quick."
+    case .pitta: "In the day, Pitta time is 10 to 2, at midday and around midnight, when heat and focus peak."
+    case .kapha: "In the day, Kapha time is 6 to 10, in the morning and evening, when things feel slow, calm and heavy."
+    }
+  }
+
+  /// The stage of life the dosha is said to shape most.
+  private var lifeStage: String {
+    switch selected {
+    case .vata: "Across a lifetime, Vata grows strongest in later life, a season of reflection and wisdom."
+    case .pitta: "Across a lifetime, Pitta is strongest in adulthood, the years of ambition and doing."
+    case .kapha: "Across a lifetime, Kapha is strongest in childhood, the years of growth and building."
     }
   }
 
@@ -260,6 +287,13 @@ struct DoshaLotus: View {
           .font(isNewest ? .fraunces(17, relativeTo: .body) : .manrope(14, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink.opacity(isNewest ? 0.9 : 0.65))
           .fixedSize(horizontal: false, vertical: true)
+      }
+      if !layer.pills.isEmpty {
+        FlowLayout(spacing: 6) {
+          ForEach(layer.pills, id: \.self) { quality in
+            QualityChip(quality: quality, dosha: selected)
+          }
+        }
       }
       ForEach(layer.items, id: \.self) { item in
         HStack(alignment: .firstTextBaseline, spacing: 8) {

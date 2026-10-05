@@ -60,6 +60,26 @@ struct Constitution: Codable, Hashable {
     }
   }
 
+  /// A short, descriptive introduction to the constitution: what it is, not what to do.
+  var overview: String {
+    func qualities(_ dosha: Dosha) -> String {
+      let names = dosha.profile.qualities.prefix(3).map { $0.name.lowercased() }
+      return names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
+    }
+    func essence(_ dosha: Dosha) -> String {
+      dosha.tagline.split(separator: "&").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? dosha.tagline.lowercased()
+    }
+    switch kind {
+    case .single:
+      return dominant[0].profile.summary
+    case .dual:
+      let a = dominant[0], b = dominant[1]
+      return "\(a.name) and \(b.name) lead in you together. \(a.name) brings \(essence(a)), making you \(qualities(a)). \(b.name) adds \(essence(b)), making you \(qualities(b))."
+    case .tridoshic:
+      return "All three doshas live in you in near-equal measure, a rare and naturally balanced blend. You carry Vata's movement, Pitta's transformation and Kapha's stability, and each comes forward at different moments."
+    }
+  }
+
   enum Kind {
     case single
     case dual
