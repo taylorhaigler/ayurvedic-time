@@ -12,7 +12,7 @@ struct TodayView: View {
   @Environment(TuningSettings.self) private var settings
   @State private var now = Date.now
   @State private var obstacles: [CGRect] = []
-  @State private var isShowingNote = false
+  @State private var learning: LearnTopic?
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
   private var season: Season { Season(rawValue: settings.seasonOverride) ?? .at(now) }
@@ -41,8 +41,16 @@ struct TodayView: View {
             EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
               .skyObstacle()
           } else {
-            invitation
-              .padding(.bottom, 44)
+            VStack(alignment: .leading, spacing: 16) {
+              HStack(spacing: 4) {
+                Text("Now:")
+                learnLink("\(phase.dosha.name) time") { learning = .time(phase, nil) }
+              }
+              .font(.manrope(14, .medium, relativeTo: .subheadline))
+              .foregroundStyle(ink.opacity(0.8))
+              invitation
+            }
+            .padding(.bottom, 44)
             discover
               .skyObstacle()
           }
@@ -57,12 +65,16 @@ struct TodayView: View {
       // Profile lives quietly in the corner rather than in the tab bar.
       Button("Profile", systemImage: "person", action: onProfile)
         .labelStyle(.iconOnly)
-        .font(.system(size: 17, weight: .light))
-        .foregroundStyle(ink.opacity(0.8))
-        .frame(width: 40, height: 40)
-        .background(.ultraThinMaterial, in: .circle)
-        .padding(.trailing, 20)
-        .padding(.top, 4)
+        .font(.system(size: 17, weight: .ultraLight))
+        .foregroundStyle(ink.opacity(0.45))
+        .frame(width: 44, height: 44)
+        .contentShape(.rect)
+        .padding(.trailing, 14)
+    }
+    .sheet(item: $learning) { topic in
+      LayeredInfoSheet(topic: topic)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Palette.cream)
     }
     .animation(.easeInOut(duration: 0.8), value: phase)
     .animation(.easeInOut(duration: 0.8), value: season)
@@ -77,60 +89,63 @@ struct TodayView: View {
 
   // MARK: Header
 
-  /// The name of the hour and the season at the top, beside the sun or moon on today's arc.
+  /// The sun on today's arc, with the name of the hour and the season quietly beneath it.
   private var header: some View {
-    ZStack(alignment: .topLeading) {
+    ZStack(alignment: .bottomLeading) {
       SunPath(phase: phase, hour: hour)
         .padding(.horizontal, -26)
       VStack(alignment: .leading, spacing: 4) {
         Text(phase.name)
-          .font(.fraunces(40, .regular, relativeTo: .largeTitle))
-          .foregroundStyle(phase.ink)
-        Text(season.caption)
-          .font(.manrope(13, .medium, relativeTo: .footnote))
-          .foregroundStyle(ink.opacity(0.7))
+          .font(.fraunces(30, .regular, relativeTo: .title))
+          .foregroundStyle(phase.ink.opacity(0.75))
+        HStack(spacing: 5) {
+          Text(season.name)
+          Text("·")
+          learnLink("\(season.dosha.name) season") { learning = .season(season) }
+        }
+        .font(.manrope(13, .medium, relativeTo: .footnote))
+        .foregroundStyle(ink.opacity(0.65))
       }
       .skyObstacle()
     }
-    .frame(height: LayoutScale.of(300))
-    .accessibilityElement(children: .combine)
+    .frame(height: LayoutScale.of(318))
+  }
+
+  /// Words that open a little more to learn, marked by a soft dotted underline.
+  private func learnLink(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title)
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .opacity(0.6)
+        }
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Learn more")
   }
 
   // MARK: With a dosha
 
-  /// One small line tying you to the hour, then the single invitation. Tap the line for more.
+  /// One small line tying you to the hour, then the single invitation.
   private func moment(_ constitution: Constitution, lead: Dosha) -> some View {
     VStack(alignment: .leading, spacing: 16) {
-      Button {
-        withAnimation(.easeInOut(duration: 0.4)) { isShowingNote.toggle() }
-      } label: {
-        HStack(spacing: 10) {
-          HStack(spacing: -6) {
-            ForEach(constitution.dominant) { dosha in
-              Circle().fill(dosha.color).frame(width: 16, height: 16).blur(radius: 2.5)
-            }
+      HStack(spacing: 10) {
+        HStack(spacing: -6) {
+          ForEach(constitution.dominant) { dosha in
+            Circle().fill(dosha.color).frame(width: 16, height: 16).blur(radius: 2.5)
           }
-          Text("\(constitution.title), in \(phase.dosha.name) time")
-            .font(.manrope(14, .medium, relativeTo: .subheadline))
-            .foregroundStyle(ink.opacity(0.8))
-          Image(systemName: isShowingNote ? "chevron.up" : "chevron.down")
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(ink.opacity(0.5))
         }
-        .contentShape(.rect)
+        HStack(spacing: 4) {
+          Text("\(constitution.title), in")
+          learnLink("\(phase.dosha.name) time") { learning = .time(phase, lead) }
+        }
+        .font(.manrope(14, .medium, relativeTo: .subheadline))
+        .foregroundStyle(ink.opacity(0.8))
       }
-      .buttonStyle(.plain)
-      .accessibilityHint("Shows how this hour meets your dosha")
-
-      if isShowingNote {
-        Text(phase.note(for: lead))
-          .font(.fraunces(16, .italic, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.75))
-          .lineSpacing(3)
-          .fixedSize(horizontal: false, vertical: true)
-          .transition(.opacity)
-      }
-
       invitation
     }
     .skyObstacle()
@@ -199,10 +214,9 @@ struct SunPath: View {
     GeometryReader { proxy in
       let w = proxy.size.width
       let h = proxy.size.height
-      // The arc peaks toward the right, so the sun rises beneath the words and climbs beside them.
-      let start = CGPoint(x: -70, y: h * 0.95)
-      let control = CGPoint(x: w * 0.8, y: -h * 0.25)
-      let end = CGPoint(x: w + 70, y: h * 0.95)
+      let start = CGPoint(x: -70, y: h * 0.9)
+      let control = CGPoint(x: w / 2, y: -h * 0.42)
+      let end = CGPoint(x: w + 70, y: h * 0.9)
       let point = Self.curve(progress, start, control, end)
       ZStack {
         Path { path in
@@ -211,7 +225,7 @@ struct SunPath: View {
         }
         .stroke(phase.ink.opacity(0.28), style: StrokeStyle(lineWidth: 0.8, dash: [2, 5]))
 
-        SkyOrb(phase: phase, diameter: LayoutScale.of(170))
+        SkyOrb(phase: phase, diameter: LayoutScale.of(200))
           .position(point)
       }
     }
@@ -316,6 +330,16 @@ extension View {
       GeometryReader { proxy in
         Color.clear.preference(key: SkyObstacleKey.self, value: [proxy.frame(in: .global)])
       }
+    }
+  }
+}
+
+/// A straight horizontal line across its frame.
+struct Line: Shape {
+  func path(in rect: CGRect) -> Path {
+    Path { path in
+      path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
     }
   }
 }
