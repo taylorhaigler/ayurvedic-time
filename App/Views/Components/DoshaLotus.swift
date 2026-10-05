@@ -45,6 +45,17 @@ struct DoshaLotus: View {
       }
     }
 
+    /// A short line introducing what this petal holds.
+    var intro: String {
+      switch self {
+      case .essence: "The heart of your dosha: what it is made of and what it moves in you."
+      case .qualities: "Every dosha is described by qualities, the textures of nature you share with it."
+      case .mind: "How your dosha shapes the way you think, feel and learn."
+      case .body: "How your dosha shows up in your build, skin, sleep and digestion."
+      case .rhythm: "When your dosha is strongest: across the year, the day and a lifetime."
+      }
+    }
+
     /// Where the petal's label sits around the lotus, in unit coordinates of its frame.
     var labelPosition: UnitPoint {
       switch self {
@@ -247,6 +258,11 @@ struct DoshaLotus: View {
         .accessibilityElement()
         .accessibilityLabel("Layer \(depth + 1) of \(all.count)")
       }
+
+      Text(facet.intro)
+        .font(.fraunces(14, .italic, relativeTo: .subheadline))
+        .foregroundStyle(Palette.softInk)
+        .fixedSize(horizontal: false, vertical: true)
 
       ForEach(0...min(depth, all.count - 1), id: \.self) { index in
         layerView(all[index], isNewest: index == depth)

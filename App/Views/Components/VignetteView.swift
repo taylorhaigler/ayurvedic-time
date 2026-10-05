@@ -11,6 +11,15 @@ struct VignetteView: View {
 
   private var isMoving: Bool { isSelected && settings.answerMotion && !reduceMotion }
 
+  /// Colour comes from the subject drawn, never from the dosha.
+  private var tone: VignetteTone { VignetteTone(for: option) }
+
+  /// Unchosen cards rest a little lighter; the chosen one deepens and fills in.
+  private var strength: Double { isSelected ? 1 : 0.72 }
+
+  /// A per-card offset so idle motion never moves in lockstep.
+  private var phase: Double { Double(option.title.count % 7) * 0.9 }
+
   /// The answer's scene, with a shared horizon added when nothing else grounds the drawing.
   private var scene: [SceneElement] {
     if case .portrait = option.focal { return option.scene }
@@ -27,20 +36,19 @@ struct VignetteView: View {
 
   var body: some View {
     let dosha = option.dosha
-    // Every answer shares one neutral palette, so colour never hints at a dosha.
-    let ink = Palette.sandDeep
+    let ink = tone.ink
     GeometryReader { proxy in
       let size = proxy.size
       ZStack {
         LinearGradient(
-          colors: [Palette.sand, Palette.sand.mix(with: Palette.cream, by: isSelected ? 0.12 : 0.3)],
+          colors: [tone.background, tone.background.mix(with: Palette.cream, by: isSelected ? 0.1 : 0.32)],
           startPoint: .top,
           endPoint: .bottom
         )
 
         // A soft light behind the central drawing.
         RadialGradient(
-          colors: [Palette.cream.opacity(0.45), Palette.cream.opacity(0)],
+          colors: [Palette.cream.opacity(isSelected ? 0.65 : 0.35), Palette.cream.opacity(0)],
           center: UnitPoint(x: VignetteLayout.focus.x, y: VignetteLayout.focus.y),
           startRadius: 0,
           endRadius: size.width * 0.6
@@ -68,11 +76,13 @@ struct VignetteView: View {
 
         ForEach(scene, id: \.self) { element in
           VignetteStrokes(element: element)
-            .stroke(ink.opacity(0.75), style: sceneLine)
+            .stroke(ink.opacity(0.78 * strength), style: sceneLine)
         }
 
         if scene.contains(.stars) {
-          stars(in: size, ink: ink)
+          TimelineView(.animation(paused: reduceMotion)) { context in
+            stars(in: size, ink: ink.opacity(strength), time: context.date.timeIntervalSinceReferenceDate)
+          }
         }
         if scene.contains(.dots) {
           dots(in: size, ink: ink)
@@ -86,10 +96,14 @@ struct VignetteView: View {
 
         ElementalMotion(dosha: dosha, isActive: isMoving, speed: settings.motionSpeed, ink: ink)
 
-        TimelineView(.animation(paused: !isMoving)) { context in
+        // Every card breathes gently and alike; only the chosen one moves in its element's way.
+        TimelineView(.animation(paused: reduceMotion)) { context in
           let time = context.date.timeIntervalSinceReferenceDate * settings.motionSpeed
-          focalArt(in: size, ink: ink)
+          let breath = sin(time * 0.9 + phase)
+          focalArt(in: size, ink: ink.opacity(isSelected ? 1 : 0.85))
             .modifier(SymbolMotion(dosha: dosha, time: isMoving && focalCanMove ? time : nil))
+            .scaleEffect(reduceMotion || isMoving ? 1 : 1 + 0.014 * breath, anchor: .bottom)
+            .offset(y: reduceMotion || isMoving ? 0 : -1.5 * breath)
         }
       }
     }
@@ -111,7 +125,7 @@ struct VignetteView: View {
 
   /// The tile's color at a given height, so drawings can mask the lines behind them.
   private func backdrop(at y: Double) -> Color {
-    Palette.sand.mix(with: Palette.cream, by: (isSelected ? 0.12 : 0.3) * y)
+    tone.background.mix(with: Palette.cream, by: (isSelected ? 0.1 : 0.32) * y)
   }
 
   /// The tile's color near its glowing center.
@@ -122,7 +136,7 @@ struct VignetteView: View {
   @ViewBuilder
   private func focalArt(in size: CGSize, ink: Color) -> some View {
     let focus = CGPoint(x: size.width * VignetteLayout.focus.x, y: size.height * VignetteLayout.focus.y)
-    let line = StrokeStyle(lineWidth: Weight.focal, lineCap: .round, lineJoin: .round)
+    let line = StrokeStyle(lineWidth: isSelected ? Weight.focal * 1.25 : Weight.focal, lineCap: .round, lineJoin: .round)
     switch option.focal {
     case .figure(let build):
       // Standing on the horizon, about half the arch's height.
@@ -211,11 +225,11 @@ struct VignetteView: View {
     }
   }
 
-  private func stars(in size: CGSize, ink: Color) -> some View {
+  private func stars(in size: CGSize, ink: Color, time: Double) -> some View {
     ZStack {
       ForEach(Array([(0.22, 0.17, 0.11), (0.8, 0.27, 0.085), (0.16, 0.36, 0.07), (0.62, 0.12, 0.065)].enumerated()), id: \.offset) { _, star in
         SparkleShape()
-          .stroke(ink.opacity(0.8), style: sceneLine)
+          .stroke(ink.opacity(0.55 + 0.3 * (0.5 + 0.5 * sin(time * 1.3 + star.0 * 9))), style: sceneLine)
           .frame(width: size.width * star.2, height: size.width * star.2)
           .position(x: size.width * star.0, y: size.height * star.1)
       }
