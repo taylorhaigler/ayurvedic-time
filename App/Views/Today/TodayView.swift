@@ -41,7 +41,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 16) {
               HStack(spacing: 4) {
                 Text("Now:")
-                learnLink("\(phase.dosha.name) time") { learning = .time(phase, nil) }
+                learnLink("\(phase.dosha.name) time") { learning = .time(phase, nil, hour) }
               }
               .font(.manrope(14, .medium, relativeTo: .subheadline))
               .foregroundStyle(ink.opacity(0.8))
@@ -131,7 +131,7 @@ struct TodayView: View {
         }
         HStack(spacing: 4) {
           Text("\(constitution.title), in")
-          learnLink("\(phase.dosha.name) time") { learning = .time(phase, lead) }
+          learnLink("\(phase.dosha.name) time") { learning = .time(phase, lead, hour) }
         }
         .font(.manrope(14, .medium, relativeTo: .subheadline))
         .foregroundStyle(ink.opacity(0.8))
