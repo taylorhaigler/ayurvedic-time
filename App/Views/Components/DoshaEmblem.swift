@@ -35,7 +35,7 @@ struct DoshaEmblem: View {
           }
           ForEach(scene, id: \.self) { element in
             VignetteStrokes(element: element)
-              .stroke(dosha.onColor.opacity(0.6), style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round))
+              .stroke(dosha.onColor.opacity(0.75), style: StrokeStyle(lineWidth: Self.line, lineCap: .round, lineJoin: .round))
           }
           if isMoving {
             ElementalMotion(dosha: dosha, isActive: true, speed: settings.motionSpeed, ink: dosha.onColor)
@@ -43,7 +43,7 @@ struct DoshaEmblem: View {
           GeometryReader { proxy in
             TimelineView(.animation(paused: !isMoving)) { context in
               LineMotifShape(motif: motif)
-                .stroke(dosha.onColor, style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round))
+                .stroke(dosha.onColor, style: StrokeStyle(lineWidth: Self.line, lineCap: .round, lineJoin: .round))
                 .frame(width: proxy.size.width * motif.size.width * 1.1, height: proxy.size.width * motif.size.height * 1.1)
                 .modifier(SymbolMotion(dosha: dosha, time: isMoving ? context.date.timeIntervalSinceReferenceDate * settings.motionSpeed : nil))
                 .position(x: proxy.size.width / 2, y: proxy.size.height * VignetteLayout.focus.y)
@@ -65,10 +65,13 @@ struct DoshaEmblem: View {
     TimelineView(.animation(paused: !twinkles || reduceMotion)) { context in
       let glow = twinkles && !reduceMotion ? 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 1.6 + Double(scale) * 40) : 1
       SparkleShape()
-        .stroke(dosha.deepColor.opacity(0.4 + 0.4 * glow), lineWidth: 0.8)
+        .stroke(dosha.deepColor.opacity(0.4 + 0.4 * glow), lineWidth: Self.line)
         .frame(width: size * scale * 1.3, height: size * scale * 1.3)
     }
   }
+
+  /// One light line weight for every drawn line in the emblem.
+  private static let line: CGFloat = 0.7
 
   /// The central drawing for each dosha.
   private var motif: VignetteFocal.Motif {
