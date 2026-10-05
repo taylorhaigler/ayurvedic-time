@@ -1,20 +1,16 @@
 import SwiftUI
 
-/// The result explored as a small deck of cards, one per facet of the dosha, each with a little drawn icon.
-/// Move through the cards one by one (swipe or the arrows); within a card, go deeper layer by layer.
-/// Nothing is shown as a list up front; there is always something left to open.
+/// The result explored as a lotus: each petal is one facet of the dosha, closed until tapped.
+/// An opened petal shows a single line first, then reveals more, layer by layer, as the person
+/// chooses to go deeper. Nothing is shown as a list up front; there is always something left to open.
 struct DoshaLotus: View {
   /// The leading doshas, strongest first.
   var doshas: [Dosha]
   var onExplore: (Dosha) -> Void
 
   @State private var selected: Dosha
-  /// The card showing now, as an index into the facets.
-  @State private var index = 0
-  /// How deep each card has been opened, so returning to a card keeps its place.
-  @State private var depths: [Facet: Int] = [:]
-  /// Which way the deck last moved, for the card's slide.
-  @State private var forward = true
+  @State private var focus: Facet?
+  @State private var depth = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(doshas: [Dosha], onExplore: @escaping (Dosha) -> Void) {
@@ -23,9 +19,20 @@ struct DoshaLotus: View {
     _selected = State(initialValue: doshas.first ?? .vata)
   }
 
-  /// The five facets, one per card, from the core outward.
+  /// The five facets, one per petal, from the core outward.
   enum Facet: CaseIterable, Hashable {
     case essence, qualities, mind, body, rhythm
+
+    var petal: LotusShape.Petal {
+      switch self {
+      case .essence: .center
+      // LotusShape's "leading" petals are drawn on the right, so the left-hand facets take "trailing".
+      case .qualities: .risingTrailing
+      case .mind: .risingLeading
+      case .body: .lowTrailing
+      case .rhythm: .lowLeading
+      }
+    }
 
     var title: String {
       switch self {
@@ -37,7 +44,7 @@ struct DoshaLotus: View {
       }
     }
 
-    /// A short line introducing what this card holds.
+    /// A short line introducing what this petal holds.
     var intro: String {
       switch self {
       case .essence: "The heart of your dosha: what it is made of and what it moves in you."
@@ -47,98 +54,121 @@ struct DoshaLotus: View {
       case .rhythm: "When your dosha is strongest: across the year, the day and a lifetime."
       }
     }
+
+    /// Where the petal's label sits around the lotus, in unit coordinates of its frame.
+    var labelPosition: UnitPoint {
+      switch self {
+      case .essence: UnitPoint(x: 0.5, y: -0.1)
+      case .qualities: UnitPoint(x: 0.1, y: 0.0)
+      case .mind: UnitPoint(x: 0.9, y: 0.0)
+      case .body: UnitPoint(x: 0.0, y: 0.52)
+      case .rhythm: UnitPoint(x: 1.0, y: 0.52)
+      }
+    }
   }
 
-  private var facets: [Facet] { Facet.allCases }
-  private var current: Facet { facets[index] }
-
-  /// The depth of the card showing now.
-  private var depth: Int {
-    get { depths[current, default: 0] }
-    nonmutating set { depths[current] = newValue }
-  }
 
   var body: some View {
     VStack(spacing: 18) {
       if doshas.count > 1 {
         doshaPicker
       }
-      Text(doshas.count > 1 ? "Explore each dosha one card at a time." : "Explore your dosha one card at a time.")
+      Text(doshas.count > 1 ? "Explore each dosha through the lenses below by tapping on a petal." : "Explore your dosha through the lenses below by tapping on a petal.")
         .font(.fraunces(16, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.softInk)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
+      lotus
+        .frame(width: 252, height: 168)
+        .padding(.top, 26)
+        .padding(.horizontal, 44)
+        .frame(maxWidth: .infinity)
 
-      layerCard(current)
-        .id("\(selected)-\(current)")
-        .transition(.asymmetric(
-          insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-          removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
-        ))
-        .gesture(
-          DragGesture(minimumDistance: 24)
-            .onEnded { value in
-              if value.translation.width < -40 { step(1) }
-              if value.translation.width > 40 { step(-1) }
-            }
-        )
-
-      deckControls
+      if let focus {
+        layerCard(focus)
+          .id("\(selected)-\(focus)")
+          .transition(.opacity)
+      }
     }
-    .clipped()
+    .animation(.easeInOut(duration: 0.5), value: focus)
     .animation(.easeInOut(duration: 0.5), value: selected)
   }
 
-  /// Arrows either side of a row of small dots, one per card.
-  private var deckControls: some View {
-    HStack {
-      Button { step(-1) } label: {
-        Image(systemName: "chevron.left")
-          .font(.system(size: 15, weight: .medium))
-          .frame(width: 44, height: 44)
-          .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .opacity(index > 0 ? 1 : 0.25)
-      .disabled(index == 0)
-      .accessibilityLabel("Previous card")
+  // MARK: Lotus
 
-      Spacer()
-      HStack(spacing: 8) {
-        ForEach(facets.indices, id: \.self) { i in
-          Circle()
-            .fill(selected.deepColor.opacity(i == index ? 0.8 : 0.2))
-            .frame(width: i == index ? 8 : 6, height: i == index ? 8 : 6)
-        }
+  private var lotus: some View {
+    ZStack {
+      // Drawn back to front so the centre petal sits on top and receives its own taps.
+      ForEach([Facet.body, .rhythm, .qualities, .mind, .essence], id: \.self) { facet in
+        petal(facet)
       }
-      .accessibilityElement()
-      .accessibilityLabel("Card \(index + 1) of \(facets.count): \(current.title)")
-      Spacer()
-
-      Button { step(1) } label: {
-        HStack(spacing: 6) {
-          Text(index < facets.count - 1 ? facets[index + 1].title : "")
-            .font(.manrope(14, .semibold, relativeTo: .subheadline))
-          Image(systemName: "chevron.right")
-            .font(.system(size: 15, weight: .medium))
-        }
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .opacity(index < facets.count - 1 ? 1 : 0.25)
-      .disabled(index == facets.count - 1)
-      .accessibilityLabel("Next card")
     }
-    .foregroundStyle(selected.deepColor)
+    // A soft glow of the dosha's colour behind the flower, outside its layout.
+    .background {
+      Ellipse()
+        .fill(RadialGradient(colors: [selected.color.opacity(0.3), selected.color.opacity(0)], center: .center, startRadius: 0, endRadius: 140))
+        .frame(width: 300, height: 200)
+        .offset(y: 16)
+        .allowsHitTesting(false)
+    }
+    // The still water it rests on.
+    .overlay(alignment: .bottom) {
+      VStack(spacing: 5) {
+        Capsule().fill(selected.deepColor.opacity(0.28)).frame(width: 190, height: 1.2)
+        Capsule().fill(selected.deepColor.opacity(0.16)).frame(width: 120, height: 1)
+        Capsule().fill(selected.deepColor.opacity(0.1)).frame(width: 60, height: 1)
+      }
+      .offset(y: 16)
+      .allowsHitTesting(false)
+    }
+    .overlay {
+      GeometryReader { proxy in
+        ForEach(Facet.allCases, id: \.self) { facet in
+          Text(facet.title.uppercased())
+            .font(.manrope(10, .bold, relativeTo: .caption2))
+            .tracking(1.2)
+            .foregroundStyle(focus == facet ? selected.deepColor : Palette.softInk.opacity(0.7))
+            .fixedSize()
+            .position(x: proxy.size.width * facet.labelPosition.x, y: proxy.size.height * facet.labelPosition.y)
+            .allowsHitTesting(false)
+        }
+      }
+    }
   }
 
-  private func step(_ delta: Int) {
-    let next = index + delta
-    guard facets.indices.contains(next) else { return }
-    forward = delta > 0
-    withAnimation(reduceMotion ? .easeInOut(duration: 0.3) : .easeInOut(duration: 0.45)) { index = next }
+  private func petal(_ facet: Facet) -> some View {
+    // Only one petal is open at a time.
+    let isOpen = focus == facet
+    let isFocused = isOpen
+    let shape = LotusShape(petals: [facet.petal])
+    // Every petal blushes from a pale base to its tip; the open one deepens and lifts.
+    return shape
+      .fill(LinearGradient(
+        colors: isOpen
+          ? [selected.color.mix(with: Palette.cream, by: 0.15), selected.color]
+          : [Palette.cream, selected.tint(0.22)],
+        startPoint: .bottom,
+        endPoint: .top
+      ))
+      .overlay {
+        shape.stroke(selected.deepColor.opacity(isOpen ? 0.6 : 0.28), lineWidth: isFocused ? 1.25 : 0.9)
+      }
+      .shadow(color: selected.deepColor.opacity(isOpen ? 0.18 : 0), radius: 8, y: 4)
+      .scaleEffect(isOpen ? 1.04 : 0.96, anchor: .bottom)
+      .contentShape(shape)
+      .onTapGesture { open(facet) }
+      .accessibilityElement()
+      .accessibilityLabel("\(facet.title) petal")
+      .accessibilityHint(isOpen ? "Shows this facet again" : "Opens this facet of \(selected.name)")
+      .accessibilityAddTraits(.isButton)
+  }
+
+  private func open(_ facet: Facet) {
+    withAnimation(reduceMotion ? .easeInOut(duration: 0.3) : .easeOut(duration: 0.7)) {
+      focus = facet
+      depth = 0
+    }
   }
 
   private var doshaPicker: some View {
@@ -146,8 +176,8 @@ struct DoshaLotus: View {
       ForEach(doshas) { dosha in
         Button {
           selected = dosha
-          index = 0
-          depths = [:]
+          focus = nil
+          depth = 0
         } label: {
           Text(dosha.name)
             .font(.manrope(14, .semibold, relativeTo: .subheadline))
@@ -241,8 +271,7 @@ struct DoshaLotus: View {
   private func layerCard(_ facet: Facet) -> some View {
     let all = layers(facet)
     return VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 12) {
-        FacetIcon(facet: facet, dosha: selected)
+      HStack {
         Text(facet.title)
           .font(.fraunces(22, .medium, relativeTo: .title3))
           .foregroundStyle(selected.deepColor)
@@ -329,50 +358,6 @@ struct DoshaLotus: View {
             .fixedSize(horizontal: false, vertical: true)
         }
       }
-    }
-  }
-}
-
-/// A small, soft round icon for each card, drawn in the app's line style.
-struct FacetIcon: View {
-  var facet: DoshaLotus.Facet
-  var dosha: Dosha
-
-  var body: some View {
-    ZStack {
-      Circle().fill(dosha.tint(0.35))
-      Group {
-        switch facet {
-        case .essence:
-          LotusShape().stroke(dosha.deepColor, style: StrokeStyle(lineWidth: 1, lineJoin: .round))
-            .frame(width: 22, height: 15)
-        case .qualities:
-          LineMotifShape(motif: .leaf).stroke(dosha.deepColor, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
-            .frame(width: 19, height: 19)
-        case .mind:
-          LineMotifShape(motif: .star).stroke(dosha.deepColor, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
-            .frame(width: 18, height: 18)
-        case .body:
-          LineFigureShape(build: dosha.build).stroke(dosha.deepColor, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
-            .frame(width: 22, height: 22)
-        case .rhythm:
-          LineMotifShape(motif: .risingSun).stroke(dosha.deepColor, style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
-            .frame(width: 24, height: 15)
-        }
-      }
-    }
-    .frame(width: 40, height: 40)
-    .accessibilityHidden(true)
-  }
-}
-
-extension Dosha {
-  /// The body build drawn for this dosha.
-  var build: VignetteFocal.Build {
-    switch self {
-    case .vata: .slender
-    case .pitta: .balanced
-    case .kapha: .sturdy
     }
   }
 }

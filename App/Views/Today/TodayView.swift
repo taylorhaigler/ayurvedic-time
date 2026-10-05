@@ -164,7 +164,7 @@ struct TodayView: View {
         .lineSpacing(5)
         .fixedSize(horizontal: false, vertical: true)
       Button(action: onExplore) {
-        Label("More about your \(discovery.dosha.name)", systemImage: "arrow.right")
+        Label((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha", systemImage: "arrow.right")
           .labelStyle(TrailingIconLabelStyle())
           .font(TodayType.detail)
           .foregroundStyle(discovery.dosha.deepColor)
