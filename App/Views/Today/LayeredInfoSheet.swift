@@ -32,14 +32,14 @@ enum LearnTopic: Identifiable {
     switch self {
     case .season(let season):
       return [
-        Layer(step: .notice, text: season.why),
-        Layer(step: .feel, text: season.inYou),
+        Layer(step: .notice, text: season.why, thumb: .scene(season.motif, season.scene)),
+        Layer(step: .feel, text: season.inYou, thumb: .figure(season.dosha.build)),
         Layer(step: .understand, text: "Ayurveda reads the year through the doshas: Kapha in late winter and spring, Pitta in summer, Vata in autumn and early winter.", visual: .year(season)),
       ]
     case .time(let phase, let personal, let hour):
       return [
-        Layer(step: .notice, text: "\(phase.line) \(phase.feelNotice)"),
-        Layer(step: .feel, text: personal.map { phase.note(for: $0) } ?? phase.feelInYou),
+        Layer(step: .notice, text: "\(phase.line) \(phase.feelNotice)", thumb: .scene(phase.motif, phase.scene)),
+        Layer(step: .feel, text: personal.map { phase.note(for: $0) } ?? phase.feelInYou, thumb: .figure((personal ?? phase.dosha).build)),
         Layer(step: .understand, text: "Each day moves through the doshas twice: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night.", visual: .day(hour)),
       ]
     }
@@ -49,6 +49,13 @@ enum LearnTopic: Identifiable {
     var step: Step
     var text: String
     var visual: Visual?
+    var thumb: Thumb?
+  }
+
+  /// A small arch vignette beside a step.
+  enum Thumb {
+    case scene(VignetteFocal.Motif, [SceneElement])
+    case figure(VignetteFocal.Build)
   }
 
   enum Step: String {
@@ -179,11 +186,17 @@ struct LayeredInfoSheet: View {
           .tracking(1.4)
           .foregroundStyle(topic.dosha.deepColor.opacity(0.8))
           .padding(.top, 3)
-        Text(layer.text)
-          .font(.manrope(16, relativeTo: .body))
-          .foregroundStyle(ink)
-          .lineSpacing(5)
-          .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .top, spacing: 14) {
+          Text(layer.text)
+            .font(.manrope(16, relativeTo: .body))
+            .foregroundStyle(ink)
+            .lineSpacing(5)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          if let thumb = layer.thumb {
+            ArchThumb(thumb: thumb, dosha: topic.dosha)
+          }
+        }
         if let visual = layer.visual {
           Group {
             switch visual {
@@ -298,5 +311,135 @@ struct YearRing: View {
   private func position(for index: Double, radius: CGFloat) -> CGSize {
     let angle = (index / 4) * 2 * .pi - .pi / 2 - .pi / 4
     return CGSize(width: cos(angle) * radius, height: sin(angle) * radius)
+  }
+}
+
+/// A small hand-drawn arch, in the vignettes' line style, illustrating one step.
+struct ArchThumb: View {
+  var thumb: LearnTopic.Thumb
+  var dosha: Dosha
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = proxy.size
+      ZStack {
+        ArchShape().fill(LinearGradient(colors: [dosha.tint(0.35), dosha.tint(0.12)], startPoint: .top, endPoint: .bottom))
+        switch thumb {
+        case .scene(let motif, let scene):
+          ForEach(scene, id: \.self) { element in
+            VignetteStrokes(element: element)
+              .stroke(dosha.deepColor.opacity(0.55), style: StrokeStyle(lineWidth: 0.6, lineCap: .round, lineJoin: .round))
+          }
+          LineMotifShape(motif: motif)
+            .stroke(dosha.deepColor, style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round))
+            .frame(width: size.width * motif.size.width, height: size.width * motif.size.height)
+            .position(x: size.width / 2, y: size.height * VignetteLayout.focus.y)
+        case .figure(let build):
+          VignetteStrokes(element: .horizon)
+            .stroke(dosha.deepColor.opacity(0.55), lineWidth: 0.6)
+          LineFigureShape(build: build)
+            .stroke(dosha.deepColor, style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round))
+            .frame(width: size.width * 0.9, height: size.height * 0.52)
+            .position(x: size.width / 2, y: size.height * 0.82 - size.height * 0.26)
+        }
+        ArchShape().stroke(dosha.deepColor.opacity(0.5), lineWidth: 0.6)
+      }
+      .clipShape(ArchShape())
+    }
+    .frame(width: 58, height: 76)
+    .accessibilityHidden(true)
+  }
+}
+
+extension Dosha {
+  /// The body build drawn for this dosha.
+  var build: VignetteFocal.Build {
+    switch self {
+    case .vata: .slender
+    case .pitta: .balanced
+    case .kapha: .sturdy
+    }
+  }
+}
+
+extension Season {
+  var motif: VignetteFocal.Motif {
+    switch self {
+    case .autumn: .leaves
+    case .summer: .sun
+    case .winter: .crescent
+    case .spring: .lotus
+    }
+  }
+
+  var scene: [SceneElement] {
+    switch self {
+    case .autumn: [.wind]
+    case .summer: [.rays, .horizon]
+    case .winter: [.stars, .hills]
+    case .spring: [.ripples]
+    }
+  }
+}
+
+extension DayPhase {
+  var motif: VignetteFocal.Motif {
+    switch self {
+    case .dawn: .star
+    case .sunrise, .sunset: .risingSun
+    case .morning, .midday: .sun
+    case .afternoon: .gust
+    case .evening: .crescent
+    case .night: .fullMoon
+    }
+  }
+
+  var scene: [SceneElement] {
+    switch self {
+    case .midday: [.rays]
+    case .afternoon: [.wind]
+    case .evening, .night, .dawn: [.stars]
+    default: [.horizon]
+    }
+  }
+}
+
+/// A tiny ring of the day's dosha windows, shown beside "Vata time" on Today.
+struct MiniDayDial: View {
+  var hour: Double
+
+  private let windows: [(Double, Dosha)] = [(2, .vata), (6, .kapha), (10, .pitta), (14, .vata), (18, .kapha), (22, .pitta)]
+
+  var body: some View {
+    let start = windows.last { $0.0 <= hour }?.0 ?? 22
+    ZStack {
+      ForEach(Array(windows.enumerated()), id: \.offset) { _, window in
+        Circle()
+          .trim(from: window.0 / 24 + 0.01, to: (window.0 + 4) / 24 - 0.01)
+          .stroke(window.1.color.opacity(window.0 == start ? 1 : 0.45), lineWidth: window.0 == start ? 3.5 : 2.5)
+          .rotationEffect(.degrees(-90))
+      }
+    }
+    .frame(width: 16, height: 16)
+    .accessibilityHidden(true)
+  }
+}
+
+/// A tiny ring of the year's seasons, shown beside "Vata season" on Today.
+struct MiniYearRing: View {
+  var current: Season
+  private let order: [Season] = [.winter, .spring, .summer, .autumn]
+
+  var body: some View {
+    ZStack {
+      ForEach(Array(order.enumerated()), id: \.offset) { index, season in
+        Circle()
+          .trim(from: Double(index) / 4 + 0.015, to: Double(index + 1) / 4 - 0.015)
+          .stroke(season.dosha.color.opacity(season == current ? 1 : 0.45), lineWidth: season == current ? 3.5 : 2.5)
+          .rotationEffect(.degrees(-135))
+      }
+    }
+    .frame(width: 16, height: 16)
+    .accessibilityHidden(true)
   }
 }
