@@ -28,30 +28,63 @@ struct DoshaEmblem: View {
         ArchShape()
           .stroke(dosha.onColor.opacity(0.5), lineWidth: 0.75)
           .padding(size * 0.07)
-        if isMoving {
-          ElementalMotion(dosha: dosha, isActive: true, speed: settings.motionSpeed, ink: dosha.onColor)
-            .clipShape(ArchShape())
+        // A hand-drawn scene in the same line language as the quiz vignettes.
+        ZStack {
+          ForEach(scene, id: \.self) { element in
+            VignetteGround(element: element).fill(dosha.onColor.opacity(0.1))
+          }
+          ForEach(scene, id: \.self) { element in
+            VignetteStrokes(element: element)
+              .stroke(dosha.onColor.opacity(0.6), style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round))
+          }
+          if isMoving {
+            ElementalMotion(dosha: dosha, isActive: true, speed: settings.motionSpeed, ink: dosha.onColor)
+          }
+          GeometryReader { proxy in
+            TimelineView(.animation(paused: !isMoving)) { context in
+              LineMotifShape(motif: motif)
+                .stroke(dosha.onColor, style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round))
+                .frame(width: proxy.size.width * motif.size.width * 1.1, height: proxy.size.width * motif.size.height * 1.1)
+                .modifier(SymbolMotion(dosha: dosha, time: isMoving ? context.date.timeIntervalSinceReferenceDate * settings.motionSpeed : nil))
+                .position(x: proxy.size.width / 2, y: proxy.size.height * VignetteLayout.focus.y)
+            }
+          }
         }
-        TimelineView(.animation(paused: !isMoving)) { context in
-          Image(systemName: dosha.symbol)
-            .font(.system(size: size * 0.32, weight: .ultraLight))
-            .foregroundStyle(dosha.onColor)
-            .modifier(SymbolMotion(dosha: dosha, time: isMoving ? context.date.timeIntervalSinceReferenceDate * settings.motionSpeed : nil))
-            .offset(y: size * 0.06)
-        }
+        .clipShape(ArchShape())
       }
       .frame(width: size, height: size * 1.2)
       Image(systemName: "diamond")
-        .font(.system(size: size * 0.07, weight: .light))
+        .font(.system(size: size * 0.07, weight: .ultraLight))
         .foregroundStyle(dosha.deepColor.opacity(0.6))
     }
     .accessibilityHidden(true)
   }
 
+  /// Outline sparkles that twinkle gently, matching the vignettes' stars.
   private func sparkle(scale: CGFloat) -> some View {
-    Image(systemName: "sparkle")
-      .font(.system(size: size * scale, weight: .light))
-      .foregroundStyle(dosha.deepColor.opacity(0.7))
-      .symbolEffect(.pulse, options: .repeating, isActive: twinkles && !reduceMotion)
+    TimelineView(.animation(paused: !twinkles || reduceMotion)) { context in
+      let glow = twinkles && !reduceMotion ? 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 1.6 + Double(scale) * 40) : 1
+      SparkleShape()
+        .stroke(dosha.deepColor.opacity(0.4 + 0.4 * glow), lineWidth: 0.8)
+        .frame(width: size * scale * 1.3, height: size * scale * 1.3)
+    }
+  }
+
+  /// The central drawing for each dosha.
+  private var motif: VignetteFocal.Motif {
+    switch dosha {
+    case .vata: .gust
+    case .pitta: .flame
+    case .kapha: .lotus
+    }
+  }
+
+  /// The surrounding scene: air and stars, sun rays over the horizon, still water among hills.
+  private var scene: [SceneElement] {
+    switch dosha {
+    case .vata: [.horizon, .wind]
+    case .pitta: [.horizon, .rays]
+    case .kapha: [.hills, .ripples]
+    }
   }
 }
