@@ -73,7 +73,7 @@ struct DoshaLotus: View {
       if doshas.count > 1 {
         doshaPicker
       }
-      Text(doshas.count > 1 ? "Five petals, five ways into each dosha. Open one to begin." : "Five petals, five ways into your dosha. Open one to begin.")
+      Text(doshas.count > 1 ? "Five lenses to explore each dosha. Open one to begin." : "Five lenses to explore your dosha. Open one to begin.")
         .font(.fraunces(16, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.softInk)
         .multilineTextAlignment(.center)
@@ -294,6 +294,7 @@ struct DoshaLotus: View {
             .foregroundStyle(selected.deepColor)
         }
         .buttonStyle(.plain)
+        .padding(.top, 14)
       }
     }
     .padding(.horizontal, 22)
@@ -307,7 +308,7 @@ struct DoshaLotus: View {
       if let text = layer.text, !text.isEmpty {
         Text(text)
           .font(.manrope(16, relativeTo: .body))
-          .foregroundStyle(bodyInk.opacity(isNewest ? 1 : 0.7))
+          .foregroundStyle(bodyInk)
           .lineSpacing(5)
           .fixedSize(horizontal: false, vertical: true)
       }
@@ -326,7 +327,7 @@ struct DoshaLotus: View {
             .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
           Text(item)
             .font(.manrope(16, relativeTo: .body))
-            .foregroundStyle(bodyInk.opacity(isNewest ? 1 : 0.7))
+            .foregroundStyle(bodyInk)
             .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
         }
