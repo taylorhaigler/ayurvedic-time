@@ -70,7 +70,8 @@ struct DoshaTrio: View {
               .font(.fraunces(26, relativeTo: .title2))
               .lineLimit(1)
               .minimumScaleFactor(0.8)
-            Text(dosha.tagline)
+            // Every tagline breaks before the "&", so all three sit on two matching lines.
+            Text(dosha.tagline.replacingOccurrences(of: " & ", with: "\n& "))
               .font(.manrope(10, .semibold, relativeTo: .caption2))
               .multilineTextAlignment(.center)
               .lineLimit(2)
