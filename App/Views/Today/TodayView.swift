@@ -41,9 +41,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 16) {
               HStack(spacing: 4) {
                 Text("Now:")
-                MiniDayDial(hour: hour)
-                  .padding(.horizontal, 2)
-                learnLink("\(phase.dosha.name) time") { learning = .time(phase, nil, hour) }
+                learnLink("\(phase.dosha.name) time") { learning = .time(phase, nil) }
               }
               .font(.manrope(14, .medium, relativeTo: .subheadline))
               .foregroundStyle(ink.opacity(0.8))
@@ -93,7 +91,6 @@ struct TodayView: View {
         HStack(spacing: 5) {
           Text(season.name)
           Text("·")
-          MiniYearRing(current: season)
           learnLink("\(season.dosha.name) season") { learning = .season(season) }
         }
         .font(.manrope(13, .medium, relativeTo: .footnote))
@@ -134,9 +131,7 @@ struct TodayView: View {
         }
         HStack(spacing: 4) {
           Text("\(constitution.title), in")
-          MiniDayDial(hour: hour)
-            .padding(.horizontal, 2)
-          learnLink("\(phase.dosha.name) time") { learning = .time(phase, lead, hour) }
+          learnLink("\(phase.dosha.name) time") { learning = .time(phase, lead) }
         }
         .font(.manrope(14, .medium, relativeTo: .subheadline))
         .foregroundStyle(ink.opacity(0.8))
