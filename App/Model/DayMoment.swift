@@ -111,6 +111,20 @@ enum DayPhase: Int, CaseIterable, Identifiable {
 
   var isMoon: Bool { self == .evening || self == .night }
 
+  /// A typical hour within this part of the day, used when previewing it.
+  var representativeHour: Double {
+    switch self {
+    case .dawn: 5
+    case .sunrise: 7
+    case .morning: 9.5
+    case .midday: 12.5
+    case .afternoon: 15.5
+    case .sunset: 18
+    case .evening: 20.5
+    case .night: 23.5
+    }
+  }
+
   /// How high the sun or moon sits in the header, from 0 (low) to 1 (high).
   var height: Double {
     switch self {

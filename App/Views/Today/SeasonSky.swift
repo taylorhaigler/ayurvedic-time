@@ -23,11 +23,6 @@ struct SeasonSky: View {
           endPoint: .bottom
         )
 
-        // The sun's path across the sky, as a wide, faint arc.
-        Circle()
-          .stroke(phase.orb[0].opacity(0.35), lineWidth: 1)
-          .frame(width: size.width * 1.7, height: size.width * 1.7)
-          .position(x: size.width * 0.78, y: size.width * 0.62)
 
         // The season drifts down the whole screen, but never over the words.
         let origin = proxy.frame(in: .global).origin

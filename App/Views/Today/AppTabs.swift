@@ -25,6 +25,8 @@ struct AppRoot: View {
   private var showsTabBar: Bool { !(tab == .dosha && !path.isEmpty) }
 
   var body: some View {
+    // The menu bar sits below the page rather than over it, so it never covers any text.
+    VStack(spacing: 0) {
     ZStack {
       switch tab {
       case .today:
@@ -39,11 +41,13 @@ struct AppRoot: View {
         ReflectionView()
       }
     }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if showsTabBar {
-        FloatingTabBar(selection: $tab)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-      }
+    .frame(maxHeight: .infinity)
+    if showsTabBar {
+      FloatingTabBar(selection: $tab)
+        .padding(.top, 6)
+        .background(Palette.cream.ignoresSafeArea(edges: .bottom))
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
     }
     .animation(.easeInOut(duration: 0.35), value: showsTabBar)
     .tint(Palette.accent)
