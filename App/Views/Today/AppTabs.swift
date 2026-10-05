@@ -20,6 +20,7 @@ struct AppRoot: View {
   @State private var path: [Route] = []
   @State private var isShowingSettings = false
   @State private var isShowingProfile = false
+  @State private var skyObstacles: [CGRect] = []
 
   /// The evaluation and its reveal are focused moments, so the tab bar steps aside.
   private var showsTabBar: Bool { !(tab == .dosha && !path.isEmpty) }
@@ -33,7 +34,7 @@ struct AppRoot: View {
         TodayView(
           onDiscover: { tab = .dosha },
           onReflect: { tab = .reflection },
-          onProfile: { isShowingProfile = true }
+          onSettings: { isShowingSettings = true }
         )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
@@ -45,10 +46,19 @@ struct AppRoot: View {
     if showsTabBar {
       FloatingTabBar(selection: $tab)
         .padding(.top, 6)
-        .background(Palette.cream.ignoresSafeArea(edges: .bottom))
+        .background(tab == .today ? Color.clear : Palette.cream)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
     }
+    .background {
+      // On Today the sky fills the whole screen, behind the tab bar as well.
+      if tab == .today {
+        TodaySky(obstacles: skyObstacles)
+      } else {
+        Palette.cream.ignoresSafeArea()
+      }
+    }
+    .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
     .animation(.easeInOut(duration: 0.35), value: showsTabBar)
     .tint(Palette.accent)
     .onShake { isShowingSettings = true }

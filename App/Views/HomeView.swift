@@ -26,32 +26,22 @@ struct HomeView: View {
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
 
-        HStack {
-          Button {
-            isShowingPrimer = true
-          } label: {
-            HStack(spacing: 8) {
-              DoshaGlyph()
-              Text("What is a dosha?")
-            }
-            .font(.manrope(14, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(Palette.accent)
-            .padding(.leading, 10)
-            .padding(.trailing, 14)
-            .padding(.vertical, 8)
-            .background(Palette.parchment, in: .capsule)
-            .contentShape(.capsule)
+        Button {
+          isShowingPrimer = true
+        } label: {
+          HStack(spacing: 8) {
+            DoshaGlyph()
+            Text("What is a dosha?")
           }
-          .buttonStyle(.plain)
-          Spacer()
-          // Testing tools: previews of every result and a jump to any question.
-          Button("Settings", systemImage: "slider.horizontal.3", action: onSettings)
-            .labelStyle(.iconOnly)
-            .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(Palette.accent)
-            .frame(width: 44, height: 44)
-            .contentShape(.rect)
+          .font(.manrope(14, .semibold, relativeTo: .subheadline))
+          .foregroundStyle(Palette.accent)
+          .padding(.leading, 10)
+          .padding(.trailing, 14)
+          .padding(.vertical, 8)
+          .background(Palette.parchment, in: .capsule)
+          .contentShape(.capsule)
         }
+        .buttonStyle(.plain)
 
         // The elements and their caption scale with the screen, keeping their designed proportions.
         FiveElementsView { exploring = $0 }
@@ -73,6 +63,9 @@ struct HomeView: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .background(Palette.cream.ignoresSafeArea())
+    .overlay(alignment: .topTrailing) {
+      SettingsButton(action: onSettings)
+    }
     .safeAreaInset(edge: .bottom) {
       actions
     }

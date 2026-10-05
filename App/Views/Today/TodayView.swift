@@ -6,12 +6,11 @@ import SwiftUI
 struct TodayView: View {
   var onDiscover: () -> Void
   var onReflect: () -> Void
-  var onProfile: () -> Void = {}
+  var onSettings: () -> Void = {}
 
   @Environment(ReflectionStore.self) private var store
   @Environment(TuningSettings.self) private var settings
   @State private var now = Date.now
-  @State private var obstacles: [CGRect] = []
   @State private var learning: LearnTopic?
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
@@ -29,8 +28,6 @@ struct TodayView: View {
 
   var body: some View {
     ZStack(alignment: .top) {
-      SeasonSky(phase: phase, season: season, obstacles: obstacles)
-        .ignoresSafeArea()
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           header
@@ -59,17 +56,10 @@ struct TodayView: View {
         .padding(.bottom, 28)
       }
       .scrollBounceBehavior(.basedOnSize)
-      .onPreferenceChange(SkyObstacleKey.self) { obstacles = $0 }
     }
     .overlay(alignment: .topTrailing) {
-      // Profile lives quietly in the corner rather than in the tab bar.
-      Button("Profile", systemImage: "person", action: onProfile)
-        .labelStyle(.iconOnly)
-        .font(.system(size: 17, weight: .ultraLight))
-        .foregroundStyle(ink.opacity(0.45))
-        .frame(width: 44, height: 44)
-        .contentShape(.rect)
-        .padding(.trailing, 14)
+      // Testing tools: preview any dosha, time of day or season.
+      SettingsButton(action: onSettings, color: ink.opacity(0.55))
     }
     .sheet(item: $learning) { topic in
       LayeredInfoSheet(topic: topic)
@@ -140,7 +130,8 @@ struct TodayView: View {
           }
         }
         HStack(spacing: 4) {
-          Text("\(constitution.title), in")
+          (Text(constitution.title).font(.manrope(16, .bold, relativeTo: .subheadline)).foregroundColor(lead.deepColor)
+            + Text(", in"))
           learnLink("\(phase.dosha.name) time") { learning = .time(phase, lead) }
         }
         .font(.manrope(14, .medium, relativeTo: .subheadline))
@@ -250,8 +241,8 @@ struct EnergyCheckIn: View {
   var onReflect: () -> Void
 
   @Environment(ReflectionStore.self) private var store
-
-  private var chosen: Energy? { store.today?.energy }
+  /// Each visit begins with the orbs unselected; a choice is still saved for the day.
+  @State private var chosen: Energy?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
@@ -262,6 +253,7 @@ struct EnergyCheckIn: View {
         ForEach(Energy.allCases) { energy in
           Button {
             withAnimation(.easeInOut(duration: 0.5)) {
+              chosen = energy
               store.record(energy, phase: phase, season: season)
             }
           } label: {
@@ -340,6 +332,46 @@ struct Line: Shape {
     Path { path in
       path.move(to: CGPoint(x: rect.minX, y: rect.midY))
       path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+    }
+  }
+}
+
+/// The sliders icon that opens Settings, in the same top-right spot on every home screen.
+struct SettingsButton: View {
+  var action: () -> Void
+  var color: Color = Palette.accent
+
+  var body: some View {
+    Button("Settings", systemImage: "slider.horizontal.3", action: action)
+      .labelStyle(.iconOnly)
+      .font(.system(size: 17, weight: .regular))
+      .foregroundStyle(color)
+      .frame(width: 44, height: 44)
+      .contentShape(.rect)
+      .padding(.trailing, 14)
+  }
+}
+
+/// The Today sky, kept in step with the clock (or the settings preview). It spans the whole screen,
+/// behind the tab bar too, so the season can drift all the way down.
+struct TodaySky: View {
+  var obstacles: [CGRect]
+
+  @Environment(TuningSettings.self) private var settings
+  @State private var now = Date.now
+
+  var body: some View {
+    SeasonSky(
+      phase: DayPhase(rawValue: settings.phaseOverride) ?? .at(now),
+      season: Season(rawValue: settings.seasonOverride) ?? .at(now),
+      obstacles: obstacles
+    )
+    .ignoresSafeArea()
+    .task {
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(60))
+        now = .now
+      }
     }
   }
 }
