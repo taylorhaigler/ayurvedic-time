@@ -34,6 +34,7 @@ struct TodayView: View {
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.4) }
 
   var body: some View {
+    GeometryReader { screen in
     ZStack(alignment: .top) {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
@@ -46,8 +47,8 @@ struct TodayView: View {
               // A quiet second thought beneath the invitation, in the same voice.
               discovery(DailyDiscovery(dosha: lead, phase: phase, season: season, date: now))
                 .skyObstacle()
-                // The check-in gets its own quiet zone, set apart from what comes before.
-                .padding(.bottom, 56)
+              // The check-in rests at the bottom of the screen, in its own quiet zone.
+              Spacer(minLength: 56)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
                 .skyObstacle()
             } else {
@@ -62,6 +63,8 @@ struct TodayView: View {
         }
         .padding(.horizontal, 26)
         .padding(.bottom, 28)
+        // At least a screen tall, so the check-in can sit at the bottom.
+        .frame(minHeight: screen.size.height, alignment: .top)
       }
       .scrollBounceBehavior(.basedOnSize)
     }
@@ -81,6 +84,7 @@ struct TodayView: View {
         try? await Task.sleep(for: .seconds(60))
         now = .now
       }
+    }
     }
   }
 
@@ -157,14 +161,17 @@ struct TodayView: View {
       Button {
         withAnimation(.easeInOut(duration: 0.5)) { isDiscoveryOpen.toggle() }
       } label: {
-        HStack(spacing: 8) {
+        HStack {
           Text("Today's discovery: \(discovery.topic)")
             .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.7))
-          Image(systemName: "sparkle")
-            .font(.system(size: 11, weight: .light))
-            .foregroundStyle(ink.opacity(0.55))
-            .rotationEffect(.degrees(isDiscoveryOpen ? 45 : 0))
+            .foregroundStyle(ink.opacity(0.75))
+            .overlay(alignment: .bottom) {
+              Line()
+                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                .frame(height: 1)
+                .offset(y: 3)
+                .foregroundStyle(ink.opacity(0.4))
+            }
         }
         .contentShape(.rect)
       }
@@ -283,9 +290,7 @@ struct SunPath: View {
   }
 }
 
-/// How are you feeling right now: one soft orb you slide along a spectrum from still to moving.
-/// Its colour and word change as it moves; on release it glows, lifts, says "Noted", then settles
-/// into a small chip beside the question, which can be tapped to change.
+/// Five soft orbs for how your energy feels; a choice leads gently into reflection.
 struct EnergyCheckIn: View {
   var phase: DayPhase
   var season: Season
@@ -293,159 +298,58 @@ struct EnergyCheckIn: View {
   var onReflect: () -> Void
 
   @Environment(ReflectionStore.self) private var store
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  /// Where the orb sits along the spectrum, from 0 (quiet) to 1 (restless).
-  @State private var position = 0.5
-  @State private var isDragging = false
+  /// Each visit begins with the orbs unselected; a choice is still saved for the day.
   @State private var chosen: Energy?
-  /// After a choice is noted, the track folds away into a chip.
-  @State private var isSettled = false
-  @State private var isNoting = false
-
-  private let energies = Energy.allCases
-
-  private var hovered: Energy {
-    energies[min(max(Int((position * Double(energies.count - 1)).rounded()), 0), energies.count - 1)]
-  }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      HStack(alignment: .center) {
-        Text("How are you feeling right now?")
-          .font(TodayType.question)
-          .foregroundStyle(ink.opacity(0.9))
-        Spacer()
-        if isSettled, let chosen {
+    VStack(alignment: .leading, spacing: 20) {
+      Text("How are you feeling right now?")
+        .font(TodayType.question)
+        .foregroundStyle(ink.opacity(0.9))
+      HStack(spacing: 0) {
+        ForEach(Energy.allCases) { energy in
           Button {
-            withAnimation(.easeInOut(duration: 0.5)) { isSettled = false }
-          } label: {
-            HStack(spacing: 6) {
-              Circle().fill(chosen.color).frame(width: 12, height: 12).blur(radius: 1.5)
-              Text(chosen.rawValue)
+            withAnimation(.easeInOut(duration: 0.5)) {
+              chosen = energy
+              store.record(energy, phase: phase, season: season)
             }
-            .font(TodayType.detail)
-            .foregroundStyle(ink)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(chosen.color.opacity(0.35), in: .capsule)
+          } label: {
+            VStack(spacing: 12) {
+              BreathingOrb(color: energy.color, seed: Double(Energy.allCases.firstIndex(of: energy) ?? 0) * 1.3)
+                .frame(width: 58, height: 58)
+                .scaleEffect(chosen == energy ? 1.18 : 1)
+              Text(energy.rawValue)
+                .font(TodayType.detail)
+                .fontWeight(chosen == energy ? .semibold : .regular)
+                .foregroundStyle(chosen == energy ? ink : ink.opacity(0.6))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            }
+            .opacity(chosen == nil || chosen == energy ? 1 : 0.45)
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
           }
           .buttonStyle(.plain)
-          .accessibilityLabel("Feeling \(chosen.rawValue). Change")
-          .transition(.opacity.combined(with: .scale(scale: 0.8)))
+          .accessibilityLabel(energy.name)
+          .accessibilityAddTraits(chosen == energy ? .isSelected : [])
         }
       }
-
-      if !isSettled {
-        spectrum
-          .transition(.opacity)
-      }
-
-      if isNoting, let chosen {
-        HStack(spacing: 14) {
-          Text("Noted, feeling \(chosen.rawValue) this \(phase.name.lowercased()).")
-            .font(.fraunces(16, .italic, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.75))
+      if chosen != nil {
+        HStack(spacing: 16) {
+          Text("Noted.")
+            .font(.fraunces(17, .italic, relativeTo: .callout))
+            .foregroundStyle(ink.opacity(0.7))
+          Button(action: onReflect) {
+            Label("Reflect", systemImage: "arrow.right")
+              .labelStyle(TrailingIconLabelStyle())
+              .font(.manrope(15, .semibold, relativeTo: .subheadline))
+              .foregroundStyle(ink)
+          }
+          .buttonStyle(.plain)
         }
-        .transition(.opacity)
-      } else if isSettled {
-        Button(action: onReflect) {
-          Label("Reflect", systemImage: "arrow.right")
-            .labelStyle(TrailingIconLabelStyle())
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.8))
-        }
-        .buttonStyle(.plain)
         .transition(.opacity)
       }
     }
-  }
-
-  /// The soft gradient track, the orb that rides it, and the five words beneath.
-  private var spectrum: some View {
-    GeometryReader { proxy in
-      let width = proxy.size.width
-      let orb: CGFloat = 54
-      let x = orb / 2 + (width - orb) * position
-      ZStack(alignment: .topLeading) {
-        Capsule()
-          .fill(LinearGradient(colors: energies.map(\.color), startPoint: .leading, endPoint: .trailing))
-          .frame(height: 6)
-          .opacity(0.7)
-          .offset(y: orb / 2 - 3)
-
-        // The orb: its colour follows its place on the spectrum.
-        BreathingOrb(color: color(at: position), seed: 0)
-          .frame(width: orb, height: orb)
-          .overlay {
-            if chosen != nil && isNoting {
-              Circle().fill(color(at: position).opacity(0.5)).blur(radius: 14).scaleEffect(1.5)
-            }
-          }
-          .scaleEffect(isDragging ? 1.12 : (isNoting ? 1.15 : 1))
-          .offset(x: x - orb / 2, y: isNoting ? -8 : 0)
-          .allowsHitTesting(false)
-
-        // The five words, the one under the orb a little stronger.
-        ForEach(Array(energies.enumerated()), id: \.offset) { index, energy in
-          let fx = orb / 2 + (width - orb) * Double(index) / Double(energies.count - 1)
-          Text(energy.rawValue)
-            .font(TodayType.detail)
-            .fontWeight(hovered == energy && (isDragging || chosen != nil) ? .semibold : .regular)
-            .foregroundStyle(ink.opacity(hovered == energy && (isDragging || chosen != nil) ? 0.9 : 0.45))
-            .fixedSize()
-            .position(x: fx, y: orb + 22)
-        }
-      }
-      // Drag anywhere along the track (or tap a word) to move the orb there.
-      .frame(width: width, height: 94, alignment: .topLeading)
-      .contentShape(.rect)
-      .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { value in
-            isDragging = true
-            isNoting = false
-            position = min(max((value.location.x - orb / 2) / (width - orb), 0), 1)
-          }
-          .onEnded { _ in commit() }
-      )
-    }
-    .frame(height: 94)
-    .accessibilityElement()
-    .accessibilityLabel("How are you feeling right now?")
-    .accessibilityValue(chosen?.rawValue ?? "Not chosen")
-    .accessibilityAdjustableAction { direction in
-      let step = 1.0 / Double(energies.count - 1)
-      position = min(max(position + (direction == .increment ? step : -step), 0), 1)
-      commit()
-    }
-  }
-
-  /// Snaps to the nearest word, saves it for today, glows and notes it, then folds into a chip.
-  private func commit() {
-    isDragging = false
-    let energy = hovered
-    withAnimation(.easeOut(duration: 0.4)) {
-      position = Double(energies.firstIndex(of: energy) ?? 0) / Double(energies.count - 1)
-      chosen = energy
-      isNoting = true
-    }
-    store.record(energy, phase: phase, season: season)
-    Task {
-      try? await Task.sleep(for: .seconds(reduceMotion ? 1.2 : 2.2))
-      guard chosen == energy, !isDragging else { return }
-      withAnimation(.easeInOut(duration: 0.6)) {
-        isNoting = false
-        isSettled = true
-      }
-    }
-  }
-
-  /// The colour along the spectrum at a position, blending between neighbouring energies.
-  private func color(at position: Double) -> Color {
-    let scaled = position * Double(energies.count - 1)
-    let index = min(Int(scaled), energies.count - 2)
-    return energies[index].color.mix(with: energies[index + 1].color, by: scaled - Double(index))
   }
 }
 
