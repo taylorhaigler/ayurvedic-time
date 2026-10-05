@@ -1,0 +1,119 @@
+import SwiftUI
+
+/// The sky behind the Today page: the colour of the hour, a wide faint arc of the sun's path,
+/// and a few drifting signs of the season — falling leaves, snow, petals or summer motes.
+struct SeasonSky: View {
+  var phase: DayPhase
+  var season: Season
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = proxy.size
+      ZStack(alignment: .topLeading) {
+        LinearGradient(
+          stops: [
+            .init(color: phase.sky[0], location: 0),
+            .init(color: phase.sky[1], location: 0.6),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+
+        // The sun's path across the sky, as a wide, faint arc.
+        Circle()
+          .stroke(phase.orb[0].opacity(0.35), lineWidth: 1)
+          .frame(width: size.width * 1.7, height: size.width * 1.7)
+          .position(x: size.width * 0.78, y: size.width * 0.62)
+
+        TimelineView(.animation(paused: reduceMotion)) { context in
+          let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+          Canvas { canvas, canvasSize in
+            drawSeason(in: &canvas, size: canvasSize, time: time)
+          }
+        }
+        .frame(height: size.height * 0.62)
+        .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+
+  private func drawSeason(in canvas: inout GraphicsContext, size: CGSize, time: Double) {
+    let count = season == .summer ? 18 : 14
+    for index in 0..<count {
+      let seed = Double(index) * 12.9898
+      let column = (sin(seed) * 43758.5453).truncatingRemainder(dividingBy: 1).magnitude
+      let speed = 0.012 + 0.01 * (cos(seed) * 0.5 + 0.5)
+      let offset = Double(index) / Double(count)
+      var progress = (time * speed + offset).truncatingRemainder(dividingBy: 1)
+      if season == .summer { progress = 1 - progress }
+      let sway = sin(time * 0.6 + seed) * 18
+      let x = column * size.width + sway
+      let y = progress * size.height
+      let fade = sin(progress * .pi)
+
+      switch season {
+      case .autumn:
+        let leaf = LineMotifShape(motif: .leaf).path(in: CGRect(x: -7, y: -7, width: 14, height: 14))
+        var context = canvas
+        context.translateBy(x: x, y: y)
+        context.rotate(by: .radians(time * 0.8 + seed))
+        context.stroke(leaf, with: .color(Color(red: 0.70, green: 0.45, blue: 0.32).opacity(0.45 * fade)), lineWidth: 0.8)
+      case .winter:
+        let r = 1.2 + column * 1.6
+        canvas.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(Color(red: 0.62, green: 0.66, blue: 0.78).opacity(0.5 * fade)))
+      case .spring:
+        var context = canvas
+        context.translateBy(x: x, y: y)
+        context.rotate(by: .radians(time * 0.6 + seed))
+        context.fill(Path(ellipseIn: CGRect(x: -4, y: -2.2, width: 8, height: 4.4)), with: .color(Color(red: 0.93, green: 0.70, blue: 0.72).opacity(0.55 * fade)))
+      case .summer:
+        let flicker = 0.6 + 0.4 * sin(time * 2 + seed)
+        let r = 1.4 + column * 1.4
+        canvas.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(Color(red: 0.93, green: 0.72, blue: 0.36).opacity(0.5 * fade * flicker)))
+      }
+    }
+  }
+}
+
+/// The sun, or at night the moon, softly glowing in the corner of the sky.
+struct SkyOrb: View {
+  var phase: DayPhase
+  var diameter: CGFloat = 190
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    TimelineView(.animation(paused: reduceMotion)) { context in
+      let breath = reduceMotion ? 0 : sin(context.date.timeIntervalSinceReferenceDate * 0.5)
+      ZStack {
+        Circle()
+          .fill(phase.orb[0].opacity(0.25))
+          .frame(width: diameter * 1.25, height: diameter * 1.25)
+          .blur(radius: 24)
+        Circle()
+          .fill(LinearGradient(
+            stops: [
+              .init(color: phase.orb[0], location: 0.2),
+              .init(color: phase.orb[1], location: 0.6),
+              .init(color: phase.orb[1].opacity(phase == .sunrise || phase == .sunset || phase == .dawn ? 0.2 : 1), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+          ))
+          .frame(width: diameter, height: diameter)
+          .blur(radius: 1.5)
+        if phase.isMoon {
+          // A few soft shadows on the moon's face.
+          Circle().fill(phase.orb[0].opacity(0.5)).frame(width: diameter * 0.16).offset(x: -diameter * 0.18, y: -diameter * 0.1).blur(radius: 3)
+          Circle().fill(phase.orb[0].opacity(0.4)).frame(width: diameter * 0.1).offset(x: diameter * 0.16, y: diameter * 0.14).blur(radius: 3)
+        }
+      }
+      .scaleEffect(1 + 0.012 * breath)
+    }
+    .accessibilityHidden(true)
+  }
+}

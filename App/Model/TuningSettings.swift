@@ -15,6 +15,8 @@ final class TuningSettings {
     static let motionSpeed = "tuning.motionSpeed"
     static let haptics = "tuning.haptics"
     static let blendThreshold = "tuning.blendThreshold"
+    static let phaseOverride = "tuning.phaseOverride"
+    static let seasonOverride = "tuning.seasonOverride"
   }
 
   enum Default {
@@ -28,6 +30,8 @@ final class TuningSettings {
     static let motionSpeed = 1.0
     static let haptics = true
     static let blendThreshold = 0.75
+    static let phaseOverride = -1
+    static let seasonOverride = -1
   }
 
   /// How far the dosha orbs swell as they breathe, relative to the default.
@@ -50,6 +54,10 @@ final class TuningSettings {
   var haptics: Bool { didSet { save(haptics, Key.haptics) } }
   /// A dosha counts as leading when it scores at least this share of the top dosha.
   var blendThreshold: Double { didSet { save(blendThreshold, Key.blendThreshold) } }
+  /// A time of day to show on Today instead of the clock's (-1 follows the clock).
+  var phaseOverride: Int { didSet { save(phaseOverride, Key.phaseOverride) } }
+  /// A season to show on Today instead of the calendar's (-1 follows the calendar).
+  var seasonOverride: Int { didSet { save(seasonOverride, Key.seasonOverride) } }
 
   init() {
     let defaults = UserDefaults.standard
@@ -69,6 +77,8 @@ final class TuningSettings {
     motionSpeed = double(Key.motionSpeed, Default.motionSpeed)
     haptics = bool(Key.haptics, Default.haptics)
     blendThreshold = double(Key.blendThreshold, Default.blendThreshold)
+    phaseOverride = defaults.object(forKey: Key.phaseOverride) == nil ? Default.phaseOverride : defaults.integer(forKey: Key.phaseOverride)
+    seasonOverride = defaults.object(forKey: Key.seasonOverride) == nil ? Default.seasonOverride : defaults.integer(forKey: Key.seasonOverride)
   }
 
   func resetToDefaults() {
@@ -82,6 +92,8 @@ final class TuningSettings {
     motionSpeed = Default.motionSpeed
     haptics = Default.haptics
     blendThreshold = Default.blendThreshold
+    phaseOverride = Default.phaseOverride
+    seasonOverride = Default.seasonOverride
   }
 
   private func save(_ value: Any, _ key: String) {

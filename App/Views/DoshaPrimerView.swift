@@ -2,6 +2,9 @@ import SwiftUI
 
 /// A gentle introduction to what the doshas are, leading into each dosha's detail.
 struct DoshaPrimerView: View {
+  /// Shown as a sheet it offers Done; as a tab it doesn't.
+  var showsDone = true
+
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -40,8 +43,10 @@ struct DoshaPrimerView: View {
         DoshaDetailView(dosha: dosha, showsDone: false)
       }
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done", systemImage: "checkmark") { dismiss() }
+        if showsDone {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done", systemImage: "checkmark") { dismiss() }
+          }
         }
       }
     }

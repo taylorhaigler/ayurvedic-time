@@ -1,9 +1,11 @@
 import SwiftUI
 
 struct ContentView: View {
+  @Binding var path: [Route]
+  @Binding var isShowingSettings: Bool
+
   @Environment(EvaluationStore.self) private var store
-  @State private var path: [Route] = []
-  @State private var isShowingSettings = false
+  @Environment(ReflectionStore.self) private var reflections
 
   var body: some View {
     NavigationStack(path: $path) {
@@ -30,17 +32,12 @@ struct ContentView: View {
             onRetake: { path = [.evaluation(resuming: nil)] },
             onDone: { path = [] }
           )
+          // The result becomes the lens for Today.
+          .onAppear { reflections.save(constitution) }
         }
       }
     }
     .tint(Palette.accent)
-    .onShake { isShowingSettings = true }
-    .sheet(isPresented: $isShowingSettings) {
-      SettingsView(
-        onPreview: { path = [.result($0)] },
-        onJump: { path = [.evaluation(resuming: EvaluationProgress(index: $0, answers: [:]))] }
-      )
-    }
   }
 }
 

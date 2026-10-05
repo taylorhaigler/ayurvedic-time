@@ -9,12 +9,30 @@ struct SettingsView: View {
 
   @Environment(TuningSettings.self) private var settings
   @Environment(EvaluationStore.self) private var store
+  @Environment(ReflectionStore.self) private var reflections
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     @Bindable var settings = settings
     NavigationStack {
       Form {
+        Section {
+          Picker("Time of day", selection: $settings.phaseOverride) {
+            Text("Follow the clock").tag(-1)
+            ForEach(DayPhase.allCases) { Text($0.name).tag($0.rawValue) }
+          }
+          Picker("Season", selection: $settings.seasonOverride) {
+            Text("Follow the calendar").tag(-1)
+            ForEach(Season.allCases) { Text($0.name).tag($0.rawValue) }
+          }
+          Button("Forget my dosha", role: .destructive) { reflections.forgetConstitution() }
+            .disabled(reflections.constitution == nil)
+        } header: {
+          Text("Today")
+        } footer: {
+          Text("Preview any time of day or season. Previewing a result below also sets it as your dosha; forget it to see Today before the evaluation.")
+        }
+
         Section {
           Button("Vata") { preview([.vata: 9, .pitta: 3, .kapha: 2]) }
           Button("Pitta") { preview([.vata: 3, .pitta: 9, .kapha: 2]) }
