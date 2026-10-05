@@ -88,6 +88,7 @@ struct ResultView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(SoftButtonStyle())
+        .padding(.top, 56)
       }
       .padding(.horizontal, 24)
       .padding(.bottom, 32)
@@ -140,7 +141,9 @@ struct ResultView: View {
           .font(.manrope(16, relativeTo: .body))
           .foregroundStyle(Palette.softInk)
           .multilineTextAlignment(.center)
-          .lineSpacing(3)
+          .lineSpacing(6)
+          .padding(.horizontal, 14)
+          .padding(.top, 4)
           .fixedSize(horizontal: false, vertical: true)
         if keepsake != nil {
           Label("Press to save or share your dosha", systemImage: "hand.tap")

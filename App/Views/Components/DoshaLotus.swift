@@ -48,7 +48,7 @@ struct DoshaLotus: View {
     var intro: String {
       switch self {
       case .essence: "The heart of your dosha: what it is made of and what it moves in you."
-      case .qualities: "Every dosha is described by qualities, the textures of nature you share with it."
+      case .qualities: "Qualities describe what your dosha feels like, the way you might describe the weather."
       case .mind: "How your dosha shapes the way you think, feel and learn."
       case .body: "How your dosha shows up in your build, skin, sleep and digestion."
       case .rhythm: "When your dosha is strongest: across the year, the day and a lifetime."
@@ -73,7 +73,7 @@ struct DoshaLotus: View {
       if doshas.count > 1 {
         doshaPicker
       }
-      Text("Each petal holds one part of \(doshas.count > 1 ? "a dosha" : "your dosha"). Tap a petal to explore its qualities.")
+      Text(doshas.count > 1 ? "Five petals, five ways into each dosha. Open one to begin." : "Five petals, five ways into your dosha. Open one to begin.")
         .font(.fraunces(16, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.softInk)
         .multilineTextAlignment(.center)
@@ -184,13 +184,13 @@ struct DoshaLotus: View {
       return [
         Layer(text: "\(selected.name) is made of \(selected.elements.lowercased()), the energy of \(selected.tagline.lowercased())."),
         Layer(text: role),
-        Layer(text: "Its gifts. Tap one to see how it shows up in you.", pills: profile.strengths.map { DoshaProfile.Quality(name: $0, meaning: gift($0)) }),
+        Layer(text: "Its gifts:", pills: profile.gifts),
       ]
     case .qualities:
       return [
-        Layer(text: "Tap a quality to see what it means.", pills: profile.qualities),
-        Layer(text: "In Ayurveda, qualities, or gunas, are the textures of nature: light or heavy, hot or cold, mobile or stable. There are ten pairs of opposites, and every food, season, place and person carries its own mix."),
-        Layer(text: "Your dosha is the mix of qualities you carry most strongly. Like attracts like, so these qualities grow stronger around whatever shares them, and soften in the presence of their opposites."),
+        Layer(pills: profile.qualities),
+        Layer(text: "Ayurveda uses simple pairs of opposites, like warm and cool or light and heavy, to describe everything: food, weather, places and people."),
+        Layer(text: "Your dosha is the set of qualities you have most of. Things that share them make them stronger, and their opposites soften them."),
       ]
     case .mind:
       return [
@@ -209,25 +209,6 @@ struct DoshaLotus: View {
         Layer(text: timeOfDay),
         Layer(text: lifeStage),
       ]
-    }
-  }
-
-  /// How each of a dosha's gifts shows up in a person.
-  private func gift(_ name: String) -> String {
-    switch name {
-    case "Creativity": "Ideas arrive easily and connect in new ways."
-    case "Adaptability": "You adjust quickly when plans or places change."
-    case "Intuition": "You sense what is felt but left unspoken."
-    case "Enthusiasm": "Your excitement lifts others and sets things moving."
-    case "Focus": "You give your full attention and see a task through."
-    case "Courage": "You meet challenges directly and speak your mind."
-    case "Leadership": "Others look to your clarity and drive."
-    case "Clarity": "You see to the heart of a problem quickly."
-    case "Compassion": "You care deeply and offer comfort freely."
-    case "Stability": "You stay steady when everything around you shifts."
-    case "Loyalty": "Once committed, you remain devoted for the long run."
-    case "Endurance": "You have deep reserves of strength and stamina."
-    default: ""
     }
   }
 
@@ -258,19 +239,23 @@ struct DoshaLotus: View {
     }
   }
 
+  /// One warm ink for all of a card's text, drawn from the dosha's own colour so the card reads as one piece.
+  private var bodyInk: Color { selected.deepColor.mix(with: Palette.ink, by: 0.45) }
+
   private func layerCard(_ facet: Facet) -> some View {
     let all = layers(facet)
     return VStack(alignment: .leading, spacing: 14) {
       HStack {
         Text(facet.title)
-          .font(.fraunces(20, .medium, relativeTo: .title3))
+          .font(.fraunces(22, .medium, relativeTo: .title3))
           .foregroundStyle(selected.deepColor)
         Spacer()
       }
 
       Text(facet.intro)
-        .font(.fraunces(16, .italic, relativeTo: .callout))
-        .foregroundStyle(Palette.softInk)
+        .font(.fraunces(17, .italic, relativeTo: .callout))
+        .foregroundStyle(bodyInk.opacity(0.85))
+        .lineSpacing(4)
         .fixedSize(horizontal: false, vertical: true)
 
       // Layers unfold downward along a thin thread, one beneath the next.
@@ -295,7 +280,7 @@ struct DoshaLotus: View {
         } label: {
           Label("Go deeper", systemImage: "chevron.down")
             .font(.manrope(15, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(selected.deepColor)
             .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
             .contentShape(.rect)
         }
@@ -306,12 +291,13 @@ struct DoshaLotus: View {
         } label: {
           Label("Explore \(selected.name) in full", systemImage: "arrow.up.right")
             .font(.manrope(15, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(selected.deepColor)
         }
         .buttonStyle(.plain)
       }
     }
-    .padding(18)
+    .padding(.horizontal, 22)
+    .padding(.vertical, 22)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(selected.tint(0.12), in: .rect(cornerRadius: 18, style: .continuous))
   }
@@ -320,9 +306,9 @@ struct DoshaLotus: View {
     VStack(alignment: .leading, spacing: 8) {
       if let text = layer.text, !text.isEmpty {
         Text(text)
-          .font(isNewest ? .fraunces(19, relativeTo: .body) : .manrope(16, relativeTo: .body))
-          .foregroundStyle(Palette.ink.opacity(isNewest ? 0.9 : 0.7))
-          .lineSpacing(3)
+          .font(.manrope(16, relativeTo: .body))
+          .foregroundStyle(bodyInk.opacity(isNewest ? 1 : 0.7))
+          .lineSpacing(5)
           .fixedSize(horizontal: false, vertical: true)
       }
       if !layer.pills.isEmpty {
@@ -340,8 +326,8 @@ struct DoshaLotus: View {
             .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
           Text(item)
             .font(.manrope(16, relativeTo: .body))
-            .foregroundStyle(Palette.ink.opacity(isNewest ? 0.85 : 0.7))
-            .lineSpacing(2)
+            .foregroundStyle(bodyInk.opacity(isNewest ? 1 : 0.7))
+            .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
         }
       }

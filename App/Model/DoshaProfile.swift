@@ -31,12 +31,12 @@ extension DoshaProfile {
   private static let vata = DoshaProfile(
     summary: "Vata is the energy of movement. Like the wind, it is light, quick and ever-changing, carrying breath, circulation and the flow of thought. When you are mostly Vata, you are light, creative and full of ideas.",
     qualities: [
-      Quality(name: "Light", meaning: "Like a breeze, lightness rises and moves easily. In you: a slight frame, quick energy and a mind that lifts into ideas."),
-      Quality(name: "Dry", meaning: "Like autumn air, dryness absorbs moisture. In you: skin, hair and joints that tend toward dryness."),
-      Quality(name: "Cool", meaning: "Like a windy morning, coolness lowers heat. In you: cool hands and feet and a sensitivity to cold."),
-      Quality(name: "Mobile", meaning: "Like moving air, mobility never stays still. In you: restless energy, quick speech and thoughts that leap."),
-      Quality(name: "Subtle", meaning: "Like space itself, subtlety reaches into the finest places. In you: sensitivity to atmosphere, mood and the unspoken."),
-      Quality(name: "Rough", meaning: "Like bark or parched earth, roughness is uneven to the touch. In you: dry, textured skin and rhythms that vary."),
+      Quality(name: "Light", meaning: "You move and think quickly, with a light, slender build."),
+      Quality(name: "Dry", meaning: "Your skin, hair and joints tend to feel dry."),
+      Quality(name: "Cool", meaning: "You often feel cold, especially your hands and feet."),
+      Quality(name: "Mobile", meaning: "You are always on the move, in body and in mind."),
+      Quality(name: "Subtle", meaning: "You pick up on moods and feelings others might miss."),
+      Quality(name: "Rough", meaning: "Your skin can feel rough, and your routines vary day to day."),
     ],
     body: [
       "A slender, light frame with delicate bones",
@@ -72,12 +72,12 @@ extension DoshaProfile {
   private static let pitta = DoshaProfile(
     summary: "Pitta is the energy of transformation. Like fire, it is warm, sharp and bright, governing digestion, metabolism and understanding. When you are mostly Pitta, you are passionate, focused and a natural leader.",
     qualities: [
-      Quality(name: "Hot", meaning: "Like the midday sun, heat transforms whatever it meets. In you: a warm body, a strong appetite and a quick temper."),
-      Quality(name: "Sharp", meaning: "Like a blade, sharpness cuts through. In you: a keen intellect, precise words and penetrating focus."),
-      Quality(name: "Light", meaning: "Like a flame, lightness flickers upward. In you: a medium build, bright energy and a mind that is rarely weighed down."),
-      Quality(name: "Oily", meaning: "Like warm oil, this quality is slick and penetrating. In you: soft, supple skin that can shine or flush."),
-      Quality(name: "Intense", meaning: "Like a fire at full blaze, intensity holds nothing back. In you: strong feelings, strong opinions and full commitment."),
-      Quality(name: "Spreading", meaning: "Like heat radiating from a fire, this quality moves outward. In you: warmth, influence and ideas that reach others."),
+      Quality(name: "Hot", meaning: "You run warm, with a strong appetite and a quick temper."),
+      Quality(name: "Sharp", meaning: "You have a sharp, focused mind and speak clearly."),
+      Quality(name: "Light", meaning: "You have bright energy and rarely feel weighed down."),
+      Quality(name: "Oily", meaning: "Your skin is soft and can be shiny or flush easily."),
+      Quality(name: "Intense", meaning: "You feel things strongly and give everything your all."),
+      Quality(name: "Spreading", meaning: "Your warmth and ideas reach out and influence others."),
     ],
     body: [
       "A medium, well-proportioned build",
@@ -113,12 +113,12 @@ extension DoshaProfile {
   private static let kapha = DoshaProfile(
     summary: "Kapha is the energy of structure. Like the earth, it is steady, soft and enduring, holding the body together and giving it strength. When you are mostly Kapha, you are calm, kind and strong from within.",
     qualities: [
-      Quality(name: "Heavy", meaning: "Like stone or rich soil, heaviness settles and grounds. In you: a solid build, deep sleep and a sense of weight and presence."),
-      Quality(name: "Slow", meaning: "Like a river in summer, slowness moves at its own pace. In you: unhurried movement, steady digestion and careful decisions."),
-      Quality(name: "Cool", meaning: "Like the earth after rain, coolness is calm and moist. In you: a cool body and an even, unflustered temperament."),
-      Quality(name: "Smooth", meaning: "Like a river stone, smoothness has no rough edges. In you: soft skin and an easygoing, harmonious nature."),
-      Quality(name: "Stable", meaning: "Like a mountain, stability stays where it is. In you: steady energy, lasting memory and calm under pressure."),
-      Quality(name: "Soft", meaning: "Like moss or fresh clay, softness yields gently. In you: a tender heart and a nurturing, affectionate way."),
+      Quality(name: "Heavy", meaning: "You are solid and grounded, and you sleep deeply."),
+      Quality(name: "Slow", meaning: "You take your time and move at a steady pace."),
+      Quality(name: "Cool", meaning: "You stay calm and even-tempered, rarely flustered."),
+      Quality(name: "Smooth", meaning: "You have soft skin and an easygoing nature."),
+      Quality(name: "Stable", meaning: "You are steady and dependable, hard to unsettle."),
+      Quality(name: "Soft", meaning: "You are gentle, caring and affectionate."),
     ],
     body: [
       "A strong, sturdy, well-built frame",
@@ -150,4 +150,30 @@ extension DoshaProfile {
       Ritual(name: "Light, Spiced Food", sanskrit: nil, detail: "Favor warm, light meals with pungent spices, and plenty of vegetables and legumes.", symbol: "flame"),
     ]
   )
+}
+
+extension DoshaProfile {
+  /// The dosha's gifts, each with a line on how it shows up in a person.
+  var gifts: [Quality] {
+    strengths.map { Quality(name: $0, meaning: Self.giftMeaning($0)) }
+  }
+
+  /// How each of a dosha's gifts shows up in a person.
+  static func giftMeaning(_ name: String) -> String {
+    switch name {
+    case "Creativity": "Ideas arrive easily and connect in new ways."
+    case "Adaptability": "You adjust quickly when plans or places change."
+    case "Intuition": "You sense what is felt but left unspoken."
+    case "Enthusiasm": "Your excitement lifts others and sets things moving."
+    case "Focus": "You give your full attention and see a task through."
+    case "Courage": "You meet challenges directly and speak your mind."
+    case "Leadership": "Others look to your clarity and drive."
+    case "Clarity": "You see to the heart of a problem quickly."
+    case "Compassion": "You care deeply and offer comfort freely."
+    case "Stability": "You stay steady when everything around you shifts."
+    case "Loyalty": "Once committed, you remain devoted for the long run."
+    case "Endurance": "You have deep reserves of strength and stamina."
+    default: ""
+    }
+  }
 }

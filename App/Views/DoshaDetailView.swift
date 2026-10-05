@@ -56,9 +56,6 @@ struct DoshaDetailView: View {
               QualityChip(quality: quality, dosha: dosha)
             }
           }
-          Text("Tap a quality to see what it means.")
-            .font(.manrope(12, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
         }
       }
       section("In the body") {
@@ -68,7 +65,11 @@ struct DoshaDetailView: View {
         bullets(profile.mind)
       }
       section("Gifts") {
-        chips(profile.strengths)
+        FlowLayout(spacing: 8) {
+          ForEach(profile.gifts, id: \.self) { gift in
+            QualityChip(quality: gift, dosha: dosha)
+          }
+        }
       }
       section("When out of balance") {
         bullets(profile.imbalance)
