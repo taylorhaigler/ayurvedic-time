@@ -10,10 +10,22 @@ struct TallyingView: View {
     VStack(spacing: 36) {
       ZStack {
         ForEach(Array(Dosha.allCases.enumerated()), id: \.element) { offset, dosha in
-          Circle()
-            .fill(dosha.color.opacity(0.9))
-            .frame(width: 70, height: 70)
-            .blur(radius: 1.5)
+          // Soft, glowing orbs with blurred edges, like the dosha orbs on the home screen.
+          ZStack {
+            Circle()
+              .fill(dosha.color.opacity(0.35))
+              .frame(width: 96, height: 96)
+              .blur(radius: 14)
+            Circle()
+              .fill(LinearGradient(
+                colors: [dosha.color.mix(with: .white, by: 0.12), dosha.color],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+              ))
+              .frame(width: 76, height: 76)
+              .blur(radius: 6)
+              .opacity(0.92)
+          }
             .offset(y: isGathered ? -14 : -58)
             .rotationEffect(.degrees(Double(offset) * 120))
         }
