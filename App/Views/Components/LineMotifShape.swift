@@ -568,6 +568,34 @@ struct LineMotifShape: Shape {
       path.addLine(to: CGPoint(x: single.x, y: single.y - rise * 0.9))
       path.addQuadCurve(to: CGPoint(x: single.x + w * 0.07, y: single.y - rise * 0.45), control: CGPoint(x: single.x + w * 0.09, y: single.y - rise * 0.7))
 
+    case .pinwheel:
+      // A pinwheel planted in the ground, spun by the breeze: light, playful and free.
+      let hub = CGPoint(x: rect.midX, y: rect.minY + w * 0.44)
+      let reach = w * 0.42
+      func at(_ degrees: Double, _ radius: CGFloat) -> CGPoint {
+        CGPoint(x: hub.x + cos(degrees * .pi / 180) * radius, y: hub.y + sin(degrees * .pi / 180) * radius)
+      }
+      // The stick, down to the ground.
+      path.move(to: CGPoint(x: hub.x, y: hub.y + w * 0.04))
+      path.addLine(to: CGPoint(x: hub.x, y: rect.maxY))
+      // Four blades, each folded and curling toward the next.
+      for blade in 0..<4 {
+        let angle = -45.0 + 90.0 * Double(blade)
+        path.move(to: hub)
+        path.addLine(to: at(angle, reach))
+        path.addQuadCurve(to: at(angle + 90, reach * 0.4), control: at(angle + 52, reach * 0.95))
+        path.closeSubpath()
+        // The fold down the middle of each blade.
+        path.move(to: hub)
+        path.addLine(to: at(angle + 28, reach * 0.62))
+      }
+      path.addEllipse(in: CGRect(x: hub.x - w * 0.03, y: hub.y - w * 0.03, width: w * 0.06, height: w * 0.06))
+      // A sense of spin.
+      for (start, end, radius) in [(200.0, 250.0, 1.18), (20.0, 70.0, 1.18)] {
+        path.move(to: at(start, reach * radius))
+        path.addArc(center: hub, radius: reach * radius, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: false)
+      }
+
     case .sun:
       path.addEllipse(in: circle(0.5, 0.5, 0.3))
       path.addEllipse(in: circle(0.5, 0.5, 0.19))

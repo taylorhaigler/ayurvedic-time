@@ -27,12 +27,12 @@ struct OptionCard: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-          .fill(option.dosha.tint(isSelected ? 0.24 : 0.08))
-          .shadow(color: option.dosha.deepColor.opacity(isSelected ? 0.18 : 0), radius: 12, y: 6)
+          .fill(Palette.cream.mix(with: Palette.sand, by: isSelected ? 0.55 : 0.22))
+          .shadow(color: Palette.sandDeep.opacity(isSelected ? 0.16 : 0), radius: 12, y: 6)
       }
       .overlay {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-          .strokeBorder(option.dosha.deepColor.opacity(isSelected ? 0.35 : 0), lineWidth: 1)
+          .strokeBorder(Palette.sandDeep.opacity(isSelected ? 0.35 : 0), lineWidth: 1)
       }
       .contentShape(.rect(cornerRadius: 20))
     }
@@ -50,7 +50,7 @@ struct OptionCard: View {
       Text(option.quality.uppercased())
         .font(.manrope(10, .bold, relativeTo: .caption2))
         .tracking(1.2)
-        .foregroundStyle(option.dosha.deepColor)
+        .foregroundStyle(Palette.sandDeep)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .padding(.top, 6)
@@ -91,7 +91,7 @@ struct OptionCard: View {
         Text(option.quality.uppercased())
           .font(.manrope(10, .bold, relativeTo: .caption2))
           .tracking(1.2)
-          .foregroundStyle(option.dosha.deepColor)
+          .foregroundStyle(Palette.sandDeep)
         Text(option.title)
           .font(.fraunces(15, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink)
@@ -104,10 +104,10 @@ struct OptionCard: View {
   private var radio: some View {
     ZStack {
       Circle()
-        .strokeBorder(option.dosha.deepColor.opacity(0.8), lineWidth: 1.25)
+        .strokeBorder(Palette.sandDeep.opacity(0.8), lineWidth: 1.25)
       if isSelected {
         Circle()
-          .fill(option.dosha.deepColor)
+          .fill(Palette.sandDeep)
           .padding(4)
           .transition(.scale.combined(with: .opacity))
       }

@@ -27,12 +27,13 @@ struct VignetteView: View {
 
   var body: some View {
     let dosha = option.dosha
-    let ink = dosha.onColor
+    // Every answer shares one neutral palette, so colour never hints at a dosha.
+    let ink = Palette.sandDeep
     GeometryReader { proxy in
       let size = proxy.size
       ZStack {
         LinearGradient(
-          colors: [dosha.color, dosha.color.mix(with: Palette.cream, by: isSelected ? 0.12 : 0.3)],
+          colors: [Palette.sand, Palette.sand.mix(with: Palette.cream, by: isSelected ? 0.12 : 0.3)],
           startPoint: .top,
           endPoint: .bottom
         )
@@ -110,7 +111,7 @@ struct VignetteView: View {
 
   /// The tile's color at a given height, so drawings can mask the lines behind them.
   private func backdrop(at y: Double) -> Color {
-    option.dosha.color.mix(with: Palette.cream, by: (isSelected ? 0.12 : 0.3) * y)
+    Palette.sand.mix(with: Palette.cream, by: (isSelected ? 0.12 : 0.3) * y)
   }
 
   /// The tile's color near its glowing center.

@@ -22,4 +22,8 @@ enum Palette {
   static let petalDeep = Color(red: 0.533, green: 0.243, blue: 0.161)
   /// Peachy · #FBD3C1
   static let peachy = Color(red: 0.984, green: 0.827, blue: 0.757)
+
+  /// A neutral warm sand for the evaluation's answers, so no answer is coloured by its dosha.
+  static let sand = Color(red: 0.914, green: 0.863, blue: 0.776)
+  static let sandDeep = Color(red: 0.400, green: 0.310, blue: 0.196)
 }

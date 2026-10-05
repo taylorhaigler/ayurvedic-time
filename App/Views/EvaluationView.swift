@@ -128,7 +128,7 @@ struct EvaluationView: View {
 
       if let selection = evaluation.selection,
          let option = question.options.first(where: { $0.dosha == selection }) {
-        detailCallout(option, showsPointer: layout == .column, options: question.options)
+        detailCallout(option, showsPointer: layout == .column, options: displayOrder(question))
           .id(option.dosha)
           .transition(.opacity.combined(with: .offset(y: -8)))
       }
@@ -136,8 +136,16 @@ struct EvaluationView: View {
     .animation(.smooth, value: evaluation.selection)
   }
 
+  /// The answers in an order that varies by question (but stays the same each visit),
+  /// so no position always belongs to the same dosha.
+  private func displayOrder(_ question: QuizQuestion) -> [QuizOption] {
+    let orders = [[0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 1], [2, 1, 0], [1, 0, 2]]
+    let order = orders[question.id * 5 % orders.count]
+    return order.compactMap { question.options.indices.contains($0) ? question.options[$0] : nil }
+  }
+
   private func optionCards(_ question: QuizQuestion, layout: OptionCard.Layout) -> some View {
-    ForEach(question.options) { option in
+    ForEach(displayOrder(question)) { option in
       OptionCard(option: option, isSelected: evaluation.selection == option.dosha, layout: layout) {
         evaluation.select(option.dosha)
       }
@@ -151,7 +159,7 @@ struct EvaluationView: View {
           ForEach(options) { candidate in
             Image(systemName: "arrow.down")
               .font(.system(size: 12, weight: .light))
-              .foregroundStyle(option.dosha.deepColor)
+              .foregroundStyle(Palette.sandDeep)
               .opacity(candidate.dosha == option.dosha ? 1 : 0)
               .frame(maxWidth: .infinity)
           }
@@ -161,7 +169,7 @@ struct EvaluationView: View {
       VStack(alignment: .leading, spacing: 4) {
         Text(option.title)
           .font(.fraunces(16, .medium, relativeTo: .headline))
-          .foregroundStyle(option.dosha.deepColor)
+          .foregroundStyle(Palette.sandDeep)
         Text(option.detail)
           .font(.manrope(14, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink.opacity(0.8))
@@ -171,7 +179,7 @@ struct EvaluationView: View {
       .padding(.horizontal, 14)
       .padding(.vertical, 12)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(option.dosha.tint(0.16), in: .rect(cornerRadius: 16, style: .continuous))
+      .background(Palette.cream.mix(with: Palette.sand, by: 0.45), in: .rect(cornerRadius: 16, style: .continuous))
     }
   }
 
