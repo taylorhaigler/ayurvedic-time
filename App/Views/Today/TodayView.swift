@@ -283,9 +283,9 @@ struct SunPath: View {
   }
 }
 
-/// How are you feeling right now: five words in the serif, spaced across the screen. Tapping one makes it
-/// glow in its colour while the others fade; it says "Noted", then folds into a small chip beside the
-/// question, which can be tapped to change.
+/// How are you feeling right now: one soft orb you slide along a spectrum from still to moving.
+/// Its colour and word change as it moves; on release it glows, lifts, says "Noted", then settles
+/// into a small chip beside the question, which can be tapped to change.
 struct EnergyCheckIn: View {
   var phase: DayPhase
   var season: Season
@@ -295,12 +295,19 @@ struct EnergyCheckIn: View {
   @Environment(ReflectionStore.self) private var store
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+  /// Where the orb sits along the spectrum, from 0 (quiet) to 1 (restless).
+  @State private var position = 0.5
+  @State private var isDragging = false
   @State private var chosen: Energy?
-  /// Which word sits in the centre, starting from the middle of the spectrum.
-  @State private var focusIndex = 2
-  /// After a choice is noted, the words fold away into a chip.
+  /// After a choice is noted, the track folds away into a chip.
   @State private var isSettled = false
   @State private var isNoting = false
+
+  private let energies = Energy.allCases
+
+  private var hovered: Energy {
+    energies[min(max(Int((position * Double(energies.count - 1)).rounded()), 0), energies.count - 1)]
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
@@ -308,11 +315,9 @@ struct EnergyCheckIn: View {
         Text("How are you feeling right now?")
           .font(TodayType.question)
           .foregroundStyle(ink.opacity(0.9))
-        Spacer(minLength: 8)
+        Spacer()
         if isSettled, let chosen {
           Button {
-            // Reopen with the last choice in the centre.
-            focusIndex = Energy.allCases.firstIndex(of: chosen) ?? 2
             withAnimation(.easeInOut(duration: 0.5)) { isSettled = false }
           } label: {
             HStack(spacing: 6) {
@@ -332,15 +337,17 @@ struct EnergyCheckIn: View {
       }
 
       if !isSettled {
-        words
+        spectrum
           .transition(.opacity)
       }
 
       if isNoting, let chosen {
-        Text("Noted, feeling \(chosen.rawValue) this \(phase.name.lowercased()).")
-          .font(.fraunces(16, .italic, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.75))
-          .transition(.opacity)
+        HStack(spacing: 14) {
+          Text("Noted, feeling \(chosen.rawValue) this \(phase.name.lowercased()).")
+            .font(.fraunces(16, .italic, relativeTo: .callout))
+            .foregroundStyle(ink.opacity(0.75))
+        }
+        .transition(.opacity)
       } else if isSettled {
         Button(action: onReflect) {
           Label("Reflect", systemImage: "arrow.right")
@@ -354,91 +361,91 @@ struct EnergyCheckIn: View {
     }
   }
 
-  /// One word at a time: the centred word is large in its colour, its neighbours small and faded.
-  /// Swipe (or tap a neighbour) to move through them; tap the centred word to choose it.
-  private var words: some View {
-    let all = Energy.allCases
-    let current = all[focusIndex]
-    return HStack(spacing: 0) {
-      neighbour(at: focusIndex - 1)
-      Spacer(minLength: 8)
-      Button {
-        choose(current)
-      } label: {
-        Text(current.rawValue)
-          .font(.fraunces(30, chosen == current ? .medium : .regular, relativeTo: .title))
-          .foregroundStyle(current.color.mix(with: ink, by: 0.55))
-          .padding(.vertical, 18)
-          .padding(.horizontal, 22)
-          .background {
-            Capsule()
-              .fill(current.color.opacity(chosen == current ? 1 : 0.8))
-              .blur(radius: 10)
+  /// The soft gradient track, the orb that rides it, and the five words beneath.
+  private var spectrum: some View {
+    GeometryReader { proxy in
+      let width = proxy.size.width
+      let orb: CGFloat = 54
+      let x = orb / 2 + (width - orb) * position
+      ZStack(alignment: .topLeading) {
+        Capsule()
+          .fill(LinearGradient(colors: energies.map(\.color), startPoint: .leading, endPoint: .trailing))
+          .frame(height: 6)
+          .opacity(0.7)
+          .offset(y: orb / 2 - 3)
+
+        // The orb: its colour follows its place on the spectrum.
+        BreathingOrb(color: color(at: position), seed: 0)
+          .frame(width: orb, height: orb)
+          .overlay {
+            if chosen != nil && isNoting {
+              Circle().fill(color(at: position).opacity(0.5)).blur(radius: 14).scaleEffect(1.5)
+            }
           }
-          .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .id(current)
-      .transition(.opacity.combined(with: .scale(scale: 0.9)))
-      .accessibilityLabel(current.rawValue)
-      .accessibilityHint("Chooses this feeling. Swipe left or right for others.")
-      Spacer(minLength: 8)
-      neighbour(at: focusIndex + 1)
-    }
-    .frame(maxWidth: .infinity, minHeight: 84)
-    .contentShape(.rect)
-    .gesture(
-      DragGesture(minimumDistance: 20)
-        .onEnded { value in
-          if value.translation.width < -30 { move(1) }
-          if value.translation.width > 30 { move(-1) }
+          .scaleEffect(isDragging ? 1.12 : (isNoting ? 1.15 : 1))
+          .offset(x: x - orb / 2, y: isNoting ? -8 : 0)
+          .allowsHitTesting(false)
+
+        // The five words, the one under the orb a little stronger.
+        ForEach(Array(energies.enumerated()), id: \.offset) { index, energy in
+          let fx = orb / 2 + (width - orb) * Double(index) / Double(energies.count - 1)
+          Text(energy.rawValue)
+            .font(TodayType.detail)
+            .fontWeight(hovered == energy && (isDragging || chosen != nil) ? .semibold : .regular)
+            .foregroundStyle(ink.opacity(hovered == energy && (isDragging || chosen != nil) ? 0.9 : 0.45))
+            .fixedSize()
+            .position(x: fx, y: orb + 22)
         }
-    )
-    .accessibilityAdjustableAction { direction in
-      move(direction == .increment ? 1 : -1)
-    }
-  }
-
-  /// A faded neighbour word either side; tapping it brings it to the centre.
-  @ViewBuilder
-  private func neighbour(at index: Int) -> some View {
-    let all = Energy.allCases
-    if all.indices.contains(index) {
-      Button { move(index - focusIndex) } label: {
-        Text(all[index].rawValue)
-          .font(.fraunces(17, relativeTo: .body))
-          .foregroundStyle(ink.opacity(0.4))
-          .frame(width: 92)
-          .contentShape(.rect)
       }
-      .buttonStyle(.plain)
-      .accessibilityHidden(true)
-    } else {
-      Color.clear.frame(width: 92, height: 1)
+      // Drag anywhere along the track (or tap a word) to move the orb there.
+      .frame(width: width, height: 94, alignment: .topLeading)
+      .contentShape(.rect)
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { value in
+            isDragging = true
+            isNoting = false
+            position = min(max((value.location.x - orb / 2) / (width - orb), 0), 1)
+          }
+          .onEnded { _ in commit() }
+      )
+    }
+    .frame(height: 94)
+    .accessibilityElement()
+    .accessibilityLabel("How are you feeling right now?")
+    .accessibilityValue(chosen?.rawValue ?? "Not chosen")
+    .accessibilityAdjustableAction { direction in
+      let step = 1.0 / Double(energies.count - 1)
+      position = min(max(position + (direction == .increment ? step : -step), 0), 1)
+      commit()
     }
   }
 
-  private func move(_ delta: Int) {
-    let next = focusIndex + delta
-    guard Energy.allCases.indices.contains(next) else { return }
-    withAnimation(.easeInOut(duration: 0.35)) { focusIndex = next }
-  }
-
-  /// Glows the chosen word, saves it for today, notes it, then folds the words into a chip.
-  private func choose(_ energy: Energy) {
-    withAnimation(.easeInOut(duration: 0.5)) {
+  /// Snaps to the nearest word, saves it for today, glows and notes it, then folds into a chip.
+  private func commit() {
+    isDragging = false
+    let energy = hovered
+    withAnimation(.easeOut(duration: 0.4)) {
+      position = Double(energies.firstIndex(of: energy) ?? 0) / Double(energies.count - 1)
       chosen = energy
       isNoting = true
     }
     store.record(energy, phase: phase, season: season)
     Task {
       try? await Task.sleep(for: .seconds(reduceMotion ? 1.2 : 2.2))
-      guard chosen == energy else { return }
+      guard chosen == energy, !isDragging else { return }
       withAnimation(.easeInOut(duration: 0.6)) {
         isNoting = false
         isSettled = true
       }
     }
+  }
+
+  /// The colour along the spectrum at a position, blending between neighbouring energies.
+  private func color(at position: Double) -> Color {
+    let scaled = position * Double(energies.count - 1)
+    let index = min(Int(scaled), energies.count - 2)
+    return energies[index].color.mix(with: energies[index + 1].color, by: scaled - Double(index))
   }
 }
 
