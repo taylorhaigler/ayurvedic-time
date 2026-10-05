@@ -313,18 +313,18 @@ struct EnergyCheckIn: View {
         } label: {
           Text(energy.rawValue)
             .font(.fraunces(18, isChosen ? .medium : .regular, relativeTo: .body))
-            .foregroundStyle(isChosen ? energy.color.mix(with: ink, by: 0.55) : ink.opacity(0.75))
+            .foregroundStyle(isChosen ? energy.color.mix(with: ink, by: 0.55) : ink.opacity(0.8))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .padding(.vertical, 14)
             .fixedSize()
+            // Every word rests on a soft wash of its own colour; the chosen one glows more fully.
             .background {
-              if isChosen {
-                Ellipse()
-                  .fill(energy.color.opacity(0.7))
-                  .frame(width: 92, height: 46)
-                  .blur(radius: 14)
-              }
+              Capsule()
+                .fill(energy.color.opacity(isChosen ? 0.95 : 0.75))
+                .padding(.horizontal, -10)
+                .padding(.vertical, 6)
+                .blur(radius: isChosen ? 8 : 6)
             }
             .contentShape(.rect)
         }
