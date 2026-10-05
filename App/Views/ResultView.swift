@@ -5,6 +5,8 @@ struct ResultView: View {
   var constitution: Constitution
   var onRetake: () -> Void
   var onDone: () -> Void
+  /// Opens already revealed and scrolled to the lotus, skipping the tally.
+  var startsAtLotus = false
 
   @State private var isRevealed = false
   @State private var exploring: Dosha?
@@ -44,13 +46,16 @@ struct ResultView: View {
     .sheet(isPresented: $isShowingPrimer) {
       DoshaPrimerView()
     }
+    .onAppear { if startsAtLotus { isRevealed = true } }
     .task {
+      guard !startsAtLotus else { return }
       try? await Task.sleep(for: .seconds(reduceMotion ? min(settings.tallyDuration, 0.8) : settings.tallyDuration))
       withAnimation(.smooth(duration: 0.8)) { isRevealed = true }
     }
   }
 
   private var revealed: some View {
+    ScrollViewReader { proxy in
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
         header
@@ -63,6 +68,7 @@ struct ResultView: View {
             .accessibilityAddTraits(.isHeader)
           // Each petal opens one facet, and each facet goes deeper one layer at a time.
           DoshaLotus(doshas: constitution.dominant) { exploring = $0 }
+            .id("lotus")
             .padding(.top, 6)
           Button {
             isShowingPrimer = true
@@ -90,6 +96,14 @@ struct ResultView: View {
       .padding(.horizontal, 24)
       .padding(.bottom, 32)
       .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .onAppear {
+      guard startsAtLotus else { return }
+      Task {
+        try? await Task.sleep(for: .milliseconds(150))
+        proxy.scrollTo("lotus", anchor: .top)
+      }
+    }
     }
   }
 

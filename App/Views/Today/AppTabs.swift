@@ -21,6 +21,13 @@ struct AppRoot: View {
   @State private var isShowingSettings = false
   @State private var isShowingProfile = false
   @State private var skyObstacles: [CGRect] = []
+  @State private var learning: LearnTopic?
+
+  /// The onward link from a learn pop-up: to your dosha's (or doshas') qualities in the lotus.
+  private var seeQualitiesTitle: String {
+    guard let constitution = reflections.constitution else { return "Discover your dosha" }
+    return constitution.dominant.count > 1 ? "See your doshas' qualities" : "See your dosha's qualities"
+  }
 
   /// The evaluation and its reveal are focused moments, so the tab bar steps aside.
   private var showsTabBar: Bool { !(tab == .dosha && !path.isEmpty) }
@@ -35,10 +42,7 @@ struct AppRoot: View {
           onDiscover: { tab = .dosha },
           onReflect: { tab = .reflection },
           onSettings: { isShowingSettings = true },
-          onSeeDosha: {
-            tab = .dosha
-            path = reflections.constitution.map { [.result($0)] } ?? []
-          }
+          learning: $learning
         )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
@@ -63,6 +67,23 @@ struct AppRoot: View {
       }
     }
     .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
+    .overlay {
+      // Learn-more pops up over the whole screen, tab bar included.
+      if let topic = learning {
+        LearnOverlay(
+          topic: topic,
+          constitution: reflections.constitution,
+          link: (seeQualitiesTitle, {
+            withAnimation(.easeIn(duration: 0.25)) { learning = nil }
+            tab = .dosha
+            path = reflections.constitution.map { [.explore($0)] } ?? []
+          }),
+          onClose: { withAnimation(.easeIn(duration: 0.25)) { learning = nil } }
+        )
+        .id(topic.id)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+      }
+    }
     .animation(.easeInOut(duration: 0.35), value: showsTabBar)
     .tint(Palette.accent)
     .onShake { isShowingSettings = true }

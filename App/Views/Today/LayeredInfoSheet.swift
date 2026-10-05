@@ -1,58 +1,78 @@
 import SwiftUI
 
 /// Something on Today that can be opened to learn more: the season's dosha or the hour's.
-enum LearnTopic: Identifiable {
+enum LearnTopic: Identifiable, Equatable {
   case season(Season)
-  /// The hour, and the person's own dosha if they know it.
-  case time(DayPhase, Dosha?)
+  case time(DayPhase)
 
   var id: String {
     switch self {
     case .season(let season): "season-\(season.rawValue)"
-    case .time(let phase, _): "time-\(phase.rawValue)"
+    case .time(let phase): "time-\(phase.rawValue)"
     }
   }
 
   var dosha: Dosha {
     switch self {
     case .season(let season): season.dosha
-    case .time(let phase, _): phase.dosha
+    case .time(let phase): phase.dosha
     }
   }
 
   var title: String {
     switch self {
     case .season(let season): "\(season.dosha.name) season"
-    case .time(let phase, _): "\(phase.dosha.name) time"
+    case .time(let phase): "\(phase.dosha.name) time"
     }
-  }
-
-  /// A single line for a quick peek when the link is held.
-  var peek: String {
-    let text: String
-    switch self {
-    case .season(let season): text = season.why
-    case .time(let phase, _): text = phase.feel
-    }
-    return text.split(separator: ".").first.map { $0 + "." } ?? text
   }
 
   var intro: String {
     switch self {
     case .season(let season): "\(season.name) carries the qualities of \(season.dosha.name)."
-    case .time(let phase, _): "\(phase.name) carries the qualities of \(phase.dosha.name)."
+    case .time(let phase): "\(phase.name) carries the qualities of \(phase.dosha.name)."
     }
   }
 
-  /// Information that unfolds one layer at a time, from the simplest idea outward.
-  var layers: [String] {
+  /// Information that unfolds one layer at a time: what's around you, what it means for your own
+  /// dosha (or doshas), and the Ayurvedic cycle behind it.
+  func layers(for constitution: Constitution?) -> [String] {
+    let doshas = constitution?.dominant ?? []
     switch self {
     case .season(let season):
-      return [season.why, season.inYou, "Ayurveda follows three seasons of the doshas through the year: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter. Noticing which one surrounds you is a way of reading time through nature rather than the calendar."]
-    case .time(let phase, let personal):
-      var layers = [phase.feel, "Ayurveda divides each day into two cycles of the doshas. Kapha leads from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night."]
-      if let personal { layers.append(phase.note(for: personal)) }
+      var layers = [season.why]
+      if doshas.isEmpty {
+        layers.append(season.inYou)
+      } else {
+        layers.append(doshas.map { Self.meeting(season.dosha, with: $0, during: "this season") }.joined(separator: "\n\n"))
+      }
+      layers.append("Ayurveda follows the doshas through the year: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.")
       return layers
+    case .time(let phase):
+      var layers = [phase.feel]
+      if doshas.isEmpty {
+        layers.append("Once you know your dosha, you can notice how these hours meet your own nature.")
+      } else {
+        layers.append(doshas.map { Self.meeting(phase.dosha, with: $0, during: "these hours") }.joined(separator: "\n\n"))
+      }
+      layers.append("Each day moves through the doshas twice: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night.")
+      return layers
+    }
+  }
+
+  /// How a surrounding dosha (of the season or hour) meets one of the person's own.
+  static func meeting(_ around: Dosha, with own: Dosha, during when: String) -> String {
+    if around == own {
+      let qualities = own.profile.qualities.prefix(3).map { $0.name.lowercased() }.joined(separator: ", ")
+      return "Your \(own.name) nature shares the qualities of \(when): \(qualities). You may feel them more strongly than most, in both their gifts and their excess."
+    }
+    switch (around, own) {
+    case (.vata, .pitta): return "As Pitta, you may find Vata's cool, light air eases your heat, though its dryness and movement can leave you more restless than usual."
+    case (.vata, .kapha): return "As Kapha, you may find Vata's lightness and movement lift your steadiness, a welcome freshness, though its cold can feel sharp."
+    case (.pitta, .vata): return "As Vata, you may find Pitta's warmth comforting to your cool nature, though its intensity can tire you if you're already running fast."
+    case (.pitta, .kapha): return "As Kapha, you may find Pitta's warmth and brightness energise your calm, helping you feel lighter and more motivated."
+    case (.kapha, .vata): return "As Vata, you may find Kapha's steadiness grounds your restlessness, though its cold and damp can leave you chilled."
+    case (.kapha, .pitta): return "As Pitta, you may find Kapha's coolness and calm soften your fire, a time when you may feel more at ease."
+    default: return ""
     }
   }
 }
@@ -90,75 +110,100 @@ extension DayPhase {
   }
 }
 
-/// A short sheet that unfolds a topic layer by layer, along a thin thread, as the person goes deeper.
-struct LayeredInfoSheet: View {
+/// A soft card that pops up over a dimmed Today: the topic's intro, then layers along a thin thread,
+/// one "Go deeper" at a time, ending with a link onward to your dosha's qualities.
+struct LearnOverlay: View {
   var topic: LearnTopic
-  /// A gentle link onward to the person's own dosha, e.g. "See your Vata qualities".
-  var link: (title: String, action: () -> Void)? = nil
+  var constitution: Constitution?
+  var link: (title: String, action: () -> Void)
+  var onClose: () -> Void
 
   @State private var depth = 0
-  @Environment(\.dismiss) private var dismiss
 
   private var ink: Color { topic.dosha.deepColor.mix(with: Palette.ink, by: 0.45) }
+  private var layers: [String] { topic.layers(for: constitution) }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
+    ZStack {
+      // Tap outside the card to close.
+      Palette.ink.opacity(0.22)
+        .ignoresSafeArea()
+        .onTapGesture(perform: onClose)
+        .accessibilityHidden(true)
+
+      VStack(alignment: .leading, spacing: 16) {
         HStack(spacing: 12) {
           Circle()
             .fill(topic.dosha.color)
-            .frame(width: 30, height: 30)
+            .frame(width: 26, height: 26)
             .blur(radius: 4)
           Text(topic.title)
-            .font(.fraunces(28, .medium, relativeTo: .title))
+            .font(.fraunces(24, .medium, relativeTo: .title2))
             .foregroundStyle(topic.dosha.deepColor)
+          Spacer()
+          Button("Close", systemImage: "xmark", action: onClose)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(ink.opacity(0.5))
+            .frame(width: 36, height: 36)
+            .contentShape(.rect)
         }
+
         Text(topic.intro)
-          .font(.fraunces(18, .italic, relativeTo: .callout))
+          .font(.fraunces(17, .italic, relativeTo: .callout))
           .foregroundStyle(ink.opacity(0.85))
           .fixedSize(horizontal: false, vertical: true)
 
-        VStack(alignment: .leading, spacing: 16) {
-          ForEach(0...min(depth, topic.layers.count - 1), id: \.self) { index in
-            Text(topic.layers[index])
-              .font(.manrope(16, relativeTo: .body))
-              .foregroundStyle(ink)
-              .lineSpacing(5)
-              .fixedSize(horizontal: false, vertical: true)
-              .transition(.opacity.combined(with: .offset(y: 6)))
+        ScrollView {
+          VStack(alignment: .leading, spacing: 14) {
+            ForEach(0...min(depth, layers.count - 1), id: \.self) { index in
+              Text(layers[index])
+                .font(.manrope(15, relativeTo: .subheadline))
+                .foregroundStyle(ink)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+                .transition(.opacity.combined(with: .offset(y: 6)))
+            }
           }
+          .padding(.leading, 14)
+          .overlay(alignment: .leading) {
+            Capsule().fill(topic.dosha.color.opacity(0.8)).frame(width: 2)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.leading, 16)
-        .overlay(alignment: .leading) {
-          Capsule().fill(topic.dosha.deepColor.opacity(0.25)).frame(width: 2)
-        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 340)
+        .fixedSize(horizontal: false, vertical: true)
 
-        if depth < topic.layers.count - 1 {
+        if depth < layers.count - 1 {
           Button {
-            withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
+            withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
           } label: {
             Label("Go deeper", systemImage: "chevron.down")
               .font(.manrope(15, .semibold, relativeTo: .subheadline))
               .foregroundStyle(topic.dosha.deepColor)
-              .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+              .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
-        }
-
-        if let link {
+        } else {
           Button(action: link.action) {
             Label(link.title, systemImage: "arrow.right")
               .labelStyle(TrailingIconLabelStyle())
               .font(.fraunces(17, .italic, relativeTo: .callout))
-              .foregroundStyle(ink)
+              .foregroundStyle(topic.dosha.deepColor)
+              .frame(minHeight: 36)
           }
           .buttonStyle(.plain)
-          .padding(.top, 8)
+          .transition(.opacity)
         }
       }
-      .padding(26)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(24)
+      .frame(maxWidth: 360)
+      .background(Palette.cream, in: .rect(cornerRadius: 28, style: .continuous))
+      .shadow(color: Palette.ink.opacity(0.16), radius: 28, y: 12)
+      .padding(.horizontal, 22)
+      .accessibilityAddTraits(.isModal)
     }
   }
 }

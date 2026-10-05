@@ -8,13 +8,12 @@ struct TodayView: View {
   var onReflect: () -> Void
   var onSettings: () -> Void = {}
   /// Opens the person's dosha (its lotus), or the evaluation if they haven't one yet.
-  var onSeeDosha: () -> Void = {}
 
   @Environment(ReflectionStore.self) private var store
   @Environment(TuningSettings.self) private var settings
   @State private var now = Date.now
-  @State private var learning: LearnTopic?
-  @State private var peeking: String?
+  /// The topic popped up over the page; held by the app so its overlay can cover the tab bar too.
+  @Binding var learning: LearnTopic?
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
   private var season: Season { Season(rawValue: settings.seasonOverride) ?? .at(now) }
@@ -44,7 +43,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 16) {
               HStack(spacing: 4) {
                 Text("Now:")
-                learnLink("\(phase.dosha.name) time", topic: .time(phase, nil))
+                learnLink("\(phase.dosha.name) time", topic: .time(phase))
               }
               .font(.manrope(14, .medium, relativeTo: .subheadline))
               .foregroundStyle(ink.opacity(0.8))
@@ -63,11 +62,6 @@ struct TodayView: View {
     .overlay(alignment: .topTrailing) {
       // Testing tools: preview any dosha, time of day or season.
       SettingsButton(action: onSettings, color: ink.opacity(0.55))
-    }
-    .sheet(item: $learning) { topic in
-      LayeredInfoSheet(topic: topic, link: seeDoshaLink)
-        .presentationDetents([.medium, .large])
-        .presentationBackground(Palette.cream)
     }
     .animation(.easeInOut(duration: 0.8), value: phase)
     .animation(.easeInOut(duration: 0.8), value: season)
@@ -104,31 +98,10 @@ struct TodayView: View {
     .frame(height: LayoutScale.of(318))
   }
 
-  /// Words that open a little more to learn, marked by a soft dotted underline.
-  /// How far a peek floats above its link: high enough to clear the header text.
-  private func peekLift(for topic: LearnTopic) -> CGFloat {
-    if case .season = topic { return -108 }
-    return -156
-  }
-
-  /// The onward link from a learn sheet: to your own dosha's lotus, or to discovering it.
-  private var seeDoshaLink: (title: String, action: () -> Void) {
-    let title = store.dosha.map { "See your \($0.name) qualities" } ?? "Discover your dosha"
-    return (title, {
-      learning = nil
-      Task {
-        try? await Task.sleep(for: .milliseconds(350))
-        onSeeDosha()
-      }
-    })
-  }
-
-  /// Tap to open the layers; hold for a one-line peek that floats just above the words.
+  /// Words that open a little more to learn, marked by a soft dotted underline. A tap pops up the layers.
   private func learnLink(_ title: String, topic: LearnTopic) -> some View {
     Button {
-      // A release right after a peek shouldn't also open the sheet.
-      if peeking == topic.id { return }
-      learning = topic
+      withAnimation(.easeOut(duration: 0.3)) { learning = topic }
     } label: {
       Text(title)
         .overlay(alignment: .bottom) {
@@ -141,39 +114,7 @@ struct TodayView: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .simultaneousGesture(
-      LongPressGesture(minimumDuration: 0.35).onEnded { _ in
-        withAnimation(.easeOut(duration: 0.3)) { peeking = topic.id }
-        Task {
-          try? await Task.sleep(for: .seconds(3))
-          if peeking == topic.id {
-            withAnimation(.easeIn(duration: 0.4)) { peeking = nil }
-          }
-        }
-      }
-    )
-      .overlay(alignment: .topLeading) {
-        if peeking == topic.id {
-          Text(topic.peek)
-            .font(.fraunces(15, .italic, relativeTo: .callout))
-            .foregroundStyle(ink)
-            .lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(width: 240, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(.ultraThinMaterial, in: .rect(cornerRadius: 14, style: .continuous))
-            .background(topic.dosha.tint(0.2), in: .rect(cornerRadius: 14, style: .continuous))
-            .shadow(color: Palette.ink.opacity(0.1), radius: 10, y: 4)
-            // Floats up into the open sky, clear of the time of day and season.
-            .offset(y: peekLift(for: topic))
-            .transition(.opacity.combined(with: .offset(y: 4)))
-            .allowsHitTesting(false)
-        }
-      }
-      .zIndex(peeking == topic.id ? 1 : 0)
-      .accessibilityAddTraits(.isButton)
-      .accessibilityHint("Learn more. Touch and hold for a quick peek.")
+    .accessibilityHint("Learn more")
   }
 
   // MARK: With a dosha
@@ -189,7 +130,7 @@ struct TodayView: View {
         }
         HStack(spacing: 4) {
           Text("\(constitution.title), in")
-          learnLink("\(phase.dosha.name) time", topic: .time(phase, lead))
+          learnLink("\(phase.dosha.name) time", topic: .time(phase))
         }
         .font(.manrope(14, .medium, relativeTo: .subheadline))
         .foregroundStyle(ink.opacity(0.8))

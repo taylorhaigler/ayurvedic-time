@@ -34,6 +34,14 @@ struct ContentView: View {
           )
           // The result becomes the lens for Today.
           .onAppear { reflections.save(constitution) }
+        case .explore(let constitution):
+          // Straight to the lotus, without the tally and reveal.
+          ResultView(
+            constitution: constitution,
+            onRetake: { path = [.evaluation(resuming: nil)] },
+            onDone: { path = [] },
+            startsAtLotus: true
+          )
         }
       }
     }
@@ -44,4 +52,5 @@ struct ContentView: View {
 enum Route: Hashable {
   case evaluation(resuming: EvaluationProgress?)
   case result(Constitution)
+  case explore(Constitution)
 }
