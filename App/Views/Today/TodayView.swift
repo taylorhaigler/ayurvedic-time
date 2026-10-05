@@ -279,8 +279,8 @@ struct EnergyCheckIn: View {
     VStack(alignment: .leading, spacing: 18) {
       HStack(alignment: .center) {
         Text("How are you feeling right now?")
-          .font(TodayType.detail)
-          .foregroundStyle(ink.opacity(0.75))
+          .font(TodayType.question)
+          .foregroundStyle(ink.opacity(0.9))
         Spacer()
         if isSettled, let chosen {
           Button {
@@ -499,6 +499,8 @@ enum TodayType {
   static let phase = Font.fraunces(30, .regular, relativeTo: .title)
   static let invitation = Font.fraunces(25, .regular, relativeTo: .title2)
   static let detail = Font.manrope(14, .medium, relativeTo: .subheadline)
+  /// The check-in's question, in the serif voice so it reads as an invitation of its own.
+  static let question = Font.fraunces(21, .regular, relativeTo: .title3)
 }
 
 /// A soft orb that breathes slowly, each a little out of step with its neighbours.
