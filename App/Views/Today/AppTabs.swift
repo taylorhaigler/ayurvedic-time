@@ -615,9 +615,9 @@ struct ReflectionView: View {
         withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       } label: {
         sentence
-          .font(.fraunces(23, relativeTo: .title2))
+          .font(.fraunces(19, relativeTo: .body))
           .foregroundStyle(Palette.ink.opacity(0.85))
-          .lineSpacing(5)
+          .lineSpacing(4)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -626,18 +626,27 @@ struct ReflectionView: View {
       .buttonStyle(.plain)
       .accessibilityLabel(text)
 
-      // A clear way in: the days behind the pattern.
+      // The days behind the pattern as a row of small orbs; tap them to see those days and words.
       Button {
         withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       } label: {
-        HStack(spacing: 6) {
-          dottedText(showsEvidence ? "Hide the days behind this" : "See the days behind this")
-          Image(systemName: showsEvidence ? "chevron.up" : "chevron.down")
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(Palette.ink.opacity(0.45))
+        HStack(spacing: 8) {
+          HStack(spacing: 5) {
+            ForEach(insight.evidence.prefix(7)) { entry in
+              Circle()
+                .fill(entry.energy.textColor.opacity(0.55))
+                .frame(width: 10, height: 10)
+                .shadow(color: entry.energy.color.opacity(showsEvidence ? 0.9 : 0.5), radius: showsEvidence ? 4 : 2)
+            }
+          }
+          Text("\(insight.evidence.count) days")
+            .font(.manrope(12, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
         }
+        .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .accessibilityLabel(showsEvidence ? "Hide the days behind this pattern" : "Show the \(insight.evidence.count) days behind this pattern")
 
       HStack(spacing: 16) {
         if answer == true {
@@ -782,10 +791,9 @@ struct ReflectionView: View {
     VStack(alignment: .leading, spacing: 14) {
         // A small label for the time in view; the pattern beneath is the page's headline.
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-          Text(title.uppercased())
-            .font(.manrope(11, .semibold, relativeTo: .caption))
-            .tracking(1.2)
-            .foregroundStyle(season.dosha.deepColor.opacity(0.75))
+          Text(title)
+            .font(.fraunces(20, .medium, relativeTo: .title3))
+            .foregroundStyle(season.dosha.deepColor)
           if !subtitle.isEmpty {
             clockLink(subtitle, color: season.dosha.deepColor)
           }
@@ -1119,7 +1127,7 @@ struct ReflectionView: View {
           // The level in view: darker and bolder; the rest soft.
           Text(level.name)
             .font(.fraunces(15, level == zoom ? .semibold : .regular, relativeTo: .subheadline))
-            .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.9 : 0.38))
+            .foregroundStyle(Palette.accent.opacity(level == zoom ? 1 : 0.45))
             .padding(.vertical, 4)
           .contentShape(.rect)
         }
@@ -1270,7 +1278,7 @@ struct ReflectionView: View {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.month], from: start, to: thisMonth).month ?? 0
         levelSection(ago == 0 ? start.formatted(.dateTime.month(.wide)) : start.formatted(.dateTime.month(.wide).year())) {
-          monthRibbon(start, height: 40, daysSoFar: true)
+          monthRibbon(start, height: 40, marksToday: true)
         }
       }
     }
@@ -1278,14 +1286,11 @@ struct ReflectionView: View {
 
   /// A month's days as threads side by side, each in the colours of how it felt. Days with a feeling
   /// open when tapped, and travel between levels.
-  private func monthRibbon(_ start: Date, height: CGFloat, daysSoFar: Bool = false) -> some View {
+  private func monthRibbon(_ start: Date, height: CGFloat, marksToday: Bool = false) -> some View {
     let calendar = Calendar.current
-    let total = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
-    // The current month shows only the days so far; today carries a small dot beneath its thread.
-    let isThisMonth = calendar.isDate(start, equalTo: .now, toGranularity: .month)
-    let count = daysSoFar && isThisMonth ? calendar.component(.day, from: .now) : total
+    let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
     let tint = Season.at(start).dosha.color
-    return HStack(alignment: .top, spacing: height > 40 ? 2 : 1.5) {
+    return HStack(alignment: .top, spacing: height > 30 ? 2 : 1.5) {
       ForEach(0..<count, id: \.self) { offset in
         let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
         VStack(spacing: 5) {
@@ -1294,20 +1299,20 @@ struct ReflectionView: View {
               .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-\(day)") : AnyHashable(day), in: timeSpace)
               .frame(height: height)
               .clipShape(Capsule())
+              // Days still to come are the faintest.
+              .opacity(day > Date.now ? 0.5 : 1)
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
           .disabled(entries(on: day).isEmpty)
-          if daysSoFar {
+          // Today carries a small dot beneath its thread.
+          if marksToday {
             Circle()
               .fill(Palette.ink.opacity(calendar.isDateInToday(day) ? 0.55 : 0))
               .frame(width: 4, height: 4)
           }
         }
-        // Days so far keep the width a whole month would have, so the ribbon grows across the month.
-        .frame(maxWidth: daysSoFar ? 300 / CGFloat(total) * LayoutScale.factor : .infinity)
       }
-      if daysSoFar && count < total { Spacer(minLength: 0) }
     }
   }
 
@@ -1455,16 +1460,14 @@ struct ReflectionView: View {
       } else {
         VStack(alignment: .leading, spacing: 10) {
           ForEach(bands, id: \.0) { _, season, seasonMonths in
-            // A soft band in the season's dosha colour around its months.
+            // Each season's months together under its name.
             VStack(alignment: .leading, spacing: 8) {
               Text("\(season.name) · \(season.dosha.name)")
                 .font(.manrope(11, .medium, relativeTo: .caption))
                 .foregroundStyle(season.dosha.deepColor.opacity(0.7))
               monthColumn(seasonMonths)
             }
-            .padding(10)
-            .background(season.dosha.color.opacity(Season.at(.now) == season ? 0.18 : 0.08),
-                        in: .rect(cornerRadius: 16, style: .continuous))
+            .padding(.vertical, 4)
           }
         }
         .transition(.opacity)
