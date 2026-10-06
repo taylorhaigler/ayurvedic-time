@@ -60,7 +60,8 @@ struct TodayView: View {
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
-                .padding(.bottom, 14)
+                // A little breathing room between the invitation and the discovery.
+                .padding(.bottom, 24)
               // A quiet second thought beneath the invitation; a tap unfolds it.
               VStack(alignment: .leading, spacing: 12) {
                 discoveryLabel
@@ -96,8 +97,9 @@ struct TodayView: View {
         .frame(minHeight: screen.size.height, alignment: .top)
       }
       .scrollBounceBehavior(.basedOnSize)
-      // Let soft glows spill past the scroll edge rather than being cut off.
+      // Let soft glows spill a little past the scroll edge, but never far enough to slip under the menu.
       .scrollClipDisabled()
+      .clipShape(Rectangle().inset(by: -18))
     }
     .overlay(alignment: .topTrailing) {
       // Testing tools: preview any dosha, time of day or season.
@@ -159,13 +161,21 @@ struct TodayView: View {
   private var momentLine: some View {
     HStack(spacing: 4) {
       if let constitution = store.constitution {
-        HStack(spacing: -6) {
-          ForEach(constitution.dominant) { dosha in
-            Circle().fill(dosha.color).frame(width: 14, height: 14).blur(radius: 2.5)
+        // Your dosha's orb opens more about your dosha.
+        Button(action: onExplore) {
+          HStack(spacing: -6) {
+            ForEach(constitution.dominant) { dosha in
+              Circle().fill(dosha.color).frame(width: 14, height: 14).blur(radius: 2.5)
+            }
           }
+          .padding(6)
+          .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .padding(-6)
         .padding(.trailing, 2)
         .accessibilityLabel("Your dosha: \(constitution.title)")
+        .accessibilityHint("Opens more about your dosha")
       }
       doshaWord(Dosha.at(hour: hour), topic: .time(phase, Dosha.at(hour: hour)))
       Text("\(phase.name.lowercased()) in")
@@ -198,17 +208,26 @@ struct TodayView: View {
     Button {
       withAnimation(.easeInOut(duration: 0.5)) { isDiscoveryOpen.toggle() }
     } label: {
-      Text("Today's discovery")
-        .font(.fraunces(16, .italic, relativeTo: .callout))
-        .foregroundStyle(ink.opacity(0.75))
-        .overlay(alignment: .bottom) {
-          Line()
-            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-            .frame(height: 1)
-            .offset(y: 3)
-            .foregroundStyle(ink.opacity(0.4))
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Text("Today's discovery")
+          .font(.fraunces(16, .italic, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.75))
+          .overlay(alignment: .bottom) {
+            Line()
+              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+              .frame(height: 1)
+              .offset(y: 3)
+              .foregroundStyle(ink.opacity(0.4))
+          }
+        // Once open, the moment it was chosen for sits beside it: "for a Kapha morning".
+        if isDiscoveryOpen, let constitution = store.constitution {
+          Text(DailyDiscovery(doshas: constitution.dominant, phase: phase, season: season, date: now).moment(Dosha.at(hour: hour)))
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.5))
+            .transition(.opacity)
         }
-        .contentShape(.rect)
+      }
+      .contentShape(.rect)
     }
     .buttonStyle(.plain)
     .accessibilityHint(isDiscoveryOpen ? "Hides today's discovery" : "Reveals today's discovery")
@@ -216,23 +235,36 @@ struct TodayView: View {
 
   /// Today's insight, shown beneath the header once the label is tapped.
   private func discovery(_ discovery: DailyDiscovery) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 12) {
+      // A quiet italic thought along a thin thread in the dosha's colour.
       Text(discovery.text)
-        .font(.fraunces(18, relativeTo: .body))
-        .foregroundStyle(ink.opacity(0.75))
-        .lineSpacing(5)
+        .font(.fraunces(17, .italic, relativeTo: .body))
+        .foregroundStyle(ink.opacity(0.8))
+        .lineSpacing(6)
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 14)
+        .overlay(alignment: .leading) {
+          Capsule().fill(discovery.dosha.color.opacity(0.8)).frame(width: 2)
+        }
       Button(action: onExplore) {
-        Label((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha", systemImage: "arrow.right")
-          .labelStyle(TrailingIconLabelStyle())
-          .font(TodayType.detail)
-          .foregroundStyle(discovery.dosha.deepColor)
+        Text((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha")
+          .font(.fraunces(15, .italic, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.7))
+          .overlay(alignment: .bottom) {
+            Line()
+              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+              .frame(height: 1)
+              .offset(y: 3)
+              .foregroundStyle(ink.opacity(0.4))
+          }
+          .contentShape(.rect)
       }
       .buttonStyle(.plain)
       .padding(.top, 2)
     }
     .transition(.opacity.combined(with: .offset(y: -4)))
   }
+
 
   private var invitation: some View {
     Text(phase.invitation)
@@ -702,9 +734,21 @@ struct DailyDiscovery {
     }
   }
 
+  /// A small line naming the moment the discovery was chosen for: "for a Kapha evening".
+  func moment(_ hourDosha: Dosha) -> String {
+    showsSeason ? "for \(season.name.lowercased()), \(season.dosha.name) season" : "for a \(hourDosha.name) \(phase.name.lowercased())"
+  }
+
   /// One short line for each of the person's leading doshas.
   var text: String {
-    doshas.map(line(for:)).joined(separator: "\n\n")
+    let lines = doshas.map(line(for:)).joined(separator: "\n")
+    // One gentle closing thought, said once.
+    guard !showsSeason else { return lines }
+    switch phase.dosha {
+    case .vata: return lines + "\nSomething to notice as the hours pass."
+    case .kapha: return lines + "\nA gentle thing to notice today."
+    case .pitta: return lines
+    }
   }
 
   private func line(for dosha: Dosha) -> String {
@@ -715,12 +759,14 @@ struct DailyDiscovery {
     func lower(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
     switch phase.dosha {
     case .vata:
-      return "In the mind, \(dosha.name) can show up as: \(lower(profile.mind[day % profile.mind.count]))."
+      let trait = lower(profile.mind[day % profile.mind.count]).trimmingCharacters(in: CharacterSet(charactersIn: "."))
+      return "\(dosha.name) often shows in the mind as \(trait)."
     case .pitta:
       let gift = profile.gifts[day % profile.gifts.count]
-      return "\(dosha.name)'s gift of \(gift.name.lowercased()): \(lower(gift.meaning))"
+      return "One of \(dosha.name)'s gifts is \(gift.name.lowercased()). \(gift.meaning)"
     case .kapha:
-      return "In the body, \(dosha.name) can show up as: \(lower(profile.body[day % profile.body.count]))."
+      let trait = lower(profile.body[day % profile.body.count]).trimmingCharacters(in: CharacterSet(charactersIn: "."))
+      return "\(dosha.name) often shows in the body as \(trait)."
     }
   }
 }
