@@ -21,6 +21,8 @@ struct TodayView: View {
   @Binding var learning: LearnTopic?
   /// Opens today's question over the page.
   var onOpenQuestion: () -> Void = {}
+  /// Opens the Ayurvedic clock, from a tap on the sun's path.
+  var onOpenClock: () -> Void = {}
   /// Drives the gentle arrival: the sun rises into place, then the words fade in.
   @State private var hasArrived = false
   @State private var isDiscoveryOpen = false
@@ -123,6 +125,13 @@ struct TodayView: View {
   private var header: some View {
     ZStack(alignment: .bottomLeading) {
       SunPath(phase: phase, hour: hour)
+        // A tap anywhere on the sky's arc opens the full Ayurvedic clock.
+        .contentShape(.rect)
+        .onTapGesture(perform: onOpenClock)
+        .accessibilityElement()
+        .accessibilityLabel("The Ayurvedic clock")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onOpenClock() }
         .padding(.horizontal, -26)
         // The sun rises gently into place as the page arrives.
         .opacity(hasArrived ? 0.9 : 0)
@@ -313,8 +322,6 @@ struct SunPath: View {
           .position(point)
       }
     }
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
   }
 
   /// The dosha windows along today's arc, as fractions of it. The sun's arc runs 5:30 to 19:30;

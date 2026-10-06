@@ -24,12 +24,19 @@ struct AppRoot: View {
   @State private var learning: LearnTopic?
   @State private var isAskingQuestion = false
   @State private var isReflecting = false
+  @State private var isShowingClock = false
 
   @Environment(TuningSettings.self) private var settings
 
   /// The hour on Today, for colouring the tab bar's glow.
   private var currentPhase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at() }
   private var currentSeason: Season { Season(rawValue: settings.seasonOverride) ?? .at() }
+  /// The hour on Today, from 0 to 24, for marking now on the clock.
+  private var currentHour: Double {
+    if settings.phaseOverride >= 0 { return currentPhase.representativeHour }
+    let parts = Calendar.current.dateComponents([.hour, .minute], from: .now)
+    return Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
+  }
   @Environment(EvaluationStore.self) private var evaluationStore
 
   /// The onward link from a learn pop-up: to your dosha's (or doshas') qualities in the lotus.
@@ -60,7 +67,8 @@ struct AppRoot: View {
             path = [.result(constitution)]
           },
           learning: $learning,
-          onOpenQuestion: { withAnimation(.easeOut(duration: 0.3)) { isAskingQuestion = true } }
+          onOpenQuestion: { withAnimation(.easeOut(duration: 0.3)) { isAskingQuestion = true } },
+          onOpenClock: { withAnimation(.easeOut(duration: 0.3)) { isShowingClock = true } }
         )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
@@ -119,6 +127,17 @@ struct AppRoot: View {
             path = [.evaluation(resuming: evaluationStore.saved)]
           },
           onClose: { withAnimation(.easeIn(duration: 0.25)) { isAskingQuestion = false } }
+        )
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+      }
+      // The Ayurvedic clock, from the sky's arc.
+      if isShowingClock {
+        ClockOverlay(
+          phase: currentPhase,
+          season: currentSeason,
+          hour: currentHour,
+          constitution: reflections.constitution,
+          onClose: { withAnimation(.easeIn(duration: 0.25)) { isShowingClock = false } }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
       }
