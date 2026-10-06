@@ -1066,7 +1066,7 @@ struct ReflectionView: View {
 
   // MARK: Levels of time
 
-  /// Day · Week · Month · Season · Year in light type, a dotted line beneath the level in view.
+  /// Day · Week · Month · Season · Year in light type, the level in view darker and bolder.
   /// Pinch moves between them too.
   private var zoomPicker: some View {
     HStack(spacing: 18) {
@@ -1074,21 +1074,11 @@ struct ReflectionView: View {
         Button {
           withAnimation(.easeInOut(duration: 0.6)) { zoom = level }
         } label: {
+          // The level in view: darker and bolder; the rest soft.
           Text(level.name)
-            .font(.fraunces(15, level == zoom ? .medium : .regular, relativeTo: .subheadline))
-            .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.8 : 0.4))
-            // A dotted line beneath the level in view, gliding as the level changes.
-            .overlay(alignment: .bottom) {
-              if level == zoom {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 3]))
-                  .frame(height: 1)
-                  .foregroundStyle(Palette.ink.opacity(0.5))
-                  .offset(y: 5)
-                  .matchedGeometryEffect(id: "level-line", in: timeSpace)
-              }
-            }
-            .padding(.bottom, 6)
+            .font(.fraunces(15, level == zoom ? .semibold : .regular, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.9 : 0.38))
+            .padding(.vertical, 4)
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
