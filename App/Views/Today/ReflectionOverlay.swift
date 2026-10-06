@@ -6,7 +6,7 @@ extension DayPhase {
     switch self {
     case .dawn: "What's stirring as the day begins?"
     case .sunrise: "How are you meeting the day?"
-    case .morning: "How is the morning finding you?"
+    case .morning: "How is the morning unfolding?"
     case .midday: "How is the day feeling so far?"
     case .afternoon: "What has the day asked of you?"
     case .sunset, .evening: "How did today feel?"
