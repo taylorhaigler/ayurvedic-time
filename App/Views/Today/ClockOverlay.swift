@@ -45,9 +45,9 @@ enum ClockPart: Hashable {
   case season(Season)
 }
 
-/// The Ayurvedic clock as a soft card over the dimmed screen: a traditional clock face whose hours
-/// carry Kapha, Pitta and Vata, ringed by the seasons. The hands and a small mark on the season ring
-/// show where you are now; tap any part to read about it, then go deeper.
+/// The Ayurvedic clock as a soft card over the dimmed screen: a day dial of morning, afternoon and
+/// evening whose hours carry Kapha, Pitta and Vata, ringed by the seasons. A small sun or moon and a
+/// mark on the season ring show where you are now; tap any part to read about it, then go deeper.
 struct ClockOverlay: View {
   var phase: DayPhase
   var season: Season
@@ -114,7 +114,7 @@ struct ClockOverlay: View {
               .font(.fraunces(22, .medium, relativeTo: .title2))
               .foregroundStyle(ink)
             // Where you are, plainly: the time and its dosha, the season and its dosha.
-            (Text("Now \(timeText) · ")
+            (Text("Now \(timeText), \(phase.name.lowercased()) · ")
               + Text("\(now.name) time").foregroundStyle(now.deepColor)
               + Text(" · \(season.name), ")
               + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
@@ -224,9 +224,10 @@ struct ClockOverlay: View {
   }
 }
 
-/// A traditional clock face: a rimmed dial with numerals, minute ticks and two hands, its hours
-/// softly washed in Kapha, Pitta and Vata. Around it, a ring of the seasons with a small mark for
-/// today. Tap a dosha's hours or a season to learn about it.
+/// A day dial: twenty-four hours around a circle, noon at the top and midnight at the bottom, so the
+/// sun rises on the left and sets on the right as it does in the sky. A soft band names the morning,
+/// afternoon and evening; inside, each dosha's hours are washed in its colour, twice a day. Around it,
+/// a ring of the seasons. A small sun or moon marks now, with a mark for today on the season ring.
 struct ClockFace: View {
   var hour: Double
   /// Where today falls around the year, in months from January.
@@ -237,9 +238,9 @@ struct ClockFace: View {
   var ink: Color
   var onSelect: (ClockPart) -> Void
 
-  /// Clockwise from the top, as an angle on screen, for an hour on a twelve-hour face.
+  /// An hour of the day as an angle on screen: noon at the top, midnight at the bottom.
   private static func angle(hour: Double) -> Angle {
-    .degrees(hour.truncatingRemainder(dividingBy: 12) / 12 * 360 - 90)
+    .degrees(hour / 24 * 360 + 90)
   }
 
   /// The season ring puts midsummer at the top and midwinter at the bottom.
@@ -251,10 +252,28 @@ struct ClockFace: View {
     CGPoint(x: center.x + radius * cos(angle.radians), y: center.y + radius * sin(angle.radians))
   }
 
+  /// Text set along a ring, upright on every side.
+  private static func upright(_ angle: Angle) -> Angle {
+    let degrees = (angle.degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+    return angle + .degrees(degrees > 0 && degrees < 180 ? -90 : 90)
+  }
+
   /// Each season's span on the ring, in months from January.
   private static let seasons: [(Season, Double, Double)] = [
     (.spring, 2, 5), (.summer, 5, 8), (.autumn, 8, 11), (.winter, 11, 14),
   ]
+
+  /// The parts of the day, in hours: morning from 4, afternoon from noon, evening from 5.
+  private static let parts: [(String, Double, Double)] = [
+    ("Morning", 4, 12), ("Afternoon", 12, 17), ("Evening", 17, 28),
+  ]
+
+  /// Each dosha's hours, twice a day.
+  private static let windows: [(Dosha, Double)] = [
+    (.vata, 2), (.kapha, 6), (.pitta, 10), (.vata, 14), (.kapha, 18), (.pitta, 22),
+  ]
+
+  private var isNight: Bool { hour < 6 || hour >= 18 }
 
   var body: some View {
     GeometryReader { proxy in
@@ -263,83 +282,94 @@ struct ClockFace: View {
       let seasonRadius = size * 0.455
       let seasonWidth = size * 0.075
       let face = size * 0.39
-      let inner = face * 0.3
+      let band = face * 0.8
+      let inner = face * 0.26
 
       ZStack {
         seasonRing(center: center, radius: seasonRadius, width: seasonWidth)
 
-        // The dial and its rim.
+        // The dial.
         Circle()
           .fill(Color.white.opacity(0.55))
           .frame(width: face * 2, height: face * 2)
           .position(center)
         Circle()
-          .stroke(ink.opacity(0.35), lineWidth: 1.2)
+          .stroke(ink.opacity(0.3), lineWidth: 1)
           .frame(width: face * 2, height: face * 2)
           .position(center)
 
-        // The hours washed in their doshas: today's a little stronger, the tapped one strongest.
-        ForEach(Dosha.allCases) { dosha in
-          ForEach([dosha.clockStart], id: \.self) { start in
-            let isSelected = selected == .dosha(dosha)
-            Wedge(start: Self.angle(hour: start), sweep: .degrees(120), inner: inner, outer: face - 1)
-              .fill(dosha.color.opacity(isSelected ? 0.75 : dosha == now ? 0.5 : 0.25))
-            Text(dosha.name)
-              .font(.fraunces(12, .italic, relativeTo: .caption))
-              .foregroundStyle(dosha.deepColor.opacity(isSelected || dosha == now ? 0.95 : 0.6))
-              .position(Self.point(Self.angle(hour: start + 2), face * 0.5, center))
-          }
+        // Each dosha's hours: now a little stronger, the tapped one strongest.
+        ForEach(Array(Self.windows.enumerated()), id: \.offset) { _, window in
+          let (dosha, start) = window
+          let isSelected = selected == .dosha(dosha)
+          let isNow = hour >= start && hour < start + 4 || hour + 24 >= start && hour + 24 < start + 4
+          Wedge(start: Self.angle(hour: start), sweep: .degrees(60), inner: inner, outer: band)
+            .fill(dosha.color.opacity(isSelected ? 0.75 : isNow ? 0.6 : 0.25))
+          Text(dosha.name)
+            .font(.fraunces(11, .italic, relativeTo: .caption2))
+            .foregroundStyle(dosha.deepColor.opacity(isSelected || isNow ? 0.95 : 0.6))
+            .position(Self.point(Self.angle(hour: start + 2), (inner + band) / 2, center))
         }
 
-        // Minute and hour ticks.
-        ForEach(0..<60, id: \.self) { tick in
-          let isHour = tick % 5 == 0
+        // The band naming the parts of the day, with a quiet line where each begins.
+        ForEach(Self.parts, id: \.0) { name, from, to in
+          let isNow = hour >= from && hour < to || hour + 24 >= from && hour + 24 < to
           Path { path in
-            let a = Angle.degrees(Double(tick) * 6 - 90)
-            path.move(to: Self.point(a, face - (isHour ? 8 : 4), center))
-            path.addLine(to: Self.point(a, face - 1, center))
+            path.move(to: Self.point(Self.angle(hour: from), band, center))
+            path.addLine(to: Self.point(Self.angle(hour: from), face, center))
           }
-          .stroke(ink.opacity(isHour ? 0.55 : 0.25), lineWidth: isHour ? 1.2 : 0.6)
+          .stroke(ink.opacity(0.3), lineWidth: 0.8)
+          let middle = Self.angle(hour: (from + to) / 2)
+          Text(name)
+            .font(.fraunces(12, isNow ? .medium : .regular, relativeTo: .caption))
+            .foregroundStyle(ink.opacity(isNow ? 0.9 : 0.5))
+            .rotationEffect(Self.upright(middle))
+            .position(Self.point(middle, (band + face) / 2, center))
         }
+        Circle()
+          .stroke(ink.opacity(0.15), lineWidth: 0.6)
+          .frame(width: band * 2, height: band * 2)
+          .position(center)
 
-        // The numerals.
-        ForEach(1...12, id: \.self) { numeral in
-          Text("\(numeral)")
-            .font(.fraunces(13, numeral % 3 == 0 ? .medium : .regular, relativeTo: .footnote))
-            .foregroundStyle(ink.opacity(numeral % 3 == 0 ? 0.85 : 0.6))
-            .position(Self.point(Self.angle(hour: Double(numeral)), face * 0.8, center))
+        // Now: a faint hand out to a small sun or moon on the band.
+        Path { path in
+          path.move(to: center)
+          path.addLine(to: Self.point(Self.angle(hour: hour), band, center))
         }
-
-        // The hands, showing now.
-        let minutes = (hour - Double(Int(hour))) * 60
-        Hand(angle: Self.angle(hour: hour), length: face * 0.5, width: 3.2)
-          .fill(ink.opacity(0.85))
-        Hand(angle: .degrees(minutes * 6 - 90), length: face * 0.74, width: 1.8)
-          .fill(ink.opacity(0.7))
-        Circle().fill(ink.opacity(0.85)).frame(width: 7, height: 7).position(center)
-        Circle().fill(Palette.cream).frame(width: 2.5, height: 2.5).position(center)
+        .stroke(ink.opacity(0.45), lineWidth: 1.2)
+        Circle().fill(ink.opacity(0.6)).frame(width: 5, height: 5).position(center)
+        Circle()
+          .fill(isNight ? Color.white : Color(red: 0.98, green: 0.86, blue: 0.55))
+          .frame(width: 14, height: 14)
+          .overlay(Circle().stroke(isNight ? ink.opacity(0.3) : Color.white, lineWidth: 1.2))
+          .shadow(color: (isNight ? Color.white : Color.orange).opacity(0.6), radius: 5)
+          .position(Self.point(Self.angle(hour: hour), band, center))
       }
       .contentShape(.rect)
       .onTapGesture { location in
         let dx = location.x - center.x
         let dy = location.y - center.y
         let distance = hypot(dx, dy)
-        // Clockwise from the top, in degrees.
-        var degrees = atan2(dy, dx) * 180 / .pi + 90
+        var degrees = atan2(dy, dx) * 180 / .pi
         if degrees < 0 { degrees += 360 }
         if distance > face + 2 {
-          // The season ring: back to months, midsummer at the top.
-          var month = degrees / 30 + 6.5
+          // The season ring: midsummer at the top. Clockwise from the top, as months.
+          var fromTop = degrees + 90
+          if fromTop >= 360 { fromTop -= 360 }
+          var month = fromTop / 30 + 6.5
           if month >= 12 { month -= 12 }
           let item = Self.seasons.first { month >= $0.1 && month < $0.2 || month + 12 >= $0.1 && month + 12 < $0.2 }?.0 ?? .winter
           onSelect(.season(item))
-        } else if distance > inner * 0.6 {
-          onSelect(.dosha(Dosha.at(hour: degrees / 30)))
+        } else if distance > inner * 0.5 {
+          // Back to an hour of the day, then its dosha.
+          var tapped = (degrees - 90) / 360 * 24
+          if tapped < 0 { tapped += 24 }
+          onSelect(.dosha(Dosha.at(hour: tapped)))
         }
       }
     }
     .accessibilityElement()
-    .accessibilityLabel("The Ayurvedic clock. Now is \(now.name) time, in \(season.name), \(season.dosha.name) season.")
+    .accessibilityLabel("The Ayurvedic day. Now is \(now.name) time, in \(season.name), \(season.dosha.name) season.")
   }
 
   /// The four seasons as arcs around the dial, each in its dosha's colour, with today's marked.
@@ -354,17 +384,15 @@ struct ClockFace: View {
         }
         .stroke(item.dosha.color.opacity(isSelected ? 0.85 : isNow ? 0.6 : 0.25), style: StrokeStyle(lineWidth: width, lineCap: .butt))
 
-        // The name follows the curve, upright on every side, stepping aside for today's mark.
+        // The name follows the curve, stepping aside for today's mark.
         let centre = (from + to) / 2
         let nudge = isNow && abs(yearPosition - centre) < 0.9 ? (yearPosition < centre ? 0.75 : -0.75) : 0
         let middle = Self.angle(month: centre + nudge)
-        let degrees = (middle.degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
-        let upright = degrees > 0 && degrees < 180
         Text(item.name)
           .font(.manrope(10, isNow || isSelected ? .bold : .medium, relativeTo: .caption2))
           .tracking(0.8)
           .foregroundStyle(ink.opacity(isNow || isSelected ? 0.85 : 0.5))
-          .rotationEffect(middle + .degrees(upright ? -90 : 90))
+          .rotationEffect(Self.upright(middle))
           .position(Self.point(middle, radius, center))
       }
 
@@ -391,28 +419,6 @@ private struct Wedge: Shape {
     var path = Path()
     path.addArc(center: center, radius: outer, startAngle: start, endAngle: start + sweep, clockwise: false)
     path.addArc(center: center, radius: inner, startAngle: start + sweep, endAngle: start, clockwise: true)
-    path.closeSubpath()
-    return path
-  }
-}
-
-/// A clock hand pointing out from the centre, slightly tapered.
-private struct Hand: Shape {
-  var angle: Angle
-  var length: CGFloat
-  var width: CGFloat
-
-  func path(in rect: CGRect) -> Path {
-    let center = CGPoint(x: rect.midX, y: rect.midY)
-    let a = angle.radians
-    let tip = CGPoint(x: center.x + length * cos(a), y: center.y + length * sin(a))
-    let back = CGPoint(x: center.x - 8 * cos(a), y: center.y - 8 * sin(a))
-    let side = CGPoint(x: -sin(a) * width / 2, y: cos(a) * width / 2)
-    var path = Path()
-    path.move(to: CGPoint(x: back.x + side.x, y: back.y + side.y))
-    path.addLine(to: CGPoint(x: tip.x + side.x * 0.35, y: tip.y + side.y * 0.35))
-    path.addLine(to: CGPoint(x: tip.x - side.x * 0.35, y: tip.y - side.y * 0.35))
-    path.addLine(to: CGPoint(x: back.x - side.x, y: back.y - side.y))
     path.closeSubpath()
     return path
   }
