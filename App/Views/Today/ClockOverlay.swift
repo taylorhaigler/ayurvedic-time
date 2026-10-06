@@ -77,7 +77,7 @@ struct ClockOverlay: View {
   @State private var mode: ClockMode?
   @State private var selected: ClockPart?
   @State private var depth = 0
-  /// Whether "How this meets you" is open beneath the tapped part.
+  /// Whether "How this impacts you" is open beneath the tapped part.
   @State private var isShowingPersonal = false
 
   private var currentMode: ClockMode { mode ?? startingMode }
@@ -181,6 +181,7 @@ struct ClockOverlay: View {
         .frame(maxWidth: .infinity)
 
         // Everything about the tapped part scrolls within the card, so it never outgrows the screen.
+        ScrollViewReader { reader in
         ScrollView {
           VStack(alignment: .leading, spacing: 14) {
             detail
@@ -197,6 +198,7 @@ struct ClockOverlay: View {
                     .foregroundStyle(ink)
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
+                    .id("layer-\(index)")
                     .transition(.opacity.combined(with: .offset(y: 6)))
                 }
               }
@@ -214,10 +216,17 @@ struct ClockOverlay: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: 230)
         .fixedSize(horizontal: false, vertical: true)
+        // Each new layer scrolls into view as it appears.
+        .onChange(of: depth) { _, newDepth in
+          guard newDepth > 0 else { return }
+          withAnimation(.easeInOut(duration: 0.5)) { reader.scrollTo("layer-\(newDepth - 1)", anchor: .bottom) }
+        }
+        }
 
+        // Go deeper dissolves once the last layer has been revealed.
         if depth < layers.count {
           Button {
-            withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
+            withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
           } label: {
             Label("Go deeper", systemImage: "chevron.down")
               .font(.manrope(15, .semibold, relativeTo: .subheadline))
@@ -226,6 +235,7 @@ struct ClockOverlay: View {
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
+          .transition(.opacity.combined(with: .offset(y: 4)))
         }
       }
       .padding(22)
@@ -283,7 +293,7 @@ struct ClockOverlay: View {
                 Circle().fill(dosha.color).frame(width: 13, height: 13).blur(radius: 2)
               }
             }
-            Text(doshas.count > 1 ? "How this meets your doshas" : "How this meets your \(doshas[0].name)")
+            Text(doshas.count > 1 ? "How this impacts your doshas" : "How this impacts your \(doshas[0].name)")
               .font(.fraunces(15, .italic, relativeTo: .callout))
               .foregroundStyle(ink.opacity(0.75))
               .overlay(alignment: .bottom) {
@@ -439,7 +449,7 @@ struct ClockFace: View {
 
         // A soft glow behind the hours we're in, breathing slowly.
         if let current = Self.windows.first(where: { isNow($0.1) }) {
-          NowGlow(start: Self.angle(hour: current.1), sweep: .degrees(60), inner: inner, outer: band, color: current.0.color)
+          NowGlow(start: Self.angle(hour: current.1), sweep: .degrees(60), inner: inner, outer: face, color: current.0.color)
         }
 
         // Each dosha's hours, softly blended: now and the tapped one in colour, the rest pale.
@@ -468,14 +478,18 @@ struct ClockFace: View {
           .frame(width: face + band, height: face + band)
           .opacity(0.7)
           .position(center)
+        // The hours we're in glow out into the band, so now reads as one soft light.
+        if let current = Self.windows.first(where: { isNow($0.1) }) {
+          NowGlow(start: Self.angle(hour: current.1), sweep: .degrees(60), inner: band * 0.7, outer: face, color: current.0.color, strength: 0.55)
+        }
+        // Morning, afternoon and evening follow the curve of the band, stepping aside for the sun.
         ForEach(Self.parts, id: \.0) { name, from, to in
           let isNow = hour >= from && hour < to || hour + 24 >= from && hour + 24 < to
-          let middle = Self.angle(hour: (from + to) / 2)
-          Text(name)
-            .font(.fraunces(12, isNow ? .semibold : .regular, relativeTo: .caption))
-            .foregroundStyle(ink.opacity(isNow ? 0.95 : 0.6))
-            .rotationEffect(Self.upright(middle))
-            .position(Self.point(middle, (band + face) / 2, center))
+          let centre = (from + to) / 2
+          let nudge = isNow && abs(hour - centre) < 1.3 ? (hour < centre ? 1.4 : -1.4) : 0
+          CurvedText(text: name, fontName: isNow ? "Fraunces-SemiBold" : "Fraunces-Regular", size: 12,
+                     radius: (band + face) / 2, center: center, angle: Self.angle(hour: centre + nudge),
+                     color: ink.opacity(isNow ? 0.95 : 0.6))
         }
 
         // A quiet centre: a soft wash with a small sun or moon.
@@ -580,7 +594,7 @@ struct YearFace: View {
 
         // A soft glow behind the season we're in, breathing slowly.
         if let current = Self.seasons.first(where: { $0.0 == season }) {
-          NowGlow(start: Self.angle(month: current.1), sweep: .degrees(90), inner: inner, outer: band, color: season.dosha.color)
+          NowGlow(start: Self.angle(month: current.1), sweep: .degrees(90), inner: inner, outer: face, color: season.dosha.color)
         }
 
         // Each season, softly blended in its dosha's colour: today's and the tapped one in colour.
@@ -590,16 +604,10 @@ struct YearFace: View {
           Wedge(start: Self.angle(month: from), sweep: .degrees(90), inner: inner, outer: band)
             .fill(item.dosha.color.opacity(isSelected ? 0.6 : isNow ? 0.55 : 0.14))
             .blur(radius: 5)
-          let middle = Self.angle(month: (from + to) / 2)
-          VStack(spacing: 1) {
-            Text(item.name)
-              .font(.fraunces(14, isNow || isSelected ? .medium : .regular, relativeTo: .footnote))
-              .foregroundStyle(ink.opacity(isNow || isSelected ? 0.9 : 0.5))
-            Text(item.dosha.name)
-              .font(.fraunces(11, .italic, relativeTo: .caption2))
-              .foregroundStyle(item.dosha.deepColor.opacity(isNow || isSelected ? 0.95 : 0.45))
-          }
-          .position(Self.point(middle, (inner + band) / 2 + 4, center))
+          Text(item.dosha.name)
+            .font(.fraunces(12, .italic, relativeTo: .caption))
+            .foregroundStyle(item.dosha.deepColor.opacity(isNow || isSelected ? 0.95 : 0.45))
+            .position(Self.point(Self.angle(month: (from + to) / 2), (inner + band) / 2 + 4, center))
         }
 
         // The band carries the seasons' own colours round the year: winter blue, spring green,
@@ -613,6 +621,21 @@ struct YearFace: View {
           .frame(width: face + band, height: face + band)
           .opacity(0.7)
           .position(center)
+
+        // The season we're in glows out into the band.
+        if let current = Self.seasons.first(where: { $0.0 == season }) {
+          NowGlow(start: Self.angle(month: current.1), sweep: .degrees(90), inner: band * 0.7, outer: face, color: season.dosha.color, strength: 0.55)
+        }
+        // The seasons' names follow the curve of the band, stepping aside for today's mark.
+        ForEach(Self.seasons, id: \.0) { item, from, to in
+          let isNow = item == season
+          let isSelected = selected == .season(item)
+          let centre = (from + to) / 2
+          let nudge = isNow && abs(yearPosition - centre) < 0.8 ? (yearPosition < centre ? 0.8 : -0.8) : 0
+          CurvedText(text: item.name, fontName: isNow || isSelected ? "Fraunces-SemiBold" : "Fraunces-Regular", size: 12,
+                     radius: (band + face) / 2, center: center, angle: Self.angle(month: centre + nudge),
+                     color: ink.opacity(isNow || isSelected ? 0.95 : 0.6))
+        }
 
         // A quiet centre: a soft wash with the season's sign.
         Circle()
@@ -651,6 +674,46 @@ struct YearFace: View {
   }
 }
 
+/// Text set along a circle, each letter turned to follow the curve. Above the centre it reads
+/// clockwise; below, anticlockwise, so it's always upright.
+struct CurvedText: View {
+  var text: String
+  var fontName: String
+  var size: CGFloat
+  var radius: CGFloat
+  var center: CGPoint
+  /// Where the middle of the text sits, as an angle on screen.
+  var angle: Angle
+  var color: Color
+  var tracking: CGFloat = 0.6
+
+  var body: some View {
+    let scaled = size * LayoutScale.factor
+    let font = UIFont(name: fontName, size: scaled) ?? .systemFont(ofSize: scaled)
+    let letters = text.map { String($0) }
+    let widths = letters.map { ($0 as NSString).size(withAttributes: [.font: font]).width + tracking }
+    let total = widths.reduce(0, +)
+    let degrees = (angle.degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+    let below = degrees > 0 && degrees < 180
+    let direction: Double = below ? -1 : 1
+    let start = angle.radians - direction * Double(total / radius) / 2
+
+    ZStack {
+      ForEach(Array(letters.enumerated()), id: \.offset) { index, letter in
+        let before = widths[..<index].reduce(0, +)
+        let theta = start + direction * Double((before + widths[index] / 2) / radius)
+        Text(letter)
+          .font(.custom(fontName, size: scaled))
+          .foregroundStyle(color)
+          .rotationEffect(.radians(theta + direction * .pi / 2))
+          .position(x: center.x + radius * cos(theta), y: center.y + radius * sin(theta))
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(text)
+  }
+}
+
 /// A soft glow behind the part of the clock we're in, breathing slowly.
 private struct NowGlow: View {
   var start: Angle
@@ -658,14 +721,16 @@ private struct NowGlow: View {
   var inner: CGFloat
   var outer: CGFloat
   var color: Color
+  /// How strongly it glows, from 0 to 1.
+  var strength: Double = 1
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     TimelineView(.animation(paused: reduceMotion)) { context in
       let breath = reduceMotion ? 0.5 : (sin(context.date.timeIntervalSinceReferenceDate * 0.9) + 1) / 2
-      Wedge(start: start, sweep: sweep, inner: inner * 0.8, outer: outer * 1.05)
-        .fill(color.opacity(0.35 + 0.25 * breath))
+      Wedge(start: start, sweep: sweep, inner: inner * 0.8, outer: outer)
+        .fill(color.opacity((0.35 + 0.25 * breath) * strength))
         .blur(radius: 12 + 5 * breath)
     }
     .allowsHitTesting(false)
