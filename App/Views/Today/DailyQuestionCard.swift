@@ -15,7 +15,7 @@ struct DailyQuestionLink: View {
   private var title: String {
     if evaluation.isComplete { return "Your dosha is ready to discover" }
     if daily.isSkippedToday { return "Today's question · set aside" }
-    if daily.answeredToday > 0 { return "Today's question · answered" }
+    if daily.answeredToday > 0 { return "Today's question - completed" }
     return "Today's question"
   }
 
@@ -244,33 +244,7 @@ struct DailyQuestionOverlay: View {
         .buttonStyle(.plain)
       }
 
-      if !evaluation.isComplete {
-        // Keep going one question at a time, or open the whole evaluation.
-        HStack(spacing: 16) {
-          // A quiet pill, so the choice to continue never feels like a push.
-          Button {
-            keepGoing = true
-            justAnswered = false
-          } label: {
-            Label("Next question", systemImage: "arrow.right")
-              .labelStyle(TrailingIconLabelStyle())
-              .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.85))
-              .padding(.horizontal, 16)
-              .padding(.vertical, 10)
-              .background(Palette.sand.opacity(0.45), in: .capsule)
-          }
-          .buttonStyle(.plain)
-          Button(action: onFullEvaluation) {
-            Label("Full evaluation", systemImage: "arrow.right")
-              .labelStyle(TrailingIconLabelStyle())
-              .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.75))
-          }
-          .buttonStyle(.plain)
-        }
-        .padding(.top, 4)
-      }
+      if !evaluation.isComplete { continueRow }
     }
   }
 
@@ -294,14 +268,36 @@ struct DailyQuestionOverlay: View {
         .buttonStyle(.plain)
       }
       // For anyone who'd rather not wait for tomorrow.
-      Button(action: onFullEvaluation) {
-        Label("Continue with the full evaluation", systemImage: "arrow.right")
+      if !daily.isSkippedToday { continueRow }
+    }
+  }
+
+  /// Keep going one question at a time, or open the whole evaluation.
+  private var continueRow: some View {
+    HStack(spacing: 16) {
+      // A quiet pill, so the choice to continue never feels like a push.
+      Button {
+        keepGoing = true
+        justAnswered = false
+      } label: {
+        Label("Next question", systemImage: "arrow.right")
           .labelStyle(TrailingIconLabelStyle())
           .font(TodayType.detail)
-          .foregroundStyle(ink.opacity(0.7))
+          .foregroundStyle(ink.opacity(0.85))
+          .padding(.horizontal, 16)
+          .padding(.vertical, 10)
+          .background(Palette.sand.opacity(0.45), in: .capsule)
+      }
+      .buttonStyle(.plain)
+      Button(action: onFullEvaluation) {
+        Label("Full evaluation", systemImage: "arrow.right")
+          .labelStyle(TrailingIconLabelStyle())
+          .font(TodayType.detail)
+          .foregroundStyle(ink.opacity(0.75))
       }
       .buttonStyle(.plain)
     }
+    .padding(.top, 4)
   }
 
   // MARK: Emerging lens and reveal
