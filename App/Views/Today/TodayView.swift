@@ -389,10 +389,10 @@ struct EnergyCheckIn: View {
         }
         .transition(.opacity)
       } else if isSettled {
-        // Reflect as often as feels right; once some words are kept, the line invites another.
+        // Reflect as often as feels right.
         HStack(spacing: 10) {
           Button(action: onReflect) {
-            Label(store.todayNotes.isEmpty ? "Reflect" : "Reflect again", systemImage: "arrow.right")
+            Label("Reflect", systemImage: "arrow.right")
               .labelStyle(TrailingIconLabelStyle())
               .font(TodayType.detail)
               .foregroundStyle(ink.opacity(0.8))
