@@ -13,6 +13,20 @@ extension DayPhase {
     case .night: "What would you like to remember from today?"
     }
   }
+
+  /// The question for reflecting again, once some words are already kept today.
+  var followUpPrompt: String {
+    switch self {
+    case .dawn: "How is the day beginning to open?"
+    case .sunrise: "How is the light finding you now?"
+    case .morning: "How is the morning unfolding?"
+    case .midday: "How has the day moved since?"
+    case .afternoon: "How has the day moved since?"
+    case .sunset: "What's shifting as the light fades?"
+    case .evening: "What's settling as the day ends?"
+    case .night: "What's still with you tonight?"
+    }
+  }
 }
 
 /// Today's reflection as a soft card over the dimmed screen: the feeling, which can be changed, any
@@ -84,7 +98,7 @@ struct ReflectionOverlay: View {
       feeling
       if !store.todayNotes.isEmpty { earlier }
 
-      Text(store.todayNotes.isEmpty ? phase.reflectionPrompt : "What else is here now?")
+      Text(store.todayNotes.isEmpty ? phase.reflectionPrompt : phase.followUpPrompt)
         .font(TodayType.question)
         .foregroundStyle(ink.opacity(0.9))
         .fixedSize(horizontal: false, vertical: true)
