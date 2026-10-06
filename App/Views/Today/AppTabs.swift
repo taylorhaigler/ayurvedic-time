@@ -276,8 +276,25 @@ struct ReflectionView: View {
   var onRevisit: (ReflectionNote) -> Void = { _ in }
 
   @Environment(ReflectionStore.self) private var store
-  /// Older days the person has opened from their folded row.
-  @State private var unfolded: Set<Date> = []
+  /// Days the person has folded or opened, against their usual state.
+  @State private var toggled: Set<Date> = []
+  /// Reflections opened to their full words.
+  @State private var expandedNotes: Set<UUID> = []
+
+  /// Whether a day is older than a week, so it starts folded.
+  private static func isOlder(_ day: Date) -> Bool {
+    let calendar = Calendar.current
+    return (calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: .now)).day ?? 0) >= 7
+  }
+
+  /// Days fold and open with a tap: recent days start open, older ones folded.
+  private func isFolded(_ day: Date) -> Bool { Self.isOlder(day) != toggled.contains(day) }
+
+  private func toggle(_ day: Date) {
+    withAnimation(.easeInOut(duration: 0.5)) {
+      if toggled.contains(day) { toggled.remove(day) } else { toggled.insert(day) }
+    }
+  }
   /// The season orb whose day and words are showing.
   @State private var openOrb: UUID?
   /// How far back the page is looking: days, weeks, months, seasons or the year.
@@ -296,7 +313,7 @@ struct ReflectionView: View {
   /// Moves closer to a day: opens the Day level there, unfolding it if it was folded.
   private func goCloser(to day: Date) {
     let day = Calendar.current.startOfDay(for: day)
-    unfolded.insert(day)
+    if Self.isOlder(day) { toggled.insert(day) } else { toggled.remove(day) }
     withAnimation(.easeInOut(duration: 0.6)) { zoom = .days }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
@@ -499,14 +516,11 @@ struct ReflectionView: View {
       + store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.words))
       .sorted { $0.date < $1.date }
     let firstFeeling: UUID? = moments.compactMap { if case .feeling(let entry) = $0 { entry.id } else { nil } }.first
-    let isOlder = (calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: .now)).day ?? 0) >= 7
-    let isFolded = isOlder && !unfolded.contains(day)
+    let isFolded = isFolded(day)
     return VStack(alignment: .leading, spacing: 16) {
       if isFolded {
-        // An older day, folded to its name and a quiet row of its feelings. Tap to open.
-        Button {
-          withAnimation(.easeInOut(duration: 0.4)) { _ = unfolded.insert(day) }
-        } label: {
+        // A folded day: its name and a quiet row of its feelings. Tap to open.
+        Button { toggle(day) } label: {
           HStack(spacing: 12) {
             Text(Self.dayLabel(day))
               .font(.fraunces(17, relativeTo: .headline))
@@ -528,16 +542,16 @@ struct ReflectionView: View {
         .buttonStyle(.plain)
         .accessibilityHint("Opens this day")
       } else {
-      Button {
-        guard isOlder else { return }
-        withAnimation(.easeInOut(duration: 0.4)) { _ = unfolded.remove(day) }
-      } label: {
+      // Tap the day's name to fold it away.
+      Button { toggle(day) } label: {
         Text(Self.dayLabel(day))
           .font(.fraunces(19, relativeTo: .headline))
           .foregroundStyle(Palette.ink)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .allowsHitTesting(isOlder)
+      .accessibilityHint("Folds this day")
 
       VStack(alignment: .leading, spacing: 18) {
         ForEach(moments) { moment in
@@ -555,32 +569,54 @@ struct ReflectionView: View {
                 .font(.manrope(13, .medium, relativeTo: .footnote))
             }
           case .words(let note):
-            // The words are the heart of the day; tap them to open again.
-            Button { onRevisit(note) } label: {
-              HStack(alignment: .top, spacing: 14) {
-                Circle()
-                  .fill(note.energy?.color ?? Palette.sand)
-                  .frame(width: 8, height: 8)
-                  .frame(width: 16, height: 16)
+            // The words are the heart of the day: tap to read them in full, tap again to shrink.
+            let isOpen = expandedNotes.contains(note.id)
+            HStack(alignment: .top, spacing: 14) {
+              Circle()
+                .fill(note.energy?.color ?? Palette.sand)
+                .frame(width: isOpen ? 10 : 8, height: isOpen ? 10 : 8)
+                .frame(width: 16, height: 16)
+                .padding(.top, 2)
+              VStack(alignment: .leading, spacing: 6) {
+                Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
+                  .font(.manrope(11, .medium, relativeTo: .caption))
+                  .foregroundStyle(Palette.softInk)
+                Text(note.text)
+                  .font(.fraunces(isOpen ? 20 : 18, .italic, relativeTo: .body))
+                  .foregroundStyle(Palette.ink.opacity(0.88))
+                  .lineSpacing(isOpen ? 6 : 4)
+                  .lineLimit(isOpen ? nil : 2)
+                  .multilineTextAlignment(.leading)
+                  .fixedSize(horizontal: false, vertical: true)
+                if isOpen {
+                  // Once open, the reflection can be edited or let go.
+                  Button { onRevisit(note) } label: {
+                    Text("Edit or remove")
+                      .font(.fraunces(14, .italic, relativeTo: .footnote))
+                      .foregroundStyle(Palette.ink.opacity(0.6))
+                      .overlay(alignment: .bottom) {
+                        Line()
+                          .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                          .frame(height: 1)
+                          .offset(y: 3)
+                          .foregroundStyle(Palette.ink.opacity(0.35))
+                      }
+                  }
+                  .buttonStyle(.plain)
                   .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 4) {
-                  Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
-                    .font(.manrope(11, .medium, relativeTo: .caption))
-                    .foregroundStyle(Palette.softInk)
-                  Text(note.text)
-                    .font(.fraunces(18, .italic, relativeTo: .body))
-                    .foregroundStyle(Palette.ink.opacity(0.88))
-                    .lineSpacing(4)
-                    .lineLimit(4)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                  .transition(.opacity)
                 }
-                Spacer(minLength: 0)
               }
-              .contentShape(.rect)
+              Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens this reflection")
+            .contentShape(.rect)
+            .onTapGesture {
+              withAnimation(.easeInOut(duration: 0.4)) {
+                if isOpen { expandedNotes.remove(note.id) } else { expandedNotes.insert(note.id) }
+              }
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(isOpen ? "Shrinks this reflection" : "Opens this reflection in full")
           }
         }
       }
@@ -652,16 +688,7 @@ struct ReflectionView: View {
               }
             case .weeks: weeksView
             case .months: monthsView
-            case .seasons:
-              VStack(spacing: 8) {
-                if seasonGroups.count < 2 {
-                  Text("Earlier seasons will gather here as the year turns.")
-                    .font(.fraunces(15, .italic, relativeTo: .callout))
-                    .foregroundStyle(Palette.softInk)
-                    .padding(.top, 8)
-                }
-                ForEach(seasonGroups.dropFirst(), id: \.first) { group in seasonSummary(group) }
-              }
+            case .seasons: seasonsView
             case .year: yearView
             }
           }
@@ -815,6 +842,59 @@ struct ReflectionView: View {
     .padding(.top, 8)
   }
 
+  /// The season we're in, as a soft wash of its dosha colour behind the farthest levels.
+  private var seasonWash: some View {
+    Ellipse()
+      .fill(Season.at(.now).dosha.color.opacity(0.28))
+      .padding(.horizontal, -60)
+      .blur(radius: 60)
+      .allowsHitTesting(false)
+  }
+
+  /// Seasons as quarters of the Āyurvedic year: the one we're in drawn where it sits on the clock, its
+  /// days as orbs along its curve, and earlier seasons as faded quarters beside their look back. Every
+  /// orb keeps the place it will have on the year's full circle.
+  private var seasonsView: some View {
+    let calendar = Calendar.current
+    return VStack(alignment: .leading, spacing: 18) {
+      if let current = seasonGroups.first {
+        let season = Season.at(current[0])
+        // A title the same height as the year's, so the circle sits in the same place on both.
+        Text("Your \(season.name.lowercased()) on the Āyurvedic clock")
+          .font(.fraunces(18, relativeTo: .headline))
+          .foregroundStyle(Palette.ink)
+        let entries = store.entries.filter { entry in current.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
+        SeasonArc(season: season, entries: entries, faded: false, space: timeSpace) { day in goCloser(to: day) }
+          .frame(height: 300)
+          .frame(maxWidth: .infinity)
+      }
+      ForEach(seasonGroups.dropFirst(), id: \.first) { group in
+        let season = Season.at(group[0])
+        let entries = store.entries.filter { entry in group.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
+        Button { goCloser(to: group[0]) } label: {
+          HStack(alignment: .center, spacing: 16) {
+            SeasonArc(season: season, entries: entries, faded: true, space: timeSpace) { day in goCloser(to: day) }
+              .frame(width: 130, height: 130)
+            VStack(alignment: .leading, spacing: 6) {
+              Text("Your \(season.name.lowercased())")
+                .font(.fraunces(18, .medium, relativeTo: .headline))
+                .foregroundStyle(season.dosha.deepColor)
+              Text(Self.observation(entries))
+                .font(.fraunces(14, .italic, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink.opacity(0.7))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(.top, 8)
+    .background(seasonWash)
+  }
+
   /// Your year on the Āyurvedic clock: each day's feeling placed around the seasons, so your own
   /// rhythm shows beside the doshas'.
   private var yearView: some View {
@@ -826,15 +906,16 @@ struct ReflectionView: View {
       ZStack {
         YearFace(yearPosition: Self.yearPosition(.now), season: season, yours: store.constitution?.dominant ?? [],
                  selected: .season(season), ink: Palette.ink) { _ in }
-        YearFeelings(entries: store.entries, space: timeSpace) { day in goCloser(toWeekOf: day) }
+        YearFeelings(entries: store.entries, space: timeSpace) { day in goCloser(to: day) }
       }
       .frame(height: 300)
       .frame(maxWidth: .infinity)
-      Text("Each orb is a day you noticed, placed where it fell in the year. Tap one to see its week.")
+      Text("Each orb is a day you noticed, placed where it fell in the year. Tap one to see its day.")
         .font(.fraunces(15, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.softInk)
     }
     .padding(.top, 8)
+    .background(seasonWash)
   }
 
   /// Where a date falls around the year, in months from January.
@@ -886,6 +967,68 @@ struct YearFeelings: View {
       }
     }
     .accessibilityHidden(true)
+  }
+}
+
+/// One season as a quarter of the Āyurvedic year: a soft band in its dosha colour where it sits on
+/// the clock, its name following the curve, and its days as orbs at the places they hold on the
+/// year's full circle, so zooming out to the year completes the circle around them.
+struct SeasonArc: View {
+  var season: Season
+  var entries: [EnergyEntry]
+  var faded: Bool
+  var space: Namespace.ID
+  var onTapDay: (Date) -> Void
+
+  private var span: (Double, Double) {
+    switch season {
+    case .spring: (2, 5)
+    case .summer: (5, 8)
+    case .autumn: (8, 11)
+    case .winter: (11, 14)
+    }
+  }
+
+  private static func angle(month: Double) -> Angle { .degrees((month - 6.5) / 12 * 360 - 90) }
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = min(proxy.size.width, proxy.size.height)
+      let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
+      let face = size * 0.48
+      let band = face * 0.84
+      let (from, to) = span
+      ZStack {
+        // A faint dotted circle hints at the rest of the year, still to come.
+        if !faded {
+          Circle()
+            .stroke(Palette.ink.opacity(0.14), style: StrokeStyle(lineWidth: 0.8, dash: [2, 5]))
+            .frame(width: band + face, height: band + face)
+            .position(center)
+        }
+        // A soft glow within the quarter.
+        Path { path in
+          path.addArc(center: center, radius: band * 0.6, startAngle: Self.angle(month: from), endAngle: Self.angle(month: to), clockwise: false)
+        }
+        .stroke(season.dosha.color.opacity(faded ? 0.18 : 0.32), lineWidth: band * 0.75)
+        .blur(radius: 18)
+        // The quarter of the year's band.
+        Path { path in
+          path.addArc(center: center, radius: (band + face) / 2, startAngle: Self.angle(month: from) + .degrees(1), endAngle: Self.angle(month: to) - .degrees(1), clockwise: false)
+        }
+        .stroke(season.dosha.color.opacity(faded ? 0.35 : 0.7), style: StrokeStyle(lineWidth: face - band, lineCap: .round))
+        if !faded {
+          CurvedText(text: season.name, fontName: "Fraunces-SemiBold", size: 12, radius: (band + face) / 2,
+                     center: center, angle: Self.angle(month: (from + to) / 2), color: Palette.ink.opacity(0.85))
+        }
+      }
+    }
+    .overlay {
+      YearFeelings(entries: entries, space: space, onTap: onTapDay)
+        .opacity(faded ? 0.7 : 1)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("\(season.name), \(season.dosha.name) season")
   }
 }
 
