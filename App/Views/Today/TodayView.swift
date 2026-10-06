@@ -354,8 +354,14 @@ struct EnergyCheckIn: View {
             withAnimation(.easeInOut(duration: 0.5)) { isSettled = false }
           } label: {
             ZStack {
-              BreathingOrb(color: chosen.color, seed: 1)
-                .frame(width: 72, height: 72)
+              // A wide, faint halo and a softened core, so the orb melts into the sky.
+              Circle()
+                .fill(chosen.color.opacity(0.35))
+                .frame(width: 96, height: 96)
+                .blur(radius: 20)
+              BreathingOrb(color: chosen.color.opacity(0.55), seed: 1)
+                .frame(width: 60, height: 60)
+                .blur(radius: 4)
               Text(chosen.rawValue)
                 .font(TodayType.detail)
                 .foregroundStyle(ink)

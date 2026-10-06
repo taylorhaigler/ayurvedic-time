@@ -90,7 +90,7 @@ struct ReflectionOverlay: View {
         .fixedSize(horizontal: false, vertical: true)
 
       // A soft, borderless space to write in.
-      TextField("A word, a line, whatever comes", text: $text, axis: .vertical)
+      TextField("An opportunity to reflect on how you are feeling", text: $text, axis: .vertical)
         .font(.fraunces(17, .italic, relativeTo: .body))
         .foregroundStyle(ink)
         .lineLimit(3...6)
