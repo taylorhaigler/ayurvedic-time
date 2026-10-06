@@ -442,6 +442,8 @@ struct ReflectionView: View {
     var color: Color
     /// The check-ins that make up the pattern, newest first.
     var evidence: [EnergyEntry]
+    /// The sentence in pieces, the feeling and dosha words carrying their colours.
+    var parts: [(String, Color?)] = []
   }
 
   /// The pattern in view.
@@ -505,7 +507,12 @@ struct ReflectionView: View {
         id: "time-\(group.key)",
         text: "\(when) you've often felt \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
         color: sample.energy.color,
-        evidence: group.value.sorted { $0.date > $1.date }))
+        evidence: group.value.sorted { $0.date > $1.date },
+        parts: [("\(when) you've often felt ", nil),
+                (sample.energy.rawValue, sample.energy.textColor),
+                (" in ", nil),
+                (hourDosha(sample).name, hourDosha(sample).deepColor),
+                (" \(part(sample))s.", nil)]))
     }
     // Your dosha as the lens: the hours you've felt most at ease, and why they might suit you.
     let calm: Set<Energy> = [.balanced, .grounded, .mellow]
@@ -521,7 +528,10 @@ struct ReflectionView: View {
         id: "dosha-\(constitution.title)-\(around.rawValue)",
         text: "As \(constitution.title), you've felt most at ease in \(around.name) hours, \(meeting).",
         color: around.color,
-        evidence: best.value.sorted { $0.date > $1.date }))
+        evidence: best.value.sorted { $0.date > $1.date },
+        parts: [("As \(constitution.title), you've felt most at ease in ", nil),
+                (around.name, around.deepColor),
+                (" hours, \(meeting).", nil)]))
     }
     return insights
   }
@@ -594,27 +604,40 @@ struct ReflectionView: View {
   private func insightBlock(_ insight: Insight, text: String, isLead: Bool) -> some View {
     let answer = patternResponses[insight.id]
     let showsEvidence = openEvidence == insight.id
-    return VStack(alignment: .leading, spacing: 10) {
+    // The pattern as one sentence, its feeling and dosha words in their own colours.
+    let sentence = insight.parts.isEmpty
+      ? Text(text)
+      : insight.parts.reduce(Text("")) { line, part in
+          line + Text(part.0).foregroundStyle(part.1 ?? Palette.ink.opacity(0.85))
+        }
+    return VStack(alignment: .leading, spacing: 12) {
       Button {
-        withAnimation(.easeInOut(duration: 0.4)) { openEvidence = showsEvidence ? nil : insight.id }
+        withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       } label: {
-        Text(text)
-          .font(isLead ? .fraunces(16, .italic, relativeTo: .callout) : .manrope(14, relativeTo: .subheadline))
-          .foregroundStyle(Palette.ink.opacity(isLead ? 0.75 : 0.7))
-          .lineSpacing(4)
+        sentence
+          .font(.fraunces(23, relativeTo: .title2))
+          .foregroundStyle(Palette.ink.opacity(0.85))
+          .lineSpacing(5)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
           .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .accessibilityHint(showsEvidence ? "Hides the days behind this pattern" : "Shows the days behind this pattern")
+      .accessibilityLabel(text)
 
-      // The days and words that make up the pattern.
-      if showsEvidence {
-        evidenceList(insight)
-          .transition(.opacity.combined(with: .offset(y: 4)))
+      // A clear way in: the days behind the pattern.
+      Button {
+        withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
+      } label: {
+        HStack(spacing: 6) {
+          dottedText(showsEvidence ? "Hide the days behind this" : "See the days behind this")
+          Image(systemName: showsEvidence ? "chevron.up" : "chevron.down")
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(Palette.ink.opacity(0.45))
+        }
       }
+      .buttonStyle(.plain)
 
       HStack(spacing: 16) {
         if answer == true {
@@ -634,11 +657,36 @@ struct ReflectionView: View {
     }
   }
 
-  /// Up to three days behind a pattern: the day, its feeling, and any words kept that day and hour.
+  /// The pattern whose days are open, if any.
+  private var openInsight: Insight? {
+    visibleInsights.first { $0.id == openEvidence }
+  }
+
+  /// The days behind the open pattern, to light up in the tally.
+  private var highlightedDays: Set<Date>? {
+    openInsight.map { Set($0.evidence.map { Calendar.current.startOfDay(for: $0.date) }) }
+  }
+
+  /// The open pattern's reflections, listed beneath the tally.
+  @ViewBuilder
+  private var openEvidenceList: some View {
+    if let insight = openInsight {
+      VStack(alignment: .leading, spacing: 10) {
+        Text("The days behind this")
+          .font(.manrope(12, .medium, relativeTo: .caption))
+          .foregroundStyle(Palette.softInk)
+        evidenceList(insight)
+      }
+      .padding(.top, 4)
+      .transition(.opacity.combined(with: .offset(y: 4)))
+    }
+  }
+
+  /// Up to five days behind a pattern: the day, its feeling, and any words kept that day and hour.
   private func evidenceList(_ insight: Insight) -> some View {
     let calendar = Calendar.current
     return VStack(alignment: .leading, spacing: 10) {
-      ForEach(insight.evidence.prefix(3)) { entry in
+      ForEach(insight.evidence.prefix(5)) { entry in
         let words = store.notes.first { calendar.isDate($0.date, inSameDayAs: entry.date) && $0.phase == entry.phase }
         HStack(alignment: .top, spacing: 10) {
           Circle()
@@ -732,24 +780,14 @@ struct ReflectionView: View {
     let entries = store.entries.filter { span.contains($0.date) }
     let (title, subtitle) = summaryTitles()
     VStack(alignment: .leading, spacing: 14) {
-        // The page's gentle lead: the time in view, with its dosha or dates beside it.
-        ViewThatFits(in: .horizontal) {
-          HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(title)
-              .font(.fraunces(25, .medium, relativeTo: .title2))
-              .foregroundStyle(season.dosha.deepColor)
-            if !subtitle.isEmpty {
-              clockLink(subtitle, color: season.dosha.deepColor)
-            }
-          }
-          .fixedSize()
-          VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-              .font(.fraunces(25, .medium, relativeTo: .title2))
-              .foregroundStyle(season.dosha.deepColor)
-            if !subtitle.isEmpty {
-              clockLink(subtitle, color: season.dosha.deepColor)
-            }
+        // A small label for the time in view; the pattern beneath is the page's headline.
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          Text(title.uppercased())
+            .font(.manrope(11, .semibold, relativeTo: .caption))
+            .tracking(1.2)
+            .foregroundStyle(season.dosha.deepColor.opacity(0.75))
+          if !subtitle.isEmpty {
+            clockLink(subtitle, color: season.dosha.deepColor)
           }
         }
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
@@ -1017,7 +1055,8 @@ struct ReflectionView: View {
           Group {
             switch zoom {
             case .days:
-              // Just today; the rest of the week lives in Week.
+              // Just today; the rest of the week lives in Week. An open pattern's days come first.
+              openEvidenceList.padding(.bottom, 12)
               if days.contains(where: { Calendar.current.isDateInToday($0) }) {
                 dayCard(Calendar.current.startOfDay(for: .now))
                   .onAppear { toggled.removeAll() }
@@ -1115,6 +1154,7 @@ struct ReflectionView: View {
     VStack(alignment: .leading, spacing: 14) {
       levelHeading(heading, detail)
       content()
+      openEvidenceList
     }
     .padding(.top, 6)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1161,6 +1201,8 @@ struct ReflectionView: View {
   /// A day's feelings as one soft gradient, the same at every level, or a pale wash when nothing was noticed.
   private func dayWash(_ day: Date, tint: Color? = nil) -> some View {
     let colors = dayColors(day)
+    let highlight = highlightedDays
+    let isLit = highlight?.contains(Calendar.current.startOfDay(for: day)) ?? false
     return RoundedRectangle(cornerRadius: 8, style: .continuous)
       .fill(colors.isEmpty
             // Quiet days take a faint wash of the season's dosha colour, or of sand.
@@ -1168,6 +1210,10 @@ struct ReflectionView: View {
             : AnyShapeStyle(LinearGradient(colors: colors.count == 1 ? [colors[0], colors[0].opacity(0.55)] : colors,
                                            startPoint: .top, endPoint: .bottom)))
       .blur(radius: colors.isEmpty ? 0 : 1.5)
+      // With a pattern open, its days glow and the rest step back.
+      .shadow(color: (colors.first ?? .clear).opacity(isLit ? 0.9 : 0), radius: isLit ? 6 : 0)
+      .opacity(highlight == nil || isLit ? 1 : 0.3)
+      .animation(.easeInOut(duration: 0.4), value: isLit)
   }
 
   /// Each week as a row of seven small skies, one for each day, washed in its feelings, with the
@@ -1190,7 +1236,7 @@ struct ReflectionView: View {
                 Button { if !entries(on: day).isEmpty { show(day) } } label: {
                   dayWash(day)
                     .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-w-\(day)") : AnyHashable(day), in: timeSpace)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
                 .disabled(entries(on: day).isEmpty)
@@ -1224,7 +1270,7 @@ struct ReflectionView: View {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.month], from: start, to: thisMonth).month ?? 0
         levelSection(ago == 0 ? start.formatted(.dateTime.month(.wide)) : start.formatted(.dateTime.month(.wide).year())) {
-          monthRibbon(start, height: 70, daysSoFar: true)
+          monthRibbon(start, height: 40, daysSoFar: true)
         }
       }
     }
@@ -1268,14 +1314,14 @@ struct ReflectionView: View {
   /// Months stacked as a column of ribbons, each named in its season's dosha colour, drawn the same
   /// way wherever they appear: the season shows its three months, the year all twelve.
   private func monthColumn(_ months: [Date]) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 6) {
       ForEach(months, id: \.self) { start in
         HStack(alignment: .center, spacing: 12) {
           Text(start.formatted(.dateTime.month(.abbreviated)))
             .font(.fraunces(13, relativeTo: .footnote))
             .foregroundStyle(Season.at(start).dosha.deepColor.opacity(Calendar.current.isDate(start, equalTo: .now, toGranularity: .month) ? 1 : 0.6))
             .frame(width: 32, alignment: .leading)
-          monthRibbon(start, height: 26)
+          monthRibbon(start, height: 16)
         }
       }
     }
@@ -1416,7 +1462,7 @@ struct ReflectionView: View {
                 .foregroundStyle(season.dosha.deepColor.opacity(0.7))
               monthColumn(seasonMonths)
             }
-            .padding(12)
+            .padding(10)
             .background(season.dosha.color.opacity(Season.at(.now) == season ? 0.18 : 0.08),
                         in: .rect(cornerRadius: 16, style: .continuous))
           }

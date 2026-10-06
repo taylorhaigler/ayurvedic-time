@@ -15,6 +15,17 @@ enum Energy: String, CaseIterable, Codable, Identifiable {
   var id: String { rawValue }
   var name: String { rawValue.capitalized }
 
+  /// A deeper tone of the feeling's colour, for words set in it.
+  var textColor: Color {
+    switch self {
+    case .mellow: Color(red: 0.55, green: 0.42, blue: 0.52)
+    case .grounded: Color(red: 0.42, green: 0.52, blue: 0.36)
+    case .balanced: Color(red: 0.62, green: 0.50, blue: 0.24)
+    case .lively: Color(red: 0.74, green: 0.44, blue: 0.30)
+    case .buzzing: Color(red: 0.70, green: 0.34, blue: 0.30)
+    }
+  }
+
   var color: Color {
     switch self {
     case .mellow: Color(red: 0.88, green: 0.84, blue: 0.86)
