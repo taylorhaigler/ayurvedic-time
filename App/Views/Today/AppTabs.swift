@@ -283,11 +283,14 @@ struct ReflectionView: View {
   /// Days whose earlier reflections have been unfolded.
   @State private var showingAllNotes: Set<Date> = []
 
-  /// Today and yesterday start open, today with its open step for the next reflection; every other
-  /// day starts folded.
+  /// The current week's days start open, today with its open step for the next reflection; earlier
+  /// days start folded.
   /// A tap on a day's name or orbs flips it.
-  private func startsOpen(_ day: Date) -> Bool {
-    Calendar.current.isDateInToday(day) || Calendar.current.isDateInYesterday(day)
+  private func startsOpen(_ day: Date) -> Bool { Self.isThisWeek(day) }
+
+  /// Whether a day falls in the current Monday-to-Sunday week.
+  private static func isThisWeek(_ day: Date) -> Bool {
+    weekCalendar.isDate(day, equalTo: .now, toGranularity: .weekOfYear)
   }
 
   private func isFolded(_ day: Date) -> Bool { startsOpen(day) == toggled.contains(day) }
@@ -310,15 +313,21 @@ struct ReflectionView: View {
   private static func dayID(_ day: Date) -> String { "day-\(Int(day.timeIntervalSince1970))" }
   private static func weekID(_ start: Date) -> String { "week-\(Int(start.timeIntervalSince1970))" }
 
-  /// Moves closer to a day: opens the Day level there, unfolding it if it was folded.
+  /// Moves closer to a day: opens the Week level, unfolds the day and scrolls to it.
   private func goCloser(to day: Date) {
     let day = Calendar.current.startOfDay(for: day)
     if startsOpen(day) { toggled.remove(day) } else { toggled.insert(day) }
-    withAnimation(.easeInOut(duration: 0.6)) { zoom = .days }
+    withAnimation(.easeInOut(duration: 0.6)) { zoom = .weeks }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
       scrollTarget = Self.dayID(day)
     }
+  }
+
+  /// Within the Week level, unfolds a day and scrolls to it.
+  private func show(_ day: Date) {
+    if isFolded(day) { toggle(day) }
+    scrollTarget = Self.dayID(day)
   }
 
   /// Moves closer to the week a day fell in.
@@ -359,13 +368,6 @@ struct ReflectionView: View {
     if weeks == 1 { return "\(weekday), last week" }
     if weeks < 5 { return "\(weekday), \(weeks) weeks ago" }
     return "A \(weekday) in \(day.formatted(.dateTime.month(.wide)))"
-  }
-
-  /// Days noticed within the last week, newest first.
-  private var lastSevenDays: [Date] {
-    let calendar = Calendar.current
-    let today = calendar.startOfDay(for: .now)
-    return days.filter { (calendar.dateComponents([.day], from: $0, to: today).day ?? 0) < 7 }
   }
 
   /// Every day with a check-in or a reflection, newest first.
@@ -472,33 +474,6 @@ struct ReflectionView: View {
       .padding(.top, 18)
       .padding(.bottom, 4)
       .frame(maxWidth: .infinity, alignment: .leading)
-      // No card: a soft wash of the season's dosha colour (lavender for Vata) that melts into the page.
-      .background {
-        // Drawn in a frame wider and taller than the summary, so its fading edges are never cut.
-        GeometryReader { proxy in
-          ZStack {
-            Ellipse()
-              .fill(season.dosha.color.opacity(0.55))
-              .padding(.horizontal, 40)
-              .padding(.vertical, 60)
-              .blur(radius: 44)
-            Ellipse()
-              .fill(season.dosha.color.opacity(0.3))
-              .padding(80)
-              .offset(x: 70, y: 24)
-              .blur(radius: 50)
-          }
-          .frame(width: proxy.size.width + 160, height: proxy.size.height + 140)
-          // Fading softly at its edges and away below, so the page seems to emerge from the season's colour.
-          .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22),
-                                   .init(color: .black, location: 0.5), .init(color: .clear, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-          }
-          .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-        }
-        .allowsHitTesting(false)
-      }
   }
 
   /// A gentle sentence on how feelings gathered in each part of the day: "Generally lively in the
@@ -529,8 +504,8 @@ struct ReflectionView: View {
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
     let isToday = calendar.isDateInToday(day)
-    // Today and yesterday share the same quiet label and open thread.
-    let isRecent = isToday || calendar.isDateInYesterday(day)
+    // This week's days share the same quiet label and open thread as today.
+    let isRecent = Self.isThisWeek(day)
     let feelings = entries(on: day).sorted { $0.date < $1.date }
     let notes = store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
     let isFolded = isFolded(day)
@@ -560,8 +535,6 @@ struct ReflectionView: View {
                 .fill(entry.energy.color)
                 .frame(width: isToday ? 16 : 14, height: isToday ? 16 : 14)
                 .blur(radius: 2)
-                // The day's first feeling travels between levels.
-                .matchedGeometryEffect(id: index == 0 ? AnyHashable(day) : AnyHashable(entry.id), in: timeSpace)
             }
             if isFolded && !notes.isEmpty {
               Circle().fill(Palette.ink.opacity(0.25)).frame(width: 5, height: 5).padding(.leading, 8)
@@ -746,6 +719,7 @@ struct ReflectionView: View {
           addReflectionLink
         } else {
           zoomPicker
+          VStack(alignment: .leading, spacing: 20) {
           // A look back over the time in view, changing with the level.
           levelSummary
             .id(zoom)
@@ -753,15 +727,11 @@ struct ReflectionView: View {
           Group {
             switch zoom {
             case .days:
-              // The last seven days; further back lives in Week, Month, Season and Year.
-              VStack(alignment: .leading, spacing: 0) {
-                // Without a today yet, the way to reflect sits above the days.
-                if !(lastSevenDays.first.map { Calendar.current.isDateInToday($0) } ?? false) {
-                  addReflectionLink.padding(.top, 12)
-                }
-                ForEach(lastSevenDays, id: \.self) { day in
-                  dayCard(day)
-                }
+              // Just today; the rest of the week lives in Week.
+              if days.contains(where: { Calendar.current.isDateInToday($0) }) {
+                dayCard(Calendar.current.startOfDay(for: .now))
+              } else {
+                addReflectionLink.padding(.top, 4)
               }
             case .weeks: weeksView
             case .months: monthsView
@@ -776,6 +746,9 @@ struct ReflectionView: View {
           .scaleEffect(1 + max(min((pinch - 1) * 0.08, 0.04), -0.04))
           .blur(radius: min(abs(pinch - 1) * 6, 3))
           .opacity(1 - min(abs(pinch - 1) * 0.6, 0.25))
+          }
+          // The season's colour reaches down behind the summary and the first lines beneath it.
+          .background(alignment: .top) { seasonGlow }
         }
       }
       .padding(24)
@@ -897,7 +870,8 @@ struct ReflectionView: View {
       .blur(radius: colors.isEmpty ? 0 : 1.5)
   }
 
-  /// The last weeks as rows of seven small skies, one for each day, washed in its feelings.
+  /// Each week as a row of seven small skies, one for each day, washed in its feelings, with the
+  /// week's days beneath. Tap a sky to go down to its day.
   private var weeksView: some View {
     let calendar = Self.weekCalendar
     let thisWeek = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
@@ -915,7 +889,8 @@ struct ReflectionView: View {
             ForEach(0..<7, id: \.self) { offset in
               let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
               VStack(spacing: 5) {
-                Button { if !entries(on: day).isEmpty { goCloser(to: day) } } label: {
+                // Tap a day's sky to go down to it.
+                Button { if !entries(on: day).isEmpty { show(day) } } label: {
                   dayWash(day)
                     .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-w-\(day)") : AnyHashable(day), in: timeSpace)
                     .frame(height: 54)
@@ -930,6 +905,13 @@ struct ReflectionView: View {
           }
         }
         .id(Self.weekID(start))
+        // The week's days, newest first, each with its feelings and words.
+        let weekDays = days.filter { $0 >= start && $0 < (calendar.date(byAdding: .day, value: 7, to: start) ?? start) }
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(weekDays, id: \.self) { day in
+            dayCard(day)
+          }
+        }
       }
     }
   }
@@ -993,14 +975,35 @@ struct ReflectionView: View {
     }
   }
 
-  /// The season we're in, as a soft wash of its dosha colour behind the farthest levels.
-  private var seasonWash: some View {
-    Ellipse()
-      .fill(Season.at(.now).dosha.color.opacity(0.28))
-      .padding(.horizontal, -60)
-      .blur(radius: 60)
-      .allowsHitTesting(false)
+  /// The season's dosha colour as a soft wash behind the summary and the first lines beneath it,
+  /// fading softly on every side so the page seems to emerge from it.
+  private var seasonGlow: some View {
+    let color = Season.at(.now).dosha.color
+    // As tall as what it encloses, up to a gentle limit, so it never floods an empty page.
+    return GeometryReader { proxy in
+      ZStack {
+        Ellipse()
+          .fill(color.opacity(0.45))
+          .padding(.horizontal, 40)
+          .padding(.vertical, 50)
+          .blur(radius: 44)
+        Ellipse()
+          .fill(color.opacity(0.22))
+          .padding(70)
+          .offset(x: 70, y: 30)
+          .blur(radius: 50)
+      }
+      .mask {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16),
+                               .init(color: .black, location: 0.62), .init(color: .clear, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+      }
+      .frame(width: proxy.size.width + 160, height: min(proxy.size.height + 110, 600))
+      .offset(x: -80, y: -50)
+    }
+    .allowsHitTesting(false)
   }
+
 
   /// The season as its three months stacked in a column of ribbons, so the month's threads simply
   /// gather into it. Earlier seasons follow, smaller, beside their look back.
@@ -1036,7 +1039,6 @@ struct ReflectionView: View {
         }
       }
     }
-    .background(seasonWash)
   }
 
   /// The first day of each of the three months in the season a date falls in.
@@ -1068,7 +1070,6 @@ struct ReflectionView: View {
       levelHeading(String(year))
       monthColumn(months)
     }
-    .background(seasonWash)
   }
 }
 
