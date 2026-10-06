@@ -283,11 +283,9 @@ struct ReflectionView: View {
   /// Days whose earlier reflections have been unfolded.
   @State private var showingAllNotes: Set<Date> = []
 
-  /// Today starts open when it holds reflections; every other day starts folded. A tap on a day's
-  /// name or orbs flips it.
-  private func startsOpen(_ day: Date) -> Bool {
-    Calendar.current.isDateInToday(day) && store.notes.contains { Calendar.current.isDateInToday($0.date) }
-  }
+  /// Today starts open, with its open step for the next reflection; every other day starts folded.
+  /// A tap on a day's name or orbs flips it.
+  private func startsOpen(_ day: Date) -> Bool { Calendar.current.isDateInToday(day) }
 
   private func isFolded(_ day: Date) -> Bool { startsOpen(day) == toggled.contains(day) }
 
@@ -550,24 +548,24 @@ struct ReflectionView: View {
   /// a faint thread, each a single line until tapped; with several, the latest shows first.
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
+    let isToday = calendar.isDateInToday(day)
     let feelings = entries(on: day).sorted { $0.date < $1.date }
     let notes = store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
     let isFolded = isFolded(day)
     let showsAll = showingAllNotes.contains(day) || notes.count < 2
     let shown = showsAll ? notes : Array(notes.suffix(1))
-    return VStack(alignment: .leading, spacing: isFolded ? 0 : 18) {
-      // The day's name and, beside it, how it felt; Today also offers a way to reflect.
-      HStack(alignment: .center, spacing: 12) {
+    return VStack(alignment: .leading, spacing: isFolded ? 0 : 20) {
+      // The day's name and, beside it, how it felt. Today reads a step larger than the days before.
       Button { toggle(day) } label: {
         HStack(alignment: .center, spacing: 12) {
           Text(Self.dayLabel(day))
-            .font(.fraunces(isFolded ? 17 : 19, relativeTo: .headline))
-            .foregroundStyle(Palette.ink.opacity(isFolded ? 0.75 : 1))
+            .font(.fraunces(isToday ? 22 : 18, isToday ? .medium : .regular, relativeTo: .headline))
+            .foregroundStyle(Palette.ink.opacity(isToday ? 1 : (isFolded ? 0.7 : 0.9)))
           HStack(spacing: -3) {
             ForEach(Array(feelings.enumerated()), id: \.element.id) { index, entry in
               Circle()
                 .fill(entry.energy.color)
-                .frame(width: 15, height: 15)
+                .frame(width: isToday ? 16 : 14, height: isToday ? 16 : 14)
                 .blur(radius: 2)
                 // The day's first feeling travels between levels.
                 .matchedGeometryEffect(id: index == 0 ? AnyHashable(day) : AnyHashable(entry.id), in: timeSpace)
@@ -583,64 +581,79 @@ struct ReflectionView: View {
       .buttonStyle(.plain)
       .accessibilityLabel("\(Self.dayLabel(day)), \(feelings.map(\.energy.rawValue).joined(separator: ", "))")
       .accessibilityHint(isFolded ? "Opens this day" : "Folds this day")
-      if calendar.isDateInToday(day) { addReflectionLink }
-      }
 
       if !isFolded {
-        if notes.isEmpty {
-          // No words that day: a quiet sentence of how it felt instead.
-          Text(feelings.map { "\($0.energy.rawValue) in the \(DayPhase(rawValue: $0.phase)?.name.lowercased() ?? "day")" }
-            .joined(separator: ", ").prefix(1).uppercased()
-            + feelings.map { "\($0.energy.rawValue) in the \(DayPhase(rawValue: $0.phase)?.name.lowercased() ?? "day")" }
-            .joined(separator: ", ").dropFirst() + ".")
-            .font(.fraunces(15, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.softInk)
-            .transition(.opacity)
-        } else {
-          VStack(alignment: .leading, spacing: 22) {
-            // Earlier words wait folded as a row of small dots in their feelings' colours.
+        // The day as one thread: earlier words as beads, the latest words, and on today, an open step.
+        VStack(alignment: .leading, spacing: 22) {
+          if notes.isEmpty {
+            // No words that day: a quiet sentence of how it felt instead.
+            let sentence = feelings.map { "\($0.energy.rawValue) in the \(DayPhase(rawValue: $0.phase)?.name.lowercased() ?? "day")" }.joined(separator: ", ")
+            HStack(spacing: 14) {
+              Color.clear.frame(width: 16, height: 8)
+              Text(sentence.prefix(1).uppercased() + sentence.dropFirst() + ".")
+                .font(.fraunces(15, .italic, relativeTo: .callout))
+                .foregroundStyle(Palette.softInk)
+            }
+          } else {
+            // Earlier words wait as small beads on the thread itself, in their feelings' colours.
             if !showsAll {
               Button {
                 withAnimation(.easeInOut(duration: 0.5)) { _ = showingAllNotes.insert(day) }
               } label: {
-                HStack(spacing: 14) {
-                  Color.clear.frame(width: 16, height: 10)
-                  HStack(spacing: 7) {
-                    ForEach(notes.dropLast()) { earlier in
-                      Circle()
-                        .fill(earlier.energy?.color ?? Palette.sand)
-                        .frame(width: 9, height: 9)
-                        .shadow(color: (earlier.energy?.color ?? Palette.sand).opacity(0.6), radius: 3)
-                    }
+                VStack(spacing: 8) {
+                  ForEach(notes.dropLast()) { earlier in
+                    Circle()
+                      .fill(earlier.energy?.color ?? Palette.sand)
+                      .frame(width: 8, height: 8)
+                      .shadow(color: (earlier.energy?.color ?? Palette.sand).opacity(0.6), radius: 3)
                   }
                 }
-                .padding(.vertical, 4)
+                .frame(width: 16)
+                .padding(.vertical, 2)
                 .contentShape(.rect)
               }
-              .accessibilityLabel(notes.count == 2 ? "1 earlier reflection" : "\(notes.count - 1) earlier reflections")
               .buttonStyle(.plain)
+              .accessibilityLabel(notes.count == 2 ? "1 earlier reflection" : "\(notes.count - 1) earlier reflections")
             }
             ForEach(shown) { note in
               noteRow(note, caption: [note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
             }
           }
-          // A faint thread running behind the words.
-          .overlay(alignment: .topLeading) {
-            Capsule()
-              .fill(Palette.ink.opacity(0.07))
-              .frame(width: 1.2)
-              .padding(.leading, 7.4)
-              .padding(.vertical, 6)
+          // Today ends in an open step: the place the next reflection will go.
+          if isToday {
+            Button(action: onReflect) {
+              HStack(spacing: 14) {
+                Circle()
+                  .stroke(Palette.ink.opacity(0.35), lineWidth: 1)
+                  .frame(width: 9, height: 9)
+                  .frame(width: 16, height: 16)
+                Text("Add a reflection")
+                  .font(.fraunces(16, .italic, relativeTo: .callout))
+                  .foregroundStyle(Palette.ink.opacity(0.55))
+              }
+              .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens today's reflection")
           }
-          .transition(.opacity)
         }
+        // A faint thread running behind the beads, dots and the open step.
+        .overlay(alignment: .topLeading) {
+          Capsule()
+            .fill(Palette.ink.opacity(0.08))
+            .frame(width: 1.2)
+            .padding(.leading, 7.4)
+            .padding(.vertical, 8)
+        }
+        .transition(.opacity)
       }
     }
-    .padding(.vertical, isFolded ? 16 : 24)
+    // More space around each day, a little more still around today.
+    .padding(.vertical, isFolded ? 20 : (isToday ? 28 : 24))
     .id(Self.dayID(day))
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .bottom) {
-      Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.8)
+      Rectangle().fill(Palette.ink.opacity(0.07)).frame(height: 0.8)
     }
   }
 
