@@ -276,15 +276,20 @@ struct ReflectionView: View {
   var onRevisit: (ReflectionNote) -> Void = { _ in }
 
   @Environment(ReflectionStore.self) private var store
-  /// Days the person has opened.
+  /// Days the person has opened or folded, against how they start.
   @State private var toggled: Set<Date> = []
   /// Reflections opened to their full words.
   @State private var expandedNotes: Set<UUID> = []
   /// Days whose earlier reflections have been unfolded.
   @State private var showingAllNotes: Set<Date> = []
 
-  /// Every day starts folded and opens with a tap on its name or its orbs.
-  private func isFolded(_ day: Date) -> Bool { !toggled.contains(day) }
+  /// Today starts open when it holds reflections; every other day starts folded. A tap on a day's
+  /// name or orbs flips it.
+  private func startsOpen(_ day: Date) -> Bool {
+    Calendar.current.isDateInToday(day) && store.notes.contains { Calendar.current.isDateInToday($0.date) }
+  }
+
+  private func isFolded(_ day: Date) -> Bool { startsOpen(day) == toggled.contains(day) }
 
   private func toggle(_ day: Date) {
     withAnimation(.easeInOut(duration: 0.5)) {
@@ -309,7 +314,7 @@ struct ReflectionView: View {
   /// Moves closer to a day: opens the Day level there, unfolding it if it was folded.
   private func goCloser(to day: Date) {
     let day = Calendar.current.startOfDay(for: day)
-    toggled.insert(day)
+    if startsOpen(day) { toggled.remove(day) } else { toggled.insert(day) }
     withAnimation(.easeInOut(duration: 0.6)) { zoom = .days }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
@@ -355,6 +360,13 @@ struct ReflectionView: View {
     if weeks == 1 { return "\(weekday), last week" }
     if weeks < 5 { return "\(weekday), \(weeks) weeks ago" }
     return "A \(weekday) in \(day.formatted(.dateTime.month(.wide)))"
+  }
+
+  /// Days noticed within the last week, newest first.
+  private var lastSevenDays: [Date] {
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: .now)
+    return days.filter { (calendar.dateComponents([.day], from: $0, to: today).day ?? 0) < 7 }
   }
 
   /// Every day with a check-in or a reflection, newest first.
@@ -688,13 +700,10 @@ struct ReflectionView: View {
           Group {
             switch zoom {
             case .days:
-              // Days gather into seasons, newest first; earlier seasons open with their own look back.
+              // The last seven days; further back lives in Week, Month, Season and Year.
               VStack(spacing: 0) {
-                ForEach(Array(seasonGroups.enumerated()), id: \.element.first) { index, group in
-                  if index > 0 { seasonSummary(group) }
-                  ForEach(group, id: \.self) { day in
-                    dayCard(day)
-                  }
+                ForEach(lastSevenDays, id: \.self) { day in
+                  dayCard(day)
                 }
               }
             case .weeks: weeksView
@@ -741,10 +750,10 @@ struct ReflectionView: View {
 
   // MARK: Levels of time
 
-  /// Day · Week · Month · Season · Year in light type, a dotted line beneath the level in view.
+  /// Day · Week · Month · Season · Year in light type, a soft background behind the level in view.
   /// Pinch moves between them too.
   private var zoomPicker: some View {
-    HStack(spacing: 18) {
+    HStack(spacing: 2) {
       ForEach(Zoom.allCases, id: \.self) { level in
         Button {
           withAnimation(.easeInOut(duration: 0.6)) { zoom = level }
@@ -752,24 +761,24 @@ struct ReflectionView: View {
           Text(level.name)
             .font(.fraunces(15, level == zoom ? .medium : .regular, relativeTo: .subheadline))
             .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.8 : 0.4))
-            // A dotted line beneath the level in view, gliding as the level changes.
-            .overlay(alignment: .bottom) {
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            // A soft background behind the level in view, gliding as the level changes.
+            .background {
               if level == zoom {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 3]))
-                  .frame(height: 1)
-                  .foregroundStyle(Palette.ink.opacity(0.5))
-                  .offset(y: 5)
-                  .matchedGeometryEffect(id: "level-line", in: timeSpace)
+                Capsule()
+                  .fill(Palette.sand.opacity(0.55))
+                  .matchedGeometryEffect(id: "level-highlight", in: timeSpace)
               }
             }
-            .padding(.bottom, 6)
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(level == zoom ? .isSelected : [])
       }
     }
+    // The first word lines up with the page; its highlight reaches into the margin.
+    .padding(.leading, -12)
   }
 
   private func entries(on day: Date) -> [EnergyEntry] {
