@@ -94,12 +94,6 @@ struct ClockOverlay: View {
     return month + day / days
   }
 
-  private var timeText: String {
-    let h = Int(hour) % 12 == 0 ? 12 : Int(hour) % 12
-    let m = Int((hour - Double(Int(hour))) * 60)
-    return String(format: "%d:%02d", h, m)
-  }
-
   /// Whether now falls in the night half of the clock, 6 in the evening to 6 in the morning.
   private var isNight: Bool { hour < 6 || hour >= 18 }
 
@@ -134,7 +128,7 @@ struct ClockOverlay: View {
               .font(.fraunces(22, .medium, relativeTo: .title2))
               .foregroundStyle(ink)
             // Where you are, plainly: the time and its dosha, the season and its dosha.
-            (Text("Now \(timeText), \(phase.name.lowercased()) · ")
+            (Text("\(phase.name) · ")
               + Text("\(now.name) time").foregroundStyle(now.deepColor)
               + Text(" · \(season.name), ")
               + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
