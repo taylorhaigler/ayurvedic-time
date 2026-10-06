@@ -109,24 +109,25 @@ struct ClockOverlay: View {
   /// Whether now falls in the night half of the clock, 6 in the evening to 6 in the morning.
   private var isNight: Bool { hour < 6 || hour >= 18 }
 
+  /// Three short layers, each adding something new: first about the tapped part, then the year's
+  /// rhythm (or the day's, from the year), then a life. How it meets the person's own dosha lives
+  /// in "How this impacts your doshas" instead.
   private var layers: [String] {
-    var layers: [String] = []
-    // First, that a dosha's time comes round twice a day.
+    let life = "Even a life moves through them: Kapha in childhood, Pitta in the active middle years, and Vata in later life."
     switch shown {
     case .dosha(let dosha):
-      layers.append("\(dosha.name) time comes twice a day: \(dosha.hours(atNight: false)), and again \(dosha.hours(atNight: true)).")
+      return [
+        "\(dosha.name) time comes twice a day: \(dosha.hours(atNight: false)), and again \(dosha.hours(atNight: true)).",
+        "The year follows the same rhythm: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.",
+        life,
+      ]
     case .season(let item):
-      layers.append(item.inYou)
+      return [
+        item.inYou,
+        "Each day follows the same rhythm, twice over: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6.",
+        life,
+      ]
     }
-    layers += [
-      "Each day moves through the doshas twice: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night.",
-      "The year follows the same rhythm: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.",
-      "Even a life moves through them: Kapha in childhood, Pitta in the active middle years, and Vata in later life.",
-    ]
-    if let doshas = constitution?.dominant, !doshas.isEmpty {
-      layers.append(doshas.map { "As \($0.name), your own qualities are strongest from \($0.clockHours)." }.joined(separator: " "))
-    }
-    return layers
   }
 
   var body: some View {
@@ -437,7 +438,7 @@ struct ClockFace: View {
       let size = min(proxy.size.width, proxy.size.height)
       let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
       let face = size * 0.48
-      let band = face * 0.8
+      let band = face * 0.84
       let inner = face * 0.26
 
       ZStack {
