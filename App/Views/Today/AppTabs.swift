@@ -566,9 +566,11 @@ struct ReflectionView: View {
     let isFolded = isFolded(day)
     let showsAll = showingAllNotes.contains(day) || notes.count < 2
     let shown = showsAll ? notes : Array(notes.suffix(1))
-    return VStack(alignment: .leading, spacing: isFolded ? 0 : 20) {
-      // The day's name and, beside it, how it felt. Today needs none: the summary above names it.
-      if !isToday {
+    return VStack(alignment: .leading, spacing: isFolded ? 0 : (isToday ? 14 : 20)) {
+      // Today keeps a quiet label; earlier days show their name and, beside it, how they felt.
+      if isToday {
+        levelHeading("Today")
+      } else {
       Button { toggle(day) } label: {
         HStack(alignment: .center, spacing: 12) {
           Text(Self.dayLabel(day))
@@ -663,7 +665,7 @@ struct ReflectionView: View {
       }
     }
     // More space around each day, a little more still around today.
-    .padding(.top, isToday ? 6 : (isFolded ? 20 : 24))
+    .padding(.top, isToday ? 10 : (isFolded ? 20 : 24))
     .padding(.bottom, isFolded ? 20 : (isToday ? 28 : 24))
     .id(Self.dayID(day))
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -877,12 +879,12 @@ struct ReflectionView: View {
     .accessibilityHint("Opens today's reflection")
   }
 
-  /// A level's heading: a gentle lead in the serif, then the dates it covers, softer.
-  private func levelHeading(_ lead: String, _ detail: String) -> some View {
-    (Text(lead).foregroundStyle(Palette.ink)
-      + Text("  ·  ").foregroundStyle(Palette.ink.opacity(0.35))
-      + Text(detail).foregroundStyle(Palette.softInk))
-      .font(.fraunces(18, relativeTo: .headline))
+  /// A level's heading, kept quiet beneath the summary: a small lead, then the dates it covers.
+  private func levelHeading(_ lead: String, _ detail: String? = nil) -> some View {
+    (Text(lead).foregroundStyle(Palette.ink.opacity(0.6))
+      + Text(detail.map { "  ·  \($0)" } ?? "").foregroundStyle(Palette.softInk.opacity(0.75)))
+      .font(.manrope(13, .medium, relativeTo: .footnote))
+      .tracking(0.3)
   }
 
   /// Weeks begin on Monday, so "this week" reads as Monday to Sunday.
@@ -926,10 +928,7 @@ struct ReflectionView: View {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.weekOfYear], from: start, to: thisWeek).weekOfYear ?? 0
         VStack(alignment: .leading, spacing: 10) {
-          // The current week sits right under the summary, which already names it.
-          if ago > 0 {
-            levelHeading(ago == 1 ? "Last week" : "\(ago) weeks ago", Self.weekRange(from: start))
-          }
+          levelHeading(ago == 0 ? "This week" : ago == 1 ? "Last week" : "\(ago) weeks ago", Self.weekRange(from: start))
           HStack(spacing: 6) {
             ForEach(0..<7, id: \.self) { offset in
               let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
@@ -962,15 +961,12 @@ struct ReflectionView: View {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.month], from: start, to: thisMonth).month ?? 0
         VStack(alignment: .leading, spacing: 10) {
-          // The current month sits right under the summary, which already names it.
           if ago == 0 {
-            EmptyView()
+            levelHeading("This month", start.formatted(.dateTime.month(.wide)))
           } else if ago == 1 {
             levelHeading("Last month", start.formatted(.dateTime.month(.wide)))
           } else {
-            Text(start.formatted(.dateTime.month(.wide).year()))
-              .font(.fraunces(18, relativeTo: .headline))
-              .foregroundStyle(Palette.ink)
+            levelHeading(start.formatted(.dateTime.month(.wide).year()))
           }
           monthRibbon(start, height: 70)
         }
@@ -1030,7 +1026,10 @@ struct ReflectionView: View {
     let calendar = Calendar.current
     return VStack(alignment: .leading, spacing: 30) {
       if let current = seasonGroups.first {
-        monthColumn(Self.seasonMonths(of: current[0]))
+        VStack(alignment: .leading, spacing: 12) {
+          levelHeading("This season", Season.at(current[0]).name)
+          monthColumn(Self.seasonMonths(of: current[0]))
+        }
       }
       ForEach(seasonGroups.dropFirst(), id: \.first) { group in
         let season = Season.at(group[0])
@@ -1083,8 +1082,11 @@ struct ReflectionView: View {
     let year = calendar.component(.year, from: .now)
     let january = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
     let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: january) }
-    return monthColumn(months)
-      .background(seasonWash)
+    return VStack(alignment: .leading, spacing: 12) {
+      levelHeading("This year", String(year))
+      monthColumn(months)
+    }
+    .background(seasonWash)
   }
 }
 
