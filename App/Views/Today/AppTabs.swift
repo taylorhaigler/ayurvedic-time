@@ -390,28 +390,67 @@ struct ReflectionView: View {
     return groups
   }
 
-  /// A look back over a season: how the person tended to feel in each part of the day, the
-  /// feelings as a quiet row of orbs, and a couple of their own words. The current season reads
-  /// "so far"; a finished one as a whole.
-  @ViewBuilder
-  private func seasonSummary(_ group: [Date]) -> some View {
+  /// The span of time the summary looks back over at each level: today, this week, this month,
+  /// this season or this year.
+  private func summarySpan() -> DateInterval {
     let calendar = Calendar.current
-    let season = Season.at(group[0])
-    let isCurrent = Season.at(.now) == season && group.contains { calendar.isDateInToday($0) || $0 > .now.addingTimeInterval(-100 * 86_400) }
-    let entries = store.entries.filter { entry in group.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
-    let notes = store.notes.filter { note in group.contains { calendar.isDate(note.date, inSameDayAs: $0) } }
-    if !entries.isEmpty {
-      VStack(alignment: .leading, spacing: 14) {
-        // The page's gentle lead: the season, with its dosha beneath.
+    let now = Date.now
+    switch zoom {
+    case .days: return calendar.dateInterval(of: .day, for: now) ?? DateInterval(start: now, duration: 86_400)
+    case .weeks: return Self.weekCalendar.dateInterval(of: .weekOfYear, for: now) ?? DateInterval(start: now, duration: 604_800)
+    case .months: return calendar.dateInterval(of: .month, for: now) ?? DateInterval(start: now, duration: 2_592_000)
+    case .seasons:
+      let months = Self.seasonMonths(of: now)
+      let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? now) ?? now
+      return DateInterval(start: months.first ?? now, end: end)
+    case .year: return calendar.dateInterval(of: .year, for: now) ?? DateInterval(start: now, duration: 31_536_000)
+    }
+  }
+
+  /// The summary's title and the line beneath it, for the level in view.
+  private func summaryTitles() -> (String, String) {
+    let calendar = Calendar.current
+    let now = Date.now
+    let season = Season.at(now)
+    switch zoom {
+    case .days:
+      let hour = Double(calendar.component(.hour, from: now)) + Double(calendar.component(.minute, from: now)) / 60
+      return ("Your day so far", "\(Dosha.at(hour: hour).name) \(DayPhase.at(now).name.lowercased())")
+    case .weeks:
+      let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
+      return ("Your week so far", Self.weekRange(from: start))
+    case .months: return ("Your \(now.formatted(.dateTime.month(.wide))) so far", "\(season.dosha.name) season")
+    case .seasons: return ("Your \(season.name.lowercased()) so far", "\(season.dosha.name) season")
+    case .year: return ("Your year so far", String(calendar.component(.year, from: now)))
+    }
+  }
+
+  /// A look back over the time in view: how the person tended to feel in each part of the day, the
+  /// feelings as glowing orbs, and their words, revealed one orb at a time.
+  @ViewBuilder
+  private var levelSummary: some View {
+    let calendar = Calendar.current
+    let season = Season.at(.now)
+    let span = summarySpan()
+    let entries = store.entries.filter { span.contains($0.date) }.sorted { $0.date < $1.date }
+    let notes = store.notes.filter { span.contains($0.date) }
+    let (title, subtitle) = summaryTitles()
+    VStack(alignment: .leading, spacing: 14) {
+        // The page's gentle lead: the time in view, with its dosha or dates beneath.
         VStack(alignment: .leading, spacing: 4) {
-          Text(isCurrent ? "Your \(season.name.lowercased()) so far" : "Your \(season.name.lowercased())")
+          Text(title)
             .font(.fraunces(26, .medium, relativeTo: .title2))
             .foregroundStyle(season.dosha.deepColor)
-          Text("\(season.dosha.name) season")
+          Text(subtitle)
             .font(.manrope(13, .medium, relativeTo: .footnote))
             .foregroundStyle(season.dosha.deepColor.opacity(0.6))
         }
-        Text(Self.observation(entries))
+        if entries.isEmpty {
+          Text(zoom == .days ? "Nothing noticed yet today." : "Nothing noticed yet.")
+            .font(.fraunces(16, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.softInk)
+        } else {
+        Text(Self.observation(entries, singleDay: zoom == .days))
           .font(.fraunces(16, .italic, relativeTo: .callout))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
@@ -419,7 +458,7 @@ struct ReflectionView: View {
         // The season's feelings, oldest to newest, as glowing orbs. Tap one to see the day and the
         // words kept with it; the words stay hidden until then.
         HStack(spacing: 6) {
-          ForEach(Array(entries.suffix(10).enumerated()), id: \.element.id) { index, entry in
+          ForEach(Array(entries.suffix(9).enumerated()), id: \.element.id) { index, entry in
             Button {
               withAnimation(.easeInOut(duration: 0.4)) { openOrb = openOrb == entry.id ? nil : entry.id }
             } label: {
@@ -451,6 +490,7 @@ struct ReflectionView: View {
           }
           .transition(.opacity.combined(with: .offset(y: 4)))
         }
+        }
       }
       .padding(.vertical, 22)
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -481,15 +521,14 @@ struct ReflectionView: View {
         }
         .allowsHitTesting(false)
       }
-    }
   }
 
   /// A gentle sentence on how feelings gathered in each part of the day: "Generally lively in the
   /// mornings and mellow in the evenings." A noticing, never a verdict.
-  static func observation(_ entries: [EnergyEntry]) -> String {
-    let parts: [(String, [String])] = [
-      ("mornings", ["Morning"]), ("afternoons", ["Afternoon"]), ("evenings", ["Evening"]),
-    ]
+  static func observation(_ entries: [EnergyEntry], singleDay: Bool = false) -> String {
+    let parts: [(String, [String])] = singleDay
+      ? [("morning", ["Morning"]), ("afternoon", ["Afternoon"]), ("evening", ["Evening"])]
+      : [("mornings", ["Morning"]), ("afternoons", ["Afternoon"]), ("evenings", ["Evening"])]
     var phrases: [String] = []
     for (label, names) in parts {
       let inPart = entries.filter { names.contains(DayPhase(rawValue: $0.phase)?.name ?? "") }
@@ -502,7 +541,7 @@ struct ReflectionView: View {
     }
     guard !phrases.isEmpty else { return "A season of noticing has begun." }
     let joined = phrases.count > 1 ? phrases.dropLast().joined(separator: ", ") + " and " + phrases.last! : phrases[0]
-    let sentence = "Generally " + joined
+    let sentence = (singleDay ? "" : "Generally ") + joined
     return sentence.prefix(1).uppercased() + sentence.dropFirst() + "."
   }
 
@@ -698,9 +737,11 @@ struct ReflectionView: View {
             .lineSpacing(4)
           addReflectionLink
         } else {
-          // The season we're in leads the page, above the levels of time.
-          if let current = seasonGroups.first { seasonSummary(current) }
           zoomPicker
+          // A look back over the time in view, changing with the level.
+          levelSummary
+            .id(zoom)
+            .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
           Group {
             switch zoom {
             case .days:
@@ -928,17 +969,17 @@ struct ReflectionView: View {
     }
   }
 
-  /// Months stacked as a column of ribbons, each named in its season's dosha colour. The season shows
-  /// its three months; the year shows all twelve.
-  private func monthColumn(_ months: [Date], height: CGFloat) -> some View {
-    VStack(alignment: .leading, spacing: height > 30 ? 14 : 8) {
+  /// Months stacked as a column of ribbons, each named in its season's dosha colour, drawn the same
+  /// way wherever they appear: the season shows its three months, the year all twelve.
+  private func monthColumn(_ months: [Date]) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
       ForEach(months, id: \.self) { start in
         HStack(alignment: .center, spacing: 12) {
-          Text(start.formatted(.dateTime.month(height > 30 ? .abbreviated : .narrow)))
-            .font(.fraunces(height > 30 ? 14 : 12, relativeTo: .footnote))
+          Text(start.formatted(.dateTime.month(.abbreviated)))
+            .font(.fraunces(13, relativeTo: .footnote))
             .foregroundStyle(Season.at(start).dosha.deepColor.opacity(Calendar.current.isDate(start, equalTo: .now, toGranularity: .month) ? 1 : 0.6))
-            .frame(width: height > 30 ? 34 : 14, alignment: .leading)
-          monthRibbon(start, height: height)
+            .frame(width: 32, alignment: .leading)
+          monthRibbon(start, height: 26)
         }
       }
     }
@@ -962,7 +1003,7 @@ struct ReflectionView: View {
         let season = Season.at(current[0])
         VStack(alignment: .leading, spacing: 16) {
           levelHeading("This season", season.name)
-          monthColumn(Self.seasonMonths(of: current[0]), height: 54)
+          monthColumn(Self.seasonMonths(of: current[0]))
         }
       }
       ForEach(seasonGroups.dropFirst(), id: \.first) { group in
@@ -983,7 +1024,7 @@ struct ReflectionView: View {
             .contentShape(.rect)
           }
           .buttonStyle(.plain)
-          monthColumn(Self.seasonMonths(of: group[0]), height: 28)
+          monthColumn(Self.seasonMonths(of: group[0]))
             .opacity(0.8)
         }
       }
@@ -1019,7 +1060,7 @@ struct ReflectionView: View {
     let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: january) }
     return VStack(alignment: .leading, spacing: 16) {
       levelHeading("This year", String(year))
-      monthColumn(months, height: 22)
+      monthColumn(months)
     }
     .padding(.top, 8)
     .background(seasonWash)
