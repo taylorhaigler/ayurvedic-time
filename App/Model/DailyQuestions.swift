@@ -55,6 +55,12 @@ final class DailyQuestions {
     UserDefaults.standard.set(true, forKey: Key.skipped)
   }
 
+  /// Changes a "Not today" back, so today's question can be asked after all.
+  func unskipToday() {
+    isSkippedToday = false
+    UserDefaults.standard.set(false, forKey: Key.skipped)
+  }
+
   private func load() {
     refreshDay()
     let defaults = UserDefaults.standard

@@ -17,6 +17,8 @@ struct DailyQuestionCard: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   @State private var selected: Dosha?
+  /// Today's question stays folded until tapped.
+  @State private var isOpen = false
   /// Shown just after answering, before offering another.
   @State private var justAnswered = false
 
@@ -34,7 +36,11 @@ struct DailyQuestionCard: View {
       } else if justAnswered {
         noted
       } else if daily.canAnswerMore, let question {
-        ask(question)
+        if isOpen {
+          ask(question)
+        } else {
+          folded
+        }
       } else {
         rested
       }
@@ -43,10 +49,37 @@ struct DailyQuestionCard: View {
       }
     }
     .animation(.easeInOut(duration: 0.5), value: justAnswered)
+    .animation(.easeInOut(duration: 0.5), value: isOpen)
     .animation(.easeInOut(duration: 0.5), value: answered)
   }
 
   // MARK: Asking
+
+  /// Just the invitation to open today's question, marked by a soft dotted underline.
+  private var folded: some View {
+    Button {
+      withAnimation(.easeInOut(duration: 0.5)) { isOpen = true }
+    } label: {
+      HStack(spacing: 8) {
+        Text("Today's question")
+          .font(.fraunces(17, .italic, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.75))
+          .overlay(alignment: .bottom) {
+            Line()
+              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+              .frame(height: 1)
+              .offset(y: 3)
+              .foregroundStyle(ink.opacity(0.4))
+          }
+        Text("\(answered) of \(total)")
+          .font(TodayType.detail)
+          .foregroundStyle(ink.opacity(0.45))
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Opens today's question")
+  }
 
   private func ask(_ question: QuizQuestion) -> some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -69,14 +102,11 @@ struct DailyQuestionCard: View {
         .foregroundStyle(ink.opacity(0.9))
         .fixedSize(horizontal: false, vertical: true)
 
-      HStack(alignment: .top, spacing: 8) {
+      HStack(alignment: .top, spacing: 14) {
         ForEach(question.displayOptions) { option in
-          OptionCard(option: option, isSelected: selected == option.dosha, layout: .column) {
-            answer(question, with: option.dosha)
-          }
+          compactOption(option) { answer(question, with: option.dosha) }
         }
       }
-      .fixedSize(horizontal: false, vertical: true)
       .id(question.id)
       .transition(.opacity)
 
@@ -94,6 +124,34 @@ struct DailyQuestionCard: View {
       .foregroundStyle(ink.opacity(0.65))
       .buttonStyle(.plain)
     }
+  }
+
+  /// A small vignette with its quality and title beneath, sized for Today.
+  private func compactOption(_ option: QuizOption, action: @escaping () -> Void) -> some View {
+    let isChosen = selected == option.dosha
+    return Button(action: action) {
+      VStack(spacing: 8) {
+        VignetteView(option: option, isSelected: isChosen)
+          .frame(width: 62, height: 92)
+        Text(option.quality.uppercased())
+          .font(.manrope(9, .bold, relativeTo: .caption2))
+          .tracking(1)
+          .foregroundStyle(Palette.sandDeep)
+        Text(option.title)
+          .font(.fraunces(13, relativeTo: .footnote))
+          .foregroundStyle(ink.opacity(0.8))
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, 10)
+      .background(Palette.sand.opacity(isChosen ? 0.45 : 0), in: .rect(cornerRadius: 16, style: .continuous))
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .opacity(selected == nil || isChosen ? 1 : 0.4)
+    .accessibilityLabel(option.title)
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 
   private func answer(_ question: QuizQuestion, with dosha: Dosha) {
@@ -119,6 +177,7 @@ struct DailyQuestionCard: View {
         if daily.canAnswerMore && !evaluation.isComplete {
           Button {
             justAnswered = false
+            isOpen = true
           } label: {
             Label("Answer another", systemImage: "arrow.right")
               .labelStyle(TrailingIconLabelStyle())
@@ -126,6 +185,7 @@ struct DailyQuestionCard: View {
         }
         Button(evaluation.isComplete ? "Continue" : "Another tomorrow") {
           justAnswered = false
+          isOpen = false
         }
         .foregroundStyle(ink.opacity(0.55))
       }
@@ -142,6 +202,20 @@ struct DailyQuestionCard: View {
         .font(.fraunces(18, .italic, relativeTo: .body))
         .foregroundStyle(ink.opacity(0.7))
       progress
+      if daily.isSkippedToday {
+        Button {
+          withAnimation(.easeInOut(duration: 0.5)) {
+            daily.unskipToday()
+            isOpen = true
+          }
+        } label: {
+          Label("Ask me today after all", systemImage: "arrow.right")
+            .labelStyle(TrailingIconLabelStyle())
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.75))
+        }
+        .buttonStyle(.plain)
+      }
     }
   }
 
