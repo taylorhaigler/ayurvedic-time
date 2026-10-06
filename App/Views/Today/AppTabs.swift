@@ -90,7 +90,7 @@ struct AppRoot: View {
     }
     .frame(maxHeight: .infinity)
     if showsTabBar {
-      FloatingTabBar(selection: $tab, glowColor: tab == .today ? currentPhase.orb[0] : Palette.starburst)
+      FloatingTabBar(selection: $tab, glowColor: tab == .today ? currentPhase.orb[0] : Palette.starburst, isNight: currentPhase.isMoon)
         .padding(.top, 6)
         .background(tab == .today ? Color.clear : Palette.cream)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -221,6 +221,8 @@ struct FloatingTabBar: View {
   @Binding var selection: AppTab
   /// The glow beneath the active tab; on Today it takes the colour of the sun or moon.
   var glowColor: Color = Palette.starburst
+  /// Evening and night show a moon for Today instead of the sun.
+  var isNight: Bool = false
   @Namespace private var glow
 
   var body: some View {
@@ -264,7 +266,19 @@ struct FloatingTabBar: View {
   @ViewBuilder
   private func icon(_ tab: AppTab) -> some View {
     switch tab {
-    case .today: Image(systemName: "sun.max").font(.system(size: 21, weight: .light))
+    case .today:
+      // A soft sun in the same fine line as the lotus; a crescent moon from evening on.
+      ZStack {
+        if isNight {
+          MoonMark().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 19, height: 19)
+            .transition(.opacity)
+        } else {
+          SunMark().stroke(style: StrokeStyle(lineWidth: 1.1, lineCap: .round)).frame(width: 24, height: 24)
+            .transition(.opacity)
+        }
+      }
+      .frame(width: 27, height: 24)
+      .animation(.easeInOut(duration: 0.6), value: isNight)
     case .dosha: LotusShape().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 27, height: 18)
     case .reflection: Image(systemName: "book").font(.system(size: 19, weight: .light))
     }
@@ -1121,6 +1135,51 @@ private struct LivingOrb: View {
       }
       .scaleEffect((isOpen ? 1.2 : 1) * (1 + 0.06 * breath))
     }
+  }
+}
+
+/// A small sun: a circle with eight short, gentle rays set slightly apart from it.
+struct SunMark: Shape {
+  func path(in rect: CGRect) -> Path {
+    let center = CGPoint(x: rect.midX, y: rect.midY)
+    let size = min(rect.width, rect.height)
+    let core = size * 0.2
+    var path = Path()
+    path.addEllipse(in: CGRect(x: center.x - core, y: center.y - core, width: core * 2, height: core * 2))
+    for index in 0..<8 {
+      let angle = Double(index) * .pi / 4
+      // Rays alternate long and short, like light rather than spokes.
+      let inner = size * 0.32
+      let outer = size * (index.isMultiple(of: 2) ? 0.47 : 0.41)
+      path.move(to: CGPoint(x: center.x + inner * cos(angle), y: center.y + inner * sin(angle)))
+      path.addLine(to: CGPoint(x: center.x + outer * cos(angle), y: center.y + outer * sin(angle)))
+    }
+    return path
+  }
+}
+
+/// A slender crescent moon, opening to the right.
+struct MoonMark: Shape {
+  func path(in rect: CGRect) -> Path {
+    let size = min(rect.width, rect.height)
+    let r = size / 2
+    let center = CGPoint(x: rect.midX, y: rect.midY)
+    // The outer arc of the moon, and an inner arc offset to carve the crescent.
+    let inner = CGPoint(x: center.x + r * 0.45, y: center.y - r * 0.2)
+    let ri = r * 0.85
+    let dx = inner.x - center.x, dy = inner.y - center.y
+    let d = (dx * dx + dy * dy).squareRoot()
+    let a = (r * r - ri * ri + d * d) / (2 * d)
+    let h = (r * r - a * a).squareRoot()
+    let mx = center.x + a * dx / d, my = center.y + a * dy / d
+    let p1 = CGPoint(x: mx + h * dy / d, y: my - h * dx / d)
+    let p2 = CGPoint(x: mx - h * dy / d, y: my + h * dx / d)
+    func angle(_ p: CGPoint, _ c: CGPoint) -> Angle { .radians(atan2(p.y - c.y, p.x - c.x)) }
+    var path = Path()
+    path.addArc(center: center, radius: r, startAngle: angle(p1, center), endAngle: angle(p2, center), clockwise: true)
+    path.addArc(center: inner, radius: ri, startAngle: angle(p2, inner), endAngle: angle(p1, inner), clockwise: false)
+    path.closeSubpath()
+    return path
   }
 }
 
