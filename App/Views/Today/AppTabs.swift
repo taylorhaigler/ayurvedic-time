@@ -444,6 +444,7 @@ struct ReflectionView: View {
 
   /// The pattern in view, and the one opened to answer.
   @State private var insightPage = 0
+  @State private var insightDirection = 1
   @State private var answeringInsight: String?
 
   /// Keeps an answer to a pattern: true for "Feels true", false for "Not quite", which sets it aside.
@@ -511,33 +512,46 @@ struct ReflectionView: View {
     }
   }
 
-  /// The patterns one at a time, swiped through left to right, with small dots showing how many.
+  /// The patterns one at a time: swipe left or right, or tap the chevron, to move between them.
+  /// The card takes only the height its words need.
   private func insightPager(_ insights: [Insight]) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
-      TabView(selection: $insightPage) {
-        ForEach(Array(insights.enumerated()), id: \.element.id) { index, insight in
-          insightCard(insight)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .tag(index)
-        }
-      }
-      .tabViewStyle(.page(indexDisplayMode: .never))
-      .frame(height: 104)
-      .onChange(of: insights.count) { _, count in insightPage = min(insightPage, max(count - 1, 0)) }
-
-      if insights.count > 1 {
-        HStack(spacing: 6) {
-          ForEach(insights.indices, id: \.self) { index in
-            Circle()
-              .fill(Palette.ink.opacity(index == insightPage ? 0.55 : 0.18))
-              .frame(width: 5, height: 5)
-          }
-        }
-        .animation(.easeInOut(duration: 0.3), value: insightPage)
-        .padding(.leading, 28)
-        .accessibilityHidden(true)
+    let index = min(insightPage, insights.count - 1)
+    func move(_ step: Int) {
+      withAnimation(.easeInOut(duration: 0.4)) {
+        insightDirection = step
+        insightPage = (index + step + insights.count) % insights.count
+        answeringInsight = nil
       }
     }
+    return HStack(alignment: .center, spacing: 8) {
+      insightCard(insights[index])
+        .id(insights[index].id)
+        .transition(.asymmetric(
+          insertion: .opacity.combined(with: .offset(x: insightDirection >= 0 ? 24 : -24)),
+          removal: .opacity.combined(with: .offset(x: insightDirection >= 0 ? -24 : 24))))
+        .frame(maxWidth: .infinity, alignment: .leading)
+      if insights.count > 1 {
+        Button { move(1) } label: {
+          Image(systemName: "chevron.right")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Palette.ink.opacity(0.45))
+            .frame(width: 32, height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Next pattern")
+      }
+    }
+    .clipped()
+    .contentShape(.rect)
+    .gesture(
+      DragGesture(minimumDistance: 20)
+        .onEnded { value in
+          guard insights.count > 1, abs(value.translation.width) > abs(value.translation.height) else { return }
+          move(value.translation.width < 0 ? 1 : -1)
+        }
+    )
+    .onChange(of: insights.count) { _, count in insightPage = min(insightPage, max(count - 1, 0)) }
   }
 
   /// One pattern: a small glowing orb and its words. Tap it to answer "Feels true" or "Not quite".
@@ -571,7 +585,7 @@ struct ReflectionView: View {
         }
         .transition(.opacity)
       }
-      Spacer(minLength: 0)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .contentShape(.rect)
     .onTapGesture {
@@ -1194,31 +1208,17 @@ struct ReflectionView: View {
   /// fading softly on every side so the page seems to emerge from it.
   private var seasonGlow: some View {
     let color = Season.at(.now).dosha.color
-    // Drawn wider and taller than the summary, so its soft edges reach past it rather than cutting it.
+    // Hugs the summary: only a little wider and taller than its words, softly feathered at the edges.
     return GeometryReader { proxy in
-      ZStack {
-        Ellipse()
-          .fill(color.opacity(0.5))
-          .padding(.horizontal, 30)
-          .padding(.vertical, 40)
-          .blur(radius: 40)
-        Ellipse()
-          .fill(color.opacity(0.25))
-          .padding(60)
-          .offset(x: 70, y: 20)
-          .blur(radius: 46)
-      }
-      .frame(width: proxy.size.width + 160, height: proxy.size.height + 110)
-      // Fades out by the summary's last line, so it never creeps into the days below.
-      .mask {
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
-                               .init(color: .black, location: 0.62), .init(color: .clear, location: 0.86)],
-                       startPoint: .top, endPoint: .bottom)
-      }
-      .position(x: proxy.size.width / 2, y: proxy.size.height / 2 - 20)
+      RoundedRectangle(cornerRadius: 40, style: .continuous)
+        .fill(color.opacity(0.38))
+        .frame(width: proxy.size.width + 40, height: proxy.size.height + 16)
+        .blur(radius: 22)
+        .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
     }
     .allowsHitTesting(false)
   }
+
 
 
 
