@@ -440,12 +440,18 @@ struct ReflectionView: View {
     var id: String
     var text: String
     var color: Color
+    /// The same idea folded into the summary sentence: "like many Kapha mornings lately".
+    var woven: String
+    /// The check-ins that make up the pattern, newest first.
+    var evidence: [EnergyEntry]
   }
 
-  /// The pattern in view, and the one opened to answer.
+  /// The pattern in view.
   @State private var insightPage = 0
   @State private var insightDirection = 1
-  @State private var answeringInsight: String?
+  @State private var showsMorePatterns = false
+  /// The pattern whose evidence (its days and words) is showing.
+  @State private var openEvidence: String?
 
   /// Keeps an answer to a pattern: true for "Feels true", false for "Not quite", which sets it aside.
   private func respond(to insight: Insight, _ feelsTrue: Bool) {
@@ -477,13 +483,19 @@ struct ReflectionView: View {
 
     // A feeling returning in the same dosha's hours and part of the day.
     let groups = Dictionary(grouping: patternEntries) { "\($0.energy.rawValue)|\(hourDosha($0).rawValue)|\(part($0))" }
-    let repeated = groups.filter { $0.value.count >= 3 }.sorted { $0.value.count > $1.value.count }
+    // Most repeated first; on a tie, the one felt most recently, so the order holds steady.
+    let repeated = groups.filter { $0.value.count >= 3 }.sorted {
+      $0.value.count != $1.value.count ? $0.value.count > $1.value.count
+        : ($0.value.map(\.date).max() ?? .distantPast) > ($1.value.map(\.date).max() ?? .distantPast)
+    }
     var insights: [Insight] = []
     if let top = repeated.first, let sample = top.value.first {
       insights.append(Insight(
         id: "time-\(top.key)",
         text: "You often feel \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
-        color: sample.energy.color))
+        color: sample.energy.color,
+        woven: "Lately you've often felt \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
+        evidence: top.value.sorted { $0.date > $1.date }))
     }
     // Your dosha as the lens: the hours you've felt most at ease, and why they might suit you.
     let calm: Set<Energy> = [.balanced, .grounded, .mellow]
@@ -498,7 +510,9 @@ struct ReflectionView: View {
       insights.append(Insight(
         id: "dosha-\(constitution.title)-\(around.rawValue)",
         text: "As \(constitution.title), you've felt most at ease in \(around.name) hours, \(meeting).",
-        color: around.color))
+        color: around.color,
+        woven: "As \(constitution.title), you've often felt most at ease in \(around.name) hours.",
+        evidence: best.value.sorted { $0.date > $1.date }))
     }
     return insights
   }
@@ -512,26 +526,32 @@ struct ReflectionView: View {
     }
   }
 
-  /// Patterns noticed over time, set apart beneath the summary: each one to agree with or set aside.
+  /// The patterns still in play: not set aside with "Not quite".
+  private var visibleInsights: [Insight] {
+    patternInsights().filter { patternResponses[$0.id] != false }
+  }
+
+  /// Any further patterns wait behind a quiet "More patterns" link beneath the summary.
   @ViewBuilder
   private var patternsSection: some View {
-    let insights = patternInsights().filter { patternResponses[$0.id] != false }
-    if !insights.isEmpty {
-      // The longer view, set apart from the summary and the days.
-      VStack(alignment: .leading, spacing: 10) {
-        Text("PATTERNS NOTICED OVER TIME")
-          .font(.manrope(10, .semibold, relativeTo: .caption2))
-          .tracking(1.2)
-          .foregroundStyle(Palette.ink.opacity(0.45))
-        insightPager(insights)
-      }
-      // No card: a faint sand wash that melts into the page.
-      .padding(.horizontal, 14)
-      .padding(.vertical, 12)
-      .background {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-          .fill(Palette.sand.opacity(0.22))
-          .blur(radius: 6)
+    let more = Array(visibleInsights.dropFirst())
+    if !more.isEmpty {
+      VStack(alignment: .leading, spacing: 12) {
+        Button {
+          withAnimation(.easeInOut(duration: 0.4)) { showsMorePatterns.toggle() }
+        } label: {
+          HStack(spacing: 6) {
+            dottedText(showsMorePatterns ? "Fewer patterns" : (more.count == 1 ? "1 more pattern" : "\(more.count) more patterns"))
+            Image(systemName: showsMorePatterns ? "chevron.up" : "chevron.down")
+              .font(.system(size: 10, weight: .medium))
+              .foregroundStyle(Palette.ink.opacity(0.4))
+          }
+        }
+        .buttonStyle(.plain)
+        if showsMorePatterns {
+          insightPager(more)
+            .transition(.opacity)
+        }
       }
     }
   }
@@ -544,7 +564,6 @@ struct ReflectionView: View {
       withAnimation(.easeInOut(duration: 0.4)) {
         insightDirection = step
         insightPage = (index + step + insights.count) % insights.count
-        answeringInsight = nil
       }
     }
     return VStack(alignment: .trailing, spacing: 6) {
@@ -580,44 +599,90 @@ struct ReflectionView: View {
     .onChange(of: insights.count) { _, count in insightPage = min(insightPage, max(count - 1, 0)) }
   }
 
-  /// One pattern: a small glowing orb and its words. Tap it to answer "Feels true" or "Not quite".
+  /// One pattern in the pager.
   private func insightCard(_ insight: Insight) -> some View {
+    insightBlock(insight, text: insight.text, isLead: false)
+  }
+
+  /// A pattern's words with its answers always in view. Tap the words to see the days behind it.
+  private func insightBlock(_ insight: Insight, text: String, isLead: Bool) -> some View {
     let answer = patternResponses[insight.id]
-    let isAnswering = answeringInsight == insight.id
-    return HStack(alignment: .top, spacing: 12) {
-      VStack(alignment: .leading, spacing: 10) {
-        // Quieter than the summary's italic voice: a small sans note.
-        Text(insight.text)
-          .font(.manrope(14, relativeTo: .subheadline))
-          .foregroundStyle(Palette.ink.opacity(0.7))
+    let showsEvidence = openEvidence == insight.id
+    return VStack(alignment: .leading, spacing: 10) {
+      Button {
+        withAnimation(.easeInOut(duration: 0.4)) { openEvidence = showsEvidence ? nil : insight.id }
+      } label: {
+        Text(text)
+          .font(isLead ? .fraunces(16, .italic, relativeTo: .callout) : .manrope(14, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink.opacity(isLead ? 0.75 : 0.7))
           .lineSpacing(4)
+          .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: 16) {
-          if answer == true {
-            Text("Feels true")
-              .font(.manrope(12, .medium, relativeTo: .caption))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(.rect)
+      }
+      .buttonStyle(.plain)
+      .accessibilityHint(showsEvidence ? "Hides the days behind this pattern" : "Shows the days behind this pattern")
+
+      // The days and words that make up the pattern.
+      if showsEvidence {
+        evidenceList(insight)
+          .transition(.opacity.combined(with: .offset(y: 4)))
+      }
+
+      HStack(spacing: 16) {
+        if answer == true {
+          Text("Feels true")
+            .font(.manrope(12, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
+          // Noticing a pattern can be a moment to reflect.
+          Button(action: onReflect) { dottedText("Reflect on this") }
+            .buttonStyle(.plain)
+        } else {
+          Button { respond(to: insight, true) } label: { dottedText("Feels true") }
+            .buttonStyle(.plain)
+          Button { respond(to: insight, false) } label: { dottedText("Not quite") }
+            .buttonStyle(.plain)
+        }
+      }
+    }
+  }
+
+  /// Up to three days behind a pattern: the day, its feeling, and any words kept that day and hour.
+  private func evidenceList(_ insight: Insight) -> some View {
+    let calendar = Calendar.current
+    return VStack(alignment: .leading, spacing: 10) {
+      ForEach(insight.evidence.prefix(3)) { entry in
+        let words = store.notes.first { calendar.isDate($0.date, inSameDayAs: entry.date) && $0.phase == entry.phase }
+        HStack(alignment: .top, spacing: 10) {
+          Circle()
+            .fill(entry.energy.color)
+            .frame(width: 8, height: 8)
+            .shadow(color: entry.energy.color.opacity(0.6), radius: 3)
+            .padding(.top, 5)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(Self.dayLabel(calendar.startOfDay(for: entry.date)))
+              .font(.manrope(11, .medium, relativeTo: .caption))
               .foregroundStyle(Palette.softInk)
-            // Noticing a pattern can be a moment to reflect.
-            Button(action: onReflect) { dottedText("Reflect on this") }
+            if let words {
+              Button { onRevisit(words) } label: {
+                Text(words.text)
+                  .font(.fraunces(14, .italic, relativeTo: .footnote))
+                  .foregroundStyle(Palette.ink.opacity(0.75))
+                  .multilineTextAlignment(.leading)
+                  .lineLimit(2)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
               .buttonStyle(.plain)
-          } else if isAnswering {
-            Button { respond(to: insight, true) } label: { dottedText("Feels true") }
-              .buttonStyle(.plain)
-            Button { respond(to: insight, false) } label: { dottedText("Not quite") }
-              .buttonStyle(.plain)
+            }
           }
         }
-        .transition(.opacity)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .contentShape(.rect)
-    .onTapGesture {
-      guard answer == nil else { return }
-      withAnimation(.easeInOut(duration: 0.4)) { answeringInsight = isAnswering ? nil : insight.id }
+    .padding(.leading, 12)
+    .overlay(alignment: .leading) {
+      Capsule().fill(insight.color.opacity(0.6)).frame(width: 1.5)
     }
-    .accessibilityAddTraits(.isButton)
-    .accessibilityHint(answer == nil ? "Tap to answer whether this feels true" : "")
   }
 
   private func dottedText(_ text: String) -> some View {
@@ -713,6 +778,10 @@ struct ReflectionView: View {
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
           .fixedSize(horizontal: false, vertical: true)
+        }
+        // The strongest pattern, woven into the summary as its second thought.
+        if let lead = visibleInsights.first {
+          insightBlock(lead, text: lead.woven, isLead: true)
         }
       }
       .padding(.top, 18)
@@ -957,21 +1026,15 @@ struct ReflectionView: View {
           zoomPicker
           VStack(alignment: .leading, spacing: 20) {
           // A look back over the time in view, changing with the level.
-          levelSummary
-            // The season's colour behind the whole summary, fading softly past its edges.
-            .background { seasonGlow }
-            .padding(.bottom, 8)
-            .id(zoom)
-            .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
-          // Patterns sit apart from the summary, directly beneath it.
-          patternsSection
-            .id("patterns-\(zoom)")
-            .transition(.opacity)
-          // A fine line and a little space before the days themselves.
-          Rectangle()
-            .fill(Palette.ink.opacity(0.08))
-            .frame(height: 0.8)
-            .padding(.top, 4)
+          // What you've noticed: the summary and its patterns, held in one soft wash.
+          VStack(alignment: .leading, spacing: 14) {
+            levelSummary
+            patternsSection
+          }
+          .padding(.bottom, 10)
+          .background { seasonGlow }
+          .id(zoom)
+          .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
           Group {
             switch zoom {
             case .days:
