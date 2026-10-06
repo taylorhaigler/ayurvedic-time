@@ -297,8 +297,6 @@ struct ReflectionView: View {
       if toggled.contains(day) { toggled.remove(day) } else { toggled.insert(day) }
     }
   }
-  /// The season orb whose day and words are showing.
-  @State private var openOrb: UUID?
   /// How far back the page is looking: days, weeks, months, seasons or the year.
   @State private var zoom: Zoom = .days
   @State private var lastZoom = Date.distantPast
@@ -424,8 +422,8 @@ struct ReflectionView: View {
     }
   }
 
-  /// A look back over the time in view: how the person tended to feel in each part of the day, the
-  /// feelings as glowing orbs, and their words, revealed one orb at a time.
+  /// A look back over the time in view: how the person tended to feel in each part of the day. The
+  /// feelings and words themselves live in the view below.
   @ViewBuilder
   private var levelSummary: some View {
     let calendar = Calendar.current
@@ -469,41 +467,6 @@ struct ReflectionView: View {
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
           .fixedSize(horizontal: false, vertical: true)
-        // The season's feelings, oldest to newest, as glowing orbs. Tap one to see the day and the
-        // words kept with it; the words stay hidden until then.
-        HStack(spacing: 6) {
-          ForEach(Array(entries.suffix(9).enumerated()), id: \.element.id) { index, entry in
-            Button {
-              withAnimation(.easeInOut(duration: 0.4)) { openOrb = openOrb == entry.id ? nil : entry.id }
-            } label: {
-              LivingOrb(color: entry.energy.color, size: 20, isOpen: openOrb == entry.id, seed: Double(index))
-                .frame(width: 30, height: 40)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Feeling \(entry.energy.rawValue), \(Self.dayLabel(calendar.startOfDay(for: entry.date)))")
-          }
-        }
-        if let id = openOrb, let entry = entries.first(where: { $0.id == id }) {
-          let day = calendar.startOfDay(for: entry.date)
-          let words = notes.filter { calendar.isDate($0.date, inSameDayAs: entry.date) }
-          VStack(alignment: .leading, spacing: 8) {
-            Text("Feeling \(entry.energy.rawValue) · \(Self.dayLabel(day)), \(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")")
-              .font(.manrope(13, .medium, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink.opacity(0.7))
-            ForEach(words) { note in
-              Button { onRevisit(note) } label: {
-                Text("“\(note.text)”")
-                  .font(.fraunces(16, .italic, relativeTo: .callout))
-                  .foregroundStyle(Palette.ink.opacity(0.8))
-                  .multilineTextAlignment(.leading)
-                  .fixedSize(horizontal: false, vertical: true)
-              }
-              .buttonStyle(.plain)
-            }
-          }
-          .transition(.opacity.combined(with: .offset(y: 4)))
-        }
         }
       }
       .padding(.top, 18)
@@ -620,7 +583,9 @@ struct ReflectionView: View {
             // No words that day: a quiet sentence of how it felt instead.
             let sentence = feelings.map { "\($0.energy.rawValue) in the \(DayPhase(rawValue: $0.phase)?.name.lowercased() ?? "day")" }.joined(separator: ", ")
             HStack(spacing: 14) {
-              Color.clear.frame(width: 16, height: 8)
+              // The day's feeling as a glowing orb beside its sentence.
+              LivingOrb(color: feelings.last?.energy.color ?? Palette.sand, size: 10, isOpen: false, seed: 1)
+                .frame(width: 16, height: 16)
               Text(sentence.prefix(1).uppercased() + sentence.dropFirst() + ".")
                 .font(.fraunces(15, .italic, relativeTo: .callout))
                 .foregroundStyle(Palette.softInk)
@@ -633,10 +598,8 @@ struct ReflectionView: View {
               } label: {
                 VStack(spacing: 8) {
                   ForEach(notes.dropLast()) { earlier in
-                    Circle()
-                      .fill(earlier.energy?.color ?? Palette.sand)
-                      .frame(width: 8, height: 8)
-                      .shadow(color: (earlier.energy?.color ?? Palette.sand).opacity(0.6), radius: 3)
+                    LivingOrb(color: earlier.energy?.color ?? Palette.sand, size: 8, isOpen: false, seed: earlier.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
+                      .frame(width: 14, height: 14)
                   }
                 }
                 .frame(width: 16)
@@ -696,10 +659,8 @@ struct ReflectionView: View {
   private func noteRow(_ note: ReflectionNote, caption: String?) -> some View {
     let isOpen = expandedNotes.contains(note.id)
     return HStack(alignment: .top, spacing: 14) {
-      // The dot's colour carries the feeling, level with the first line of words.
-      Circle()
-        .fill(note.energy?.color ?? Palette.sand)
-        .frame(width: isOpen ? 10 : 8, height: isOpen ? 10 : 8)
+      // A small glowing orb carries the feeling, level with the first line of words.
+      LivingOrb(color: note.energy?.color ?? Palette.sand, size: isOpen ? 12 : 10, isOpen: false, seed: note.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
         .frame(width: 16, height: 16)
         .padding(.top, 7 * LayoutScale.factor)
       VStack(alignment: .leading, spacing: 8) {
@@ -945,7 +906,11 @@ struct ReflectionView: View {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.weekOfYear], from: start, to: thisWeek).weekOfYear ?? 0
         VStack(alignment: .leading, spacing: 10) {
-          levelHeading(ago == 0 ? "This week" : ago == 1 ? "Last week" : "\(ago) weeks ago", Self.weekRange(from: start))
+          if ago == 0 {
+            levelHeading(Self.weekRange(from: start))
+          } else {
+            levelHeading(ago == 1 ? "Last week" : "\(ago) weeks ago", Self.weekRange(from: start))
+          }
           HStack(spacing: 6) {
             ForEach(0..<7, id: \.self) { offset in
               let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
@@ -979,7 +944,7 @@ struct ReflectionView: View {
         let ago = calendar.dateComponents([.month], from: start, to: thisMonth).month ?? 0
         VStack(alignment: .leading, spacing: 10) {
           if ago == 0 {
-            levelHeading("This month", start.formatted(.dateTime.month(.wide)))
+            levelHeading(start.formatted(.dateTime.month(.wide)))
           } else if ago == 1 {
             levelHeading("Last month", start.formatted(.dateTime.month(.wide)))
           } else {
@@ -1044,7 +1009,7 @@ struct ReflectionView: View {
     return VStack(alignment: .leading, spacing: 30) {
       if let current = seasonGroups.first {
         VStack(alignment: .leading, spacing: 12) {
-          levelHeading("This season", Season.at(current[0]).name)
+          levelHeading(Season.at(current[0]).name)
           monthColumn(Self.seasonMonths(of: current[0]))
         }
       }
@@ -1100,7 +1065,7 @@ struct ReflectionView: View {
     let january = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
     let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: january) }
     return VStack(alignment: .leading, spacing: 12) {
-      levelHeading("This year", String(year))
+      levelHeading(String(year))
       monthColumn(months)
     }
     .background(seasonWash)
