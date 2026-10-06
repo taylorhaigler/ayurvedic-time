@@ -278,6 +278,26 @@ struct ReflectionView: View {
   @Environment(ReflectionStore.self) private var store
   /// Older days the person has opened from their folded row.
   @State private var unfolded: Set<Date> = []
+  /// The season orb whose day and words are showing.
+  @State private var openOrb: UUID?
+  /// How far back the page is looking: days, weeks, months, seasons or the year.
+  @State private var zoom: Zoom = .days
+  @State private var lastZoom = Date.distantPast
+
+  /// The page's levels of time, from close to far.
+  enum Zoom: Int, CaseIterable {
+    case days, weeks, months, seasons, year
+
+    var name: String {
+      switch self {
+      case .days: "Days"
+      case .weeks: "Weeks"
+      case .months: "Months"
+      case .seasons: "Seasons"
+      case .year: "Year"
+      }
+    }
+  }
 
   /// A day named gently, without its date: today, yesterday, a weekday this week, then a weekday a
   /// few weeks ago, or within its month.
@@ -340,17 +360,50 @@ struct ReflectionView: View {
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
           .fixedSize(horizontal: false, vertical: true)
-        // The season's feelings, oldest to newest, as a soft row of orbs.
-        HStack(spacing: -4) {
-          ForEach(entries.suffix(16)) { entry in
-            Circle().fill(entry.energy.color).frame(width: 18, height: 18).blur(radius: 2.5)
+        // The season's feelings, oldest to newest, as glowing orbs. Tap one to see the day and the
+        // words kept with it; the words stay hidden until then.
+        HStack(spacing: 2) {
+          ForEach(entries.suffix(14)) { entry in
+            Button {
+              withAnimation(.easeInOut(duration: 0.4)) { openOrb = openOrb == entry.id ? nil : entry.id }
+            } label: {
+              Circle()
+                .fill(entry.energy.color)
+                .frame(width: 22, height: 22)
+                .blur(radius: 2)
+                .shadow(color: entry.energy.color.opacity(openOrb == entry.id ? 0.9 : 0.5), radius: openOrb == entry.id ? 8 : 4)
+                .scaleEffect(openOrb == entry.id ? 1.25 : 1)
+                .frame(width: 28, height: 32)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Feeling \(entry.energy.rawValue), \(Self.dayLabel(calendar.startOfDay(for: entry.date)))")
           }
         }
-        ForEach(notes.suffix(2).reversed()) { note in
-          Text("“\(note.text)”")
-            .font(.fraunces(15, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.ink.opacity(0.7))
-            .fixedSize(horizontal: false, vertical: true)
+        if let id = openOrb, let entry = entries.first(where: { $0.id == id }) {
+          let day = calendar.startOfDay(for: entry.date)
+          let words = notes.filter { calendar.isDate($0.date, inSameDayAs: entry.date) }
+          VStack(alignment: .leading, spacing: 8) {
+            Text("Feeling \(entry.energy.rawValue) · \(Self.dayLabel(day)), \(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")")
+              .font(.manrope(13, .medium, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink.opacity(0.7))
+            if words.isEmpty {
+              Text("No words kept that day.")
+                .font(.fraunces(15, .italic, relativeTo: .callout))
+                .foregroundStyle(Palette.softInk)
+            }
+            ForEach(words) { note in
+              Button { onRevisit(note) } label: {
+                Text("“\(note.text)”")
+                  .font(.fraunces(16, .italic, relativeTo: .callout))
+                  .foregroundStyle(Palette.ink.opacity(0.8))
+                  .multilineTextAlignment(.leading)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+              .buttonStyle(.plain)
+            }
+          }
+          .transition(.opacity.combined(with: .offset(y: 4)))
         }
       }
       .padding(.vertical, 22)
@@ -371,25 +424,23 @@ struct ReflectionView: View {
     }
   }
 
-  /// A gentle sentence on how feelings gathered in each part of the day: "Often lively in the
-  /// mornings, mellow in the evenings." A noticing, never a verdict.
+  /// A gentle sentence on how feelings gathered in each part of the day: "Generally lively in the
+  /// mornings and mellow in the evenings." A noticing, never a verdict.
   static func observation(_ entries: [EnergyEntry]) -> String {
     let parts: [(String, [String])] = [
       ("mornings", ["Morning"]), ("afternoons", ["Afternoon"]), ("evenings", ["Evening"]),
     ]
     var phrases: [String] = []
-    var anyRepeated = false
     for (label, names) in parts {
       let inPart = entries.filter { names.contains(DayPhase(rawValue: $0.phase)?.name ?? "") }
       guard !inPart.isEmpty else { continue }
       let counts = Dictionary(grouping: inPart, by: \.energy).mapValues(\.count)
       guard let top = counts.max(by: { $0.value < $1.value }) else { continue }
-      if top.value > 1 { anyRepeated = true }
       phrases.append("\(top.key.rawValue) in the \(label)")
     }
     guard !phrases.isEmpty else { return "A season of noticing has begun." }
     let joined = phrases.count > 1 ? phrases.dropLast().joined(separator: ", ") + " and " + phrases.last! : phrases[0]
-    let sentence = (anyRepeated ? "Often " : "") + joined
+    let sentence = "Generally " + joined
     return sentence.prefix(1).uppercased() + sentence.dropFirst() + "."
   }
 
@@ -551,21 +602,206 @@ struct ReflectionView: View {
             .foregroundStyle(Palette.softInk)
             .lineSpacing(4)
         } else {
-          // Days gather into seasons, newest first, each opening with a gentle look back.
-          VStack(spacing: 0) {
-            ForEach(seasonGroups, id: \.first) { group in
-              seasonSummary(group)
-              ForEach(group, id: \.self) { day in
-                dayCard(day)
+          zoomPicker
+          Group {
+            switch zoom {
+            case .days:
+              // Days gather into seasons, newest first, each opening with a gentle look back.
+              VStack(spacing: 0) {
+                ForEach(seasonGroups, id: \.first) { group in
+                  seasonSummary(group)
+                  ForEach(group, id: \.self) { day in
+                    dayCard(day)
+                  }
+                }
               }
+            case .weeks: weeksView
+            case .months: monthsView
+            case .seasons:
+              VStack(spacing: 8) {
+                ForEach(seasonGroups, id: \.first) { group in seasonSummary(group) }
+              }
+            case .year: yearView
             }
           }
+          .id(zoom)
+          .transition(.opacity)
         }
       }
       .padding(24)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
+    // Pinch to step back through time, from days to the year, or in again.
+    .simultaneousGesture(
+      MagnifyGesture()
+        .onEnded { value in
+          let next: Zoom?
+          if value.magnification < 0.85 { next = Zoom(rawValue: zoom.rawValue + 1) }
+          else if value.magnification > 1.15 { next = Zoom(rawValue: zoom.rawValue - 1) }
+          else { next = nil }
+          // One pinch, one step.
+          guard let next, Date.now.timeIntervalSince(lastZoom) > 0.8 else { return }
+          lastZoom = .now
+          withAnimation(.easeInOut(duration: 0.6)) { zoom = next }
+        }
+    )
     .background(Palette.cream.ignoresSafeArea())
+  }
+
+  // MARK: Levels of time
+
+  /// Days · Weeks · Months · Seasons · Year, the level in view underlined. Pinch moves between them too.
+  private var zoomPicker: some View {
+    HStack(spacing: 14) {
+      ForEach(Zoom.allCases, id: \.self) { level in
+        Button {
+          withAnimation(.easeInOut(duration: 0.6)) { zoom = level }
+        } label: {
+          Text(level.name)
+            .font(.manrope(13, level == zoom ? .semibold : .medium, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.85 : 0.45))
+            .overlay(alignment: .bottom) {
+              if level == zoom {
+                Capsule().fill(Palette.ink.opacity(0.5)).frame(height: 1).offset(y: 4)
+              }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(level == zoom ? .isSelected : [])
+      }
+    }
+  }
+
+  private func entries(on day: Date) -> [EnergyEntry] {
+    store.entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+  }
+
+  /// A day's feelings as one soft gradient, or a pale wash when nothing was noticed.
+  private func dayWash(_ day: Date) -> some View {
+    let colors = entries(on: day).map(\.energy.color)
+    return RoundedRectangle(cornerRadius: 10, style: .continuous)
+      .fill(colors.isEmpty
+            ? AnyShapeStyle(Palette.sand.opacity(0.25))
+            : AnyShapeStyle(LinearGradient(colors: colors.count == 1 ? [colors[0], colors[0].opacity(0.7)] : colors, startPoint: .top, endPoint: .bottom)))
+      .blur(radius: colors.isEmpty ? 0 : 1.5)
+  }
+
+  /// The last weeks as rows of seven small skies, one for each day, washed in its feelings.
+  private var weeksView: some View {
+    let calendar = Calendar.current
+    let thisWeek = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+    let starts = Set(days.compactMap { calendar.dateInterval(of: .weekOfYear, for: $0)?.start }).sorted(by: >)
+    return VStack(alignment: .leading, spacing: 26) {
+      ForEach(starts, id: \.self) { start in
+        let ago = calendar.dateComponents([.weekOfYear], from: start, to: thisWeek).weekOfYear ?? 0
+        VStack(alignment: .leading, spacing: 10) {
+          Text(ago == 0 ? "This week" : ago == 1 ? "Last week" : "\(ago) weeks ago")
+            .font(.fraunces(18, relativeTo: .headline))
+            .foregroundStyle(Palette.ink)
+          HStack(spacing: 6) {
+            ForEach(0..<7, id: \.self) { offset in
+              let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
+              VStack(spacing: 5) {
+                dayWash(day).frame(height: 54)
+                Text(day.formatted(.dateTime.weekday(.narrow)))
+                  .font(.manrope(10, .medium, relativeTo: .caption2))
+                  .foregroundStyle(Palette.softInk)
+              }
+            }
+          }
+        }
+      }
+    }
+    .padding(.top, 8)
+  }
+
+  /// Each month as a woven ribbon: a thin thread for every day, coloured by how it felt.
+  private var monthsView: some View {
+    let calendar = Calendar.current
+    let starts = Set(days.compactMap { calendar.dateInterval(of: .month, for: $0)?.start }).sorted(by: >)
+    return VStack(alignment: .leading, spacing: 26) {
+      ForEach(starts, id: \.self) { start in
+        let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
+        VStack(alignment: .leading, spacing: 10) {
+          Text(start.formatted(.dateTime.month(.wide)))
+            .font(.fraunces(18, relativeTo: .headline))
+            .foregroundStyle(Palette.ink)
+          HStack(spacing: 2) {
+            ForEach(0..<count, id: \.self) { offset in
+              let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
+              dayWash(day)
+                .frame(height: 70)
+                .clipShape(Capsule())
+            }
+          }
+        }
+      }
+    }
+    .padding(.top, 8)
+  }
+
+  /// Your year on the Āyurvedic clock: each day's feeling placed around the seasons, so your own
+  /// rhythm shows beside the doshas'.
+  private var yearView: some View {
+    let season = Season.at(.now)
+    return VStack(alignment: .leading, spacing: 18) {
+      Text("Your year on the Āyurvedic clock")
+        .font(.fraunces(18, relativeTo: .headline))
+        .foregroundStyle(Palette.ink)
+      ZStack {
+        YearFace(yearPosition: Self.yearPosition(.now), season: season, yours: store.constitution?.dominant ?? [],
+                 selected: .season(season), ink: Palette.ink) { _ in }
+        YearFeelings(entries: store.entries)
+      }
+      .frame(height: 300)
+      .frame(maxWidth: .infinity)
+      Text("Each orb is a day you noticed, placed where it fell in the year.")
+        .font(.fraunces(15, .italic, relativeTo: .callout))
+        .foregroundStyle(Palette.softInk)
+    }
+    .padding(.top, 8)
+  }
+
+  /// Where a date falls around the year, in months from January.
+  static func yearPosition(_ date: Date) -> Double {
+    let calendar = Calendar.current
+    let month = Double(calendar.component(.month, from: date) - 1)
+    let day = Double(calendar.component(.day, from: date) - 1)
+    let days = Double(calendar.range(of: .day, in: .month, for: date)?.count ?? 30)
+    return month + day / days
+  }
+}
+
+/// The person's feelings placed around the year dial: one small orb for each check-in, at the point
+/// in the year it was made, stacking gently inward when days are close together.
+struct YearFeelings: View {
+  var entries: [EnergyEntry]
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = min(proxy.size.width, proxy.size.height)
+      let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
+      let face = size * 0.48
+      let band = face * 0.84
+      // Group check-ins by the week they fell in, so each week stacks inward.
+      let weeks = Dictionary(grouping: entries) { Int(ReflectionView.yearPosition($0.date) * 4.3) }
+      ZStack {
+        ForEach(Array(weeks.keys), id: \.self) { week in
+          ForEach(Array((weeks[week] ?? []).enumerated()), id: \.offset) { index, entry in
+            let angle = (ReflectionView.yearPosition(entry.date) - 6.5) / 12 * 2 * .pi - .pi / 2
+            let radius = band * 0.86 - CGFloat(index) * 13
+            Circle()
+              .fill(entry.energy.color)
+              .frame(width: 13, height: 13)
+              .blur(radius: 1.5)
+              .position(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+          }
+        }
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 
