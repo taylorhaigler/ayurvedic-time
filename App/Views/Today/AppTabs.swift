@@ -447,6 +447,8 @@ struct ReflectionView: View {
   /// The pattern in view.
   @State private var insightPage = 0
   @State private var insightDirection = 1
+  /// Whether the Year shows the Āyurvedic clock instead of its months.
+  @State private var yearAsClock = false
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
 
@@ -806,6 +808,7 @@ struct ReflectionView: View {
       // Today keeps a quiet label; earlier days show their name and, beside it, how they felt.
       if isToday && zoom == .days {
         levelHeading("Today")
+          .padding(.top, 6)
       } else {
       Button { toggle(day) } label: {
         HStack(alignment: .center, spacing: 12) {
@@ -833,7 +836,7 @@ struct ReflectionView: View {
 
       if !isFolded {
         // The day as one thread: earlier words as beads, the latest words, and on today, an open step.
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 28) {
           if notes.isEmpty {
             // No words that day: a quiet sentence of how it felt instead.
             let sentence = feelings.map { "\($0.energy.rawValue) in the \(DayPhase(rawValue: $0.phase)?.name.lowercased() ?? "day")" }.joined(separator: ", ")
@@ -890,8 +893,8 @@ struct ReflectionView: View {
         .overlay(alignment: .topLeading) {
           if steps > 1 {
             Capsule()
-              .fill(Palette.ink.opacity(0.08))
-              .frame(width: 1.2)
+              .fill(Palette.ink.opacity(0.06))
+              .frame(width: 1)
               .padding(.leading, 7.4)
               .padding(.vertical, 8)
           }
@@ -918,7 +921,7 @@ struct ReflectionView: View {
       LivingOrb(color: note.energy?.color ?? Palette.sand, size: isOpen ? 12 : 10, isOpen: false, seed: note.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
         .frame(width: 16, height: 16)
         .padding(.top, 7 * LayoutScale.factor)
-      VStack(alignment: .leading, spacing: 8) {
+      VStack(alignment: .leading, spacing: 4) {
         if isOpen {
           Text(note.text)
             .font(.fraunces(21, .italic, relativeTo: .body))
@@ -1106,6 +1109,17 @@ struct ReflectionView: View {
     .accessibilityHint("Opens today's reflection")
   }
 
+  /// Every level lays out the same way under the summary: a quiet heading, then that level's picture
+  /// of time, with the same spacing throughout.
+  private func levelSection<Content: View>(_ heading: String, _ detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      levelHeading(heading, detail)
+      content()
+    }
+    .padding(.top, 6)
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   /// A level's heading, kept quiet beneath the summary: a small lead, then the dates it covers.
   private func levelHeading(_ lead: String, _ detail: String? = nil) -> some View {
     (Text(lead).foregroundStyle(Palette.ink.opacity(0.6))
@@ -1145,11 +1159,12 @@ struct ReflectionView: View {
   }
 
   /// A day's feelings as one soft gradient, the same at every level, or a pale wash when nothing was noticed.
-  private func dayWash(_ day: Date) -> some View {
+  private func dayWash(_ day: Date, tint: Color? = nil) -> some View {
     let colors = dayColors(day)
     return RoundedRectangle(cornerRadius: 8, style: .continuous)
       .fill(colors.isEmpty
-            ? AnyShapeStyle(Palette.sand.opacity(0.25))
+            // Quiet days take a faint wash of the season's dosha colour, or of sand.
+            ? AnyShapeStyle((tint ?? Palette.sand).opacity(tint == nil ? 0.25 : 0.18))
             : AnyShapeStyle(LinearGradient(colors: colors.count == 1 ? [colors[0], colors[0].opacity(0.55)] : colors,
                                            startPoint: .top, endPoint: .bottom)))
       .blur(radius: colors.isEmpty ? 0 : 1.5)
@@ -1162,15 +1177,11 @@ struct ReflectionView: View {
     let thisWeek = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
     // Just this week; earlier weeks gather in Month, Season and Year.
     let starts = [thisWeek]
-    return VStack(alignment: .leading, spacing: 26) {
+    return VStack(alignment: .leading, spacing: 8) {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.weekOfYear], from: start, to: thisWeek).weekOfYear ?? 0
-        VStack(alignment: .leading, spacing: 10) {
-          if ago == 0 {
-            levelHeading(Self.weekRange(from: start))
-          } else {
-            levelHeading(ago == 1 ? "Last week" : "\(ago) weeks ago", Self.weekRange(from: start))
-          }
+        levelSection(ago == 0 ? Self.weekRange(from: start) : (ago == 1 ? "Last week" : "\(ago) weeks ago"),
+                     ago == 0 ? nil : Self.weekRange(from: start)) {
           HStack(spacing: 0) {
             ForEach(0..<7, id: \.self) { offset in
               let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
@@ -1212,15 +1223,8 @@ struct ReflectionView: View {
     return VStack(alignment: .leading, spacing: 26) {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.month], from: start, to: thisMonth).month ?? 0
-        VStack(alignment: .leading, spacing: 10) {
-          if ago == 0 {
-            levelHeading(start.formatted(.dateTime.month(.wide)))
-          } else if ago == 1 {
-            levelHeading("Last month", start.formatted(.dateTime.month(.wide)))
-          } else {
-            levelHeading(start.formatted(.dateTime.month(.wide).year()))
-          }
-          monthRibbon(start, height: 70)
+        levelSection(ago == 0 ? start.formatted(.dateTime.month(.wide)) : start.formatted(.dateTime.month(.wide).year())) {
+          monthRibbon(start, height: 70, daysSoFar: true)
         }
       }
     }
@@ -1228,22 +1232,36 @@ struct ReflectionView: View {
 
   /// A month's days as threads side by side, each in the colours of how it felt. Days with a feeling
   /// open when tapped, and travel between levels.
-  private func monthRibbon(_ start: Date, height: CGFloat) -> some View {
+  private func monthRibbon(_ start: Date, height: CGFloat, daysSoFar: Bool = false) -> some View {
     let calendar = Calendar.current
-    let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
-    return HStack(spacing: height > 40 ? 2 : 1.5) {
+    let total = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
+    // The current month shows only the days so far; today carries a small dot beneath its thread.
+    let isThisMonth = calendar.isDate(start, equalTo: .now, toGranularity: .month)
+    let count = daysSoFar && isThisMonth ? calendar.component(.day, from: .now) : total
+    let tint = Season.at(start).dosha.color
+    return HStack(alignment: .top, spacing: height > 40 ? 2 : 1.5) {
       ForEach(0..<count, id: \.self) { offset in
         let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
-        Button { if !entries(on: day).isEmpty { goCloser(to: day) } } label: {
-          dayWash(day)
-            .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-\(day)") : AnyHashable(day), in: timeSpace)
-            .frame(height: height)
-            .clipShape(Capsule())
-            .contentShape(.rect)
+        VStack(spacing: 5) {
+          Button { if !entries(on: day).isEmpty { goCloser(to: day) } } label: {
+            dayWash(day, tint: tint)
+              .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-\(day)") : AnyHashable(day), in: timeSpace)
+              .frame(height: height)
+              .clipShape(Capsule())
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .disabled(entries(on: day).isEmpty)
+          if daysSoFar {
+            Circle()
+              .fill(Palette.ink.opacity(calendar.isDateInToday(day) ? 0.55 : 0))
+              .frame(width: 4, height: 4)
+          }
         }
-        .buttonStyle(.plain)
-        .disabled(entries(on: day).isEmpty)
+        // Days so far keep the width a whole month would have, so the ribbon grows across the month.
+        .frame(maxWidth: daysSoFar ? 300 / CGFloat(total) * LayoutScale.factor : .infinity)
       }
+      if daysSoFar && count < total { Spacer(minLength: 0) }
     }
   }
 
@@ -1287,8 +1305,7 @@ struct ReflectionView: View {
     let calendar = Calendar.current
     return VStack(alignment: .leading, spacing: 30) {
       if let current = seasonGroups.first {
-        VStack(alignment: .leading, spacing: 12) {
-          levelHeading(Season.at(current[0]).name)
+        levelSection(Season.at(current[0]).name) {
           monthColumn(Self.seasonMonths(of: current[0]))
         }
       }
@@ -1342,11 +1359,82 @@ struct ReflectionView: View {
     let year = calendar.component(.year, from: .now)
     let january = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
     let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: january) }
-    return VStack(alignment: .leading, spacing: 12) {
-      levelHeading(String(year))
-      monthColumn(months)
+    // Months gathered into their seasons, in the order the year moves through them.
+    // Months gathered into their seasons as the year runs: winter's start, spring, summer, autumn,
+    // then winter returning in December.
+    var bands: [(Int, Season, [Date])] = []
+    for month in months {
+      let season = Season.at(month)
+      if let last = bands.last, last.1 == season {
+        bands[bands.count - 1].2.append(month)
+      } else {
+        bands.append((bands.count, season, [month]))
+      }
+    }
+    return levelSection(String(year)) {
+      // Months, or the year on the Āyurvedic clock.
+      HStack(spacing: 16) {
+        ForEach([false, true], id: \.self) { clock in
+          Button { withAnimation(.easeInOut(duration: 0.5)) { yearAsClock = clock } } label: {
+            Text(clock ? "Clock" : "Months")
+              .font(.fraunces(14, yearAsClock == clock ? .semibold : .regular, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink.opacity(yearAsClock == clock ? 0.85 : 0.4))
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      if yearAsClock {
+        ZStack {
+          YearFace(yearPosition: Self.yearPosition(.now), season: Season.at(.now), yours: store.constitution?.dominant ?? [],
+                   selected: .season(Season.at(.now)), ink: Palette.ink) { _ in }
+          // Each day you noticed, as a small orb where it fell in the year.
+          GeometryReader { proxy in
+            let size = min(proxy.size.width, proxy.size.height)
+            let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
+            let radius = size * 0.48 * 0.62
+            ForEach(days.filter { calendar.component(.year, from: $0) == year }, id: \.self) { day in
+              let angle = (Self.yearPosition(day) - 6.5) / 12 * 2 * .pi - .pi / 2
+              Circle()
+                .fill(dayColors(day).first ?? Palette.sand)
+                .frame(width: 9, height: 9)
+                .shadow(color: (dayColors(day).first ?? Palette.sand).opacity(0.6), radius: 3)
+                .position(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+            }
+          }
+          .allowsHitTesting(false)
+        }
+        .frame(height: 300)
+        .frame(maxWidth: .infinity)
+        .transition(.opacity)
+      } else {
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(bands, id: \.0) { _, season, seasonMonths in
+            // A soft band in the season's dosha colour around its months.
+            VStack(alignment: .leading, spacing: 8) {
+              Text("\(season.name) · \(season.dosha.name)")
+                .font(.manrope(11, .medium, relativeTo: .caption))
+                .foregroundStyle(season.dosha.deepColor.opacity(0.7))
+              monthColumn(seasonMonths)
+            }
+            .padding(12)
+            .background(season.dosha.color.opacity(Season.at(.now) == season ? 0.18 : 0.08),
+                        in: .rect(cornerRadius: 16, style: .continuous))
+          }
+        }
+        .transition(.opacity)
+      }
     }
   }
+
+  /// Where a date falls around the year, in months from January.
+  static func yearPosition(_ date: Date) -> Double {
+    let calendar = Calendar.current
+    let month = Double(calendar.component(.month, from: date) - 1)
+    let day = Double(calendar.component(.day, from: date) - 1)
+    let days = Double(calendar.range(of: .day, in: .month, for: date)?.count ?? 30)
+    return month + day / days
+  }
+
 }
 
 /// A small feeling orb that breathes slowly, with a soft halo, like the feeling orb on Today.
