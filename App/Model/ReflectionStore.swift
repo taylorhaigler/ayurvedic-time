@@ -126,6 +126,14 @@ final class ReflectionStore {
     saveNotes()
   }
 
+  /// Changes the words of a kept reflection; empty words remove it.
+  func updateReflection(_ note: ReflectionNote, text: String) {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let index = notes.firstIndex(where: { $0.id == note.id }) else { return }
+    if trimmed.isEmpty { notes.remove(at: index) } else { notes[index].text = trimmed }
+    saveNotes()
+  }
+
   func removeReflection(_ note: ReflectionNote) {
     notes.removeAll { $0.id == note.id }
     saveNotes()

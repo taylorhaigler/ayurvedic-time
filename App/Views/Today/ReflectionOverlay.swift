@@ -243,3 +243,151 @@ struct ReflectionOverlay: View {
     }
   }
 }
+
+/// A kept reflection, opened again as a soft card: when it was written and how it felt, the moment's
+/// dosha and season, and the words themselves, which can be edited or let go.
+struct RevisitOverlay: View {
+  var note: ReflectionNote
+  var onClose: () -> Void
+
+  @Environment(ReflectionStore.self) private var store
+
+  @State private var isEditing = false
+  @State private var text = ""
+  @State private var isRemoving = false
+  @FocusState private var isWriting: Bool
+
+  private var phase: DayPhase { DayPhase(rawValue: note.phase) ?? .morning }
+  private var season: Season { Season.at(note.date) }
+  private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.45) }
+
+  /// The dosha of the hour it was written, as the clock shows it.
+  private var momentDosha: Dosha {
+    let parts = Calendar.current.dateComponents([.hour, .minute], from: note.date)
+    return Dosha.at(hour: Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60)
+  }
+
+  var body: some View {
+    ZStack {
+      Palette.ink.opacity(0.22)
+        .ignoresSafeArea()
+        .onTapGesture(perform: onClose)
+        .accessibilityHidden(true)
+
+      VStack(alignment: .leading, spacing: 18) {
+        HStack {
+          Text(note.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.7))
+          Spacer()
+          Button("Close", systemImage: "xmark", action: onClose)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(ink.opacity(0.5))
+            .frame(width: 36, height: 36)
+            .contentShape(.rect)
+        }
+
+        // The moment it belongs to: the feeling, and the hour's and season's doshas.
+        HStack(alignment: .center, spacing: 12) {
+          if let energy = note.energy {
+            Circle().fill(energy.color).frame(width: 30, height: 30).blur(radius: 3)
+          }
+          VStack(alignment: .leading, spacing: 3) {
+            if let energy = note.energy {
+              Text("Feeling \(energy.rawValue)")
+                .font(.fraunces(17, .medium, relativeTo: .headline))
+                .foregroundStyle(ink)
+            }
+            (Text("\(momentDosha.name) \(phase.name.lowercased())").foregroundStyle(momentDosha.deepColor)
+              + Text(" in ")
+              + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
+              .font(TodayType.detail)
+              .foregroundStyle(ink.opacity(0.6))
+          }
+        }
+
+        if isRemoving {
+          Text("Let go.")
+            .font(.fraunces(20, .italic, relativeTo: .title3))
+            .foregroundStyle(ink.opacity(0.8))
+            .transition(.opacity)
+        } else if isEditing {
+          TextField("An opportunity to reflect on how you are feeling", text: $text, axis: .vertical)
+            .font(.fraunces(18, .italic, relativeTo: .body))
+            .foregroundStyle(ink)
+            .lineLimit(3...8)
+            .focused($isWriting)
+            .padding(14)
+            .background(Palette.sand.opacity(0.3), in: .rect(cornerRadius: 16, style: .continuous))
+            .transition(.opacity)
+        } else {
+          Text(note.text)
+            .font(.fraunces(20, .italic, relativeTo: .title3))
+            .foregroundStyle(ink.opacity(0.9))
+            .lineSpacing(6)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 14)
+            .overlay(alignment: .leading) {
+              Capsule().fill(note.energy?.color ?? Palette.sand).frame(width: 2)
+            }
+            .transition(.opacity)
+        }
+
+        if !isRemoving {
+          HStack {
+            Button(isEditing ? "Cancel" : "Remove") {
+              if isEditing {
+                withAnimation(.easeInOut(duration: 0.3)) { isEditing = false }
+              } else {
+                remove()
+              }
+            }
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.55))
+            .buttonStyle(.plain)
+            Spacer()
+            Button {
+              if isEditing { keep() } else {
+                text = note.text
+                withAnimation(.easeInOut(duration: 0.3)) { isEditing = true }
+                isWriting = true
+              }
+            } label: {
+              Text(isEditing ? "Keep" : "Edit")
+                .font(TodayType.detail)
+                .foregroundStyle(ink.opacity(0.85))
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(Palette.sand.opacity(0.45), in: .capsule)
+            }
+            .buttonStyle(.plain)
+          }
+        }
+      }
+      .padding(.horizontal, 24)
+      .padding(.vertical, 26)
+      .frame(maxWidth: 370)
+      .background(Palette.cream, in: .rect(cornerRadius: 28, style: .continuous))
+      .shadow(color: Palette.ink.opacity(0.16), radius: 28, y: 12)
+      .padding(.horizontal, 16)
+      .accessibilityAddTraits(.isModal)
+    }
+  }
+
+  private func keep() {
+    store.updateReflection(note, text: text)
+    isWriting = false
+    onClose()
+  }
+
+  /// Removes the reflection with a soft "Let go.", then closes.
+  private func remove() {
+    withAnimation(.easeInOut(duration: 0.4)) { isRemoving = true }
+    Task {
+      try? await Task.sleep(for: .seconds(1.1))
+      store.removeReflection(note)
+      onClose()
+    }
+  }
+}

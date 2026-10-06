@@ -25,6 +25,7 @@ struct AppRoot: View {
   @State private var isAskingQuestion = false
   @State private var isReflecting = false
   @State private var isShowingClock = false
+  @State private var revisiting: ReflectionNote?
   @State private var clockMode: ClockMode = .day
 
   @Environment(TuningSettings.self) private var settings
@@ -77,7 +78,10 @@ struct AppRoot: View {
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
       case .reflection:
-        ReflectionView(onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } })
+        ReflectionView(
+          onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } },
+          onRevisit: { note in withAnimation(.easeOut(duration: 0.3)) { revisiting = note } }
+        )
       }
     }
     .frame(maxHeight: .infinity)
@@ -152,6 +156,12 @@ struct AppRoot: View {
           onClose: { withAnimation(.easeIn(duration: 0.25)) { isShowingClock = false } }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
+      }
+      // A kept reflection, opened again.
+      if let note = revisiting {
+        RevisitOverlay(note: note, onClose: { withAnimation(.easeIn(duration: 0.25)) { revisiting = nil } })
+          .id(note.id)
+          .transition(.opacity.combined(with: .scale(scale: 0.96)))
       }
       // And today's reflection.
       if isReflecting {
@@ -262,6 +272,8 @@ struct FloatingTabBar: View {
 struct ReflectionView: View {
   /// Opens today's reflection, the same pop-up as on Today.
   var onReflect: () -> Void = {}
+  /// Opens a kept reflection to read again, edit or remove.
+  var onRevisit: (ReflectionNote) -> Void = { _ in }
 
   @Environment(ReflectionStore.self) private var store
 
@@ -323,16 +335,23 @@ struct ReflectionView: View {
             .foregroundStyle(Palette.ink.opacity(0.7))
             .fixedSize(horizontal: false, vertical: true)
         }
-        Text("\(group.count) \(group.count == 1 ? "day" : "days") noticed")
-          .font(.manrope(12, .medium, relativeTo: .caption))
-          .foregroundStyle(Palette.softInk)
       }
-      .padding(20)
+      .padding(.vertical, 22)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        LinearGradient(colors: [season.dosha.color.opacity(0.28), season.tint.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing),
-        in: .rect(cornerRadius: 22, style: .continuous)
-      )
+      // No card: a soft wash of the season's colour that melts into the page.
+      .background {
+        ZStack {
+          Ellipse()
+            .fill(season.dosha.color.opacity(0.32))
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, -40)
+            .blur(radius: 40)
+          Ellipse()
+            .fill(season.tint.opacity(0.18))
+            .offset(x: 60, y: 20)
+            .blur(radius: 50)
+        }
+      }
     }
   }
 
@@ -393,20 +412,34 @@ struct ReflectionView: View {
           }
         }
       }
+      // Each reflection can be opened again, to reread, edit or remove.
       ForEach(notes) { note in
-        VStack(alignment: .leading, spacing: 3) {
-          Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
-            .font(.manrope(11, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
-          Text(note.text)
-            .font(.fraunces(16, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.ink.opacity(0.85))
-            .fixedSize(horizontal: false, vertical: true)
+        Button { onRevisit(note) } label: {
+          HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+              Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
+                .font(.manrope(11, .medium, relativeTo: .caption))
+                .foregroundStyle(Palette.softInk)
+              Text(note.text)
+                .font(.fraunces(16, .italic, relativeTo: .callout))
+                .foregroundStyle(Palette.ink.opacity(0.85))
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+              .font(.system(size: 11, weight: .medium))
+              .foregroundStyle(Palette.softInk.opacity(0.6))
+          }
+          .padding(.leading, 12)
+          .overlay(alignment: .leading) {
+            Capsule().fill(note.energy?.color ?? Palette.sand).frame(width: 2)
+          }
+          .contentShape(.rect)
         }
-        .padding(.leading, 12)
-        .overlay(alignment: .leading) {
-          Capsule().fill(note.energy?.color ?? Palette.sand).frame(width: 2)
-        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens this reflection")
       }
     }
     .padding(18)
@@ -438,11 +471,6 @@ struct ReflectionView: View {
           }
           .buttonStyle(.plain)
           .accessibilityHint("Opens today's reflection")
-          if !store.todayNotes.isEmpty {
-            Text("\(store.todayNotes.count) kept today")
-              .font(.manrope(14, .medium, relativeTo: .subheadline))
-              .foregroundStyle(Palette.softInk)
-          }
         }
         if store.entries.isEmpty && store.notes.isEmpty {
           Text("Each day you check in with your energy on Today, it gathers here, so you can begin to notice your own rhythms.")
