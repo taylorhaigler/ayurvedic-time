@@ -585,15 +585,6 @@ struct ReflectionView: View {
     let answer = patternResponses[insight.id]
     let isAnswering = answeringInsight == insight.id
     return HStack(alignment: .top, spacing: 12) {
-      // The person's own dosha (or doshas): these are their patterns.
-      HStack(spacing: -5) {
-        ForEach(Array((store.constitution?.dominant ?? []).enumerated()), id: \.offset) { index, dosha in
-          LivingOrb(color: dosha.color, size: 9, isOpen: false, seed: Double(index))
-            .frame(width: 13, height: 13)
-        }
-      }
-      .frame(minWidth: 14, alignment: .leading)
-      .padding(.top, 2)
       VStack(alignment: .leading, spacing: 10) {
         // Quieter than the summary's italic voice: a small sans note.
         Text(insight.text)
