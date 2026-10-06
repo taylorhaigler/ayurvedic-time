@@ -293,7 +293,7 @@ struct ClockOverlay: View {
                 Circle().fill(dosha.color).frame(width: 13, height: 13).blur(radius: 2)
               }
             }
-            Text(doshas.count > 1 ? "How this impacts your doshas" : "How this impacts your \(doshas[0].name)")
+            Text("How this \(when == "this season" ? "season" : "time of day") impacts your \(doshas.count > 1 ? "doshas" : doshas[0].name)")
               .font(.fraunces(15, .italic, relativeTo: .callout))
               .foregroundStyle(ink.opacity(0.75))
               .overlay(alignment: .bottom) {
