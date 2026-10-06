@@ -851,31 +851,27 @@ struct ReflectionView: View {
       .allowsHitTesting(false)
   }
 
-  /// Seasons as quarters of the Āyurvedic year: the one we're in drawn where it sits on the clock, its
-  /// days as orbs along its curve, and earlier seasons as faded quarters beside their look back. Every
-  /// orb keeps the place it will have on the year's full circle.
+  /// Seasons as fields of days: each week of the season a column, each day an orb within it, so a
+  /// season reads as one soft field of feeling. The month's threads gather into it, and it opens
+  /// out to the year's clock. Earlier seasons follow as smaller fields beside their look back.
   private var seasonsView: some View {
     let calendar = Calendar.current
-    return VStack(alignment: .leading, spacing: 18) {
+    return VStack(alignment: .leading, spacing: 26) {
       if let current = seasonGroups.first {
         let season = Season.at(current[0])
-        // A title the same height as the year's, so the circle sits in the same place on both.
-        Text("Your \(season.name.lowercased()) on the Āyurvedic clock")
-          .font(.fraunces(18, relativeTo: .headline))
-          .foregroundStyle(Palette.ink)
-        let entries = store.entries.filter { entry in current.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
-        SeasonArc(season: season, entries: entries, faded: false, space: timeSpace) { day in goCloser(to: day) }
-          .frame(height: 300)
-          .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 14) {
+          Text("This \(season.name)")
+            .font(.fraunces(18, relativeTo: .headline))
+            .foregroundStyle(Palette.ink)
+          seasonField(for: current[0], cell: 22)
+        }
       }
       ForEach(seasonGroups.dropFirst(), id: \.first) { group in
         let season = Season.at(group[0])
         let entries = store.entries.filter { entry in group.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
-        Button { goCloser(to: group[0]) } label: {
-          HStack(alignment: .center, spacing: 16) {
-            SeasonArc(season: season, entries: entries, faded: true, space: timeSpace) { day in goCloser(to: day) }
-              .frame(width: 130, height: 130)
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
+          Button { goCloser(to: group[0]) } label: {
+            VStack(alignment: .leading, spacing: 4) {
               Text("Your \(season.name.lowercased())")
                 .font(.fraunces(18, .medium, relativeTo: .headline))
                 .foregroundStyle(season.dosha.deepColor)
@@ -885,14 +881,76 @@ struct ReflectionView: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             }
+            .contentShape(.rect)
           }
-          .contentShape(.rect)
+          .buttonStyle(.plain)
+          seasonField(for: group[0], cell: 16)
+            .opacity(0.8)
         }
-        .buttonStyle(.plain)
       }
     }
     .padding(.top, 8)
     .background(seasonWash)
+  }
+
+  /// The first and last day of the season a date falls in.
+  private static func seasonSpan(of date: Date) -> (Date, Date) {
+    let calendar = Calendar.current
+    let month = calendar.component(.month, from: date)
+    var year = calendar.component(.year, from: date)
+    let startMonth: Int
+    switch month {
+    case 3...5: startMonth = 3
+    case 6...8: startMonth = 6
+    case 9...11: startMonth = 9
+    default:
+      startMonth = 12
+      if month < 3 { year -= 1 }
+    }
+    let start = calendar.date(from: DateComponents(year: year, month: startMonth, day: 1)) ?? date
+    let end = calendar.date(byAdding: DateComponents(month: 3, day: -1), to: start) ?? date
+    return (start, end)
+  }
+
+  /// A season's days as a field: a column for each week, a row for each weekday. Days with a feeling
+  /// glow in its colour (and travel between levels); the rest are the faintest dots.
+  private func seasonField(for date: Date, cell: CGFloat) -> some View {
+    let calendar = Calendar.current
+    let (start, end) = Self.seasonSpan(of: date)
+    let firstWeek = calendar.dateInterval(of: .weekOfYear, for: start)?.start ?? start
+    let weekCount = (calendar.dateComponents([.weekOfYear], from: firstWeek, to: end).weekOfYear ?? 12) + 1
+    return HStack(alignment: .top, spacing: 2) {
+      ForEach(0..<weekCount, id: \.self) { week in
+        VStack(spacing: 2) {
+          ForEach(0..<7, id: \.self) { weekday in
+            let day = calendar.date(byAdding: .day, value: week * 7 + weekday, to: firstWeek) ?? start
+            let feelings = entries(on: day)
+            let inSeason = day >= start && day <= end
+            ZStack {
+              if let first = feelings.first, inSeason {
+                Button { goCloser(to: day) } label: {
+                  Circle()
+                    .fill(first.energy.color)
+                    .frame(width: cell * 0.62, height: cell * 0.62)
+                    .blur(radius: 1.5)
+                    .shadow(color: first.energy.color.opacity(0.5), radius: 3)
+                    .matchedGeometryEffect(id: AnyHashable(calendar.startOfDay(for: day)), in: timeSpace)
+                    .frame(width: cell, height: cell)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+              } else {
+                Circle()
+                  .fill(Palette.ink.opacity(inSeason ? (calendar.isDateInToday(day) ? 0.35 : 0.1) : 0))
+                  .frame(width: 3, height: 3)
+              }
+            }
+            .frame(width: cell, height: cell)
+          }
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   /// Your year on the Āyurvedic clock: each day's feeling placed around the seasons, so your own
@@ -900,7 +958,7 @@ struct ReflectionView: View {
   private var yearView: some View {
     let season = Season.at(.now)
     return VStack(alignment: .leading, spacing: 18) {
-      Text("Your year on the Āyurvedic clock")
+      Text("This year")
         .font(.fraunces(18, relativeTo: .headline))
         .foregroundStyle(Palette.ink)
       ZStack {
@@ -967,68 +1025,6 @@ struct YearFeelings: View {
       }
     }
     .accessibilityHidden(true)
-  }
-}
-
-/// One season as a quarter of the Āyurvedic year: a soft band in its dosha colour where it sits on
-/// the clock, its name following the curve, and its days as orbs at the places they hold on the
-/// year's full circle, so zooming out to the year completes the circle around them.
-struct SeasonArc: View {
-  var season: Season
-  var entries: [EnergyEntry]
-  var faded: Bool
-  var space: Namespace.ID
-  var onTapDay: (Date) -> Void
-
-  private var span: (Double, Double) {
-    switch season {
-    case .spring: (2, 5)
-    case .summer: (5, 8)
-    case .autumn: (8, 11)
-    case .winter: (11, 14)
-    }
-  }
-
-  private static func angle(month: Double) -> Angle { .degrees((month - 6.5) / 12 * 360 - 90) }
-
-  var body: some View {
-    GeometryReader { proxy in
-      let size = min(proxy.size.width, proxy.size.height)
-      let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-      let face = size * 0.48
-      let band = face * 0.84
-      let (from, to) = span
-      ZStack {
-        // A faint dotted circle hints at the rest of the year, still to come.
-        if !faded {
-          Circle()
-            .stroke(Palette.ink.opacity(0.14), style: StrokeStyle(lineWidth: 0.8, dash: [2, 5]))
-            .frame(width: band + face, height: band + face)
-            .position(center)
-        }
-        // A soft glow within the quarter.
-        Path { path in
-          path.addArc(center: center, radius: band * 0.6, startAngle: Self.angle(month: from), endAngle: Self.angle(month: to), clockwise: false)
-        }
-        .stroke(season.dosha.color.opacity(faded ? 0.18 : 0.32), lineWidth: band * 0.75)
-        .blur(radius: 18)
-        // The quarter of the year's band.
-        Path { path in
-          path.addArc(center: center, radius: (band + face) / 2, startAngle: Self.angle(month: from) + .degrees(1), endAngle: Self.angle(month: to) - .degrees(1), clockwise: false)
-        }
-        .stroke(season.dosha.color.opacity(faded ? 0.35 : 0.7), style: StrokeStyle(lineWidth: face - band, lineCap: .round))
-        if !faded {
-          CurvedText(text: season.name, fontName: "Fraunces-SemiBold", size: 12, radius: (band + face) / 2,
-                     center: center, angle: Self.angle(month: (from + to) / 2), color: Palette.ink.opacity(0.85))
-        }
-      }
-    }
-    .overlay {
-      YearFeelings(entries: entries, space: space, onTap: onTapDay)
-        .opacity(faded ? 0.7 : 1)
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("\(season.name), \(season.dosha.name) season")
   }
 }
 
