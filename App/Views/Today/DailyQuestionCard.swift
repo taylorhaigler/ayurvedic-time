@@ -86,12 +86,14 @@ struct DailyQuestionOverlay: View {
 
   @State private var selected: Dosha?
   @State private var justAnswered = false
+  /// Set once the person chooses to keep going, so the day's limit doesn't stop them.
+  @State private var keepGoing = false
 
   private let total = QuizQuestion.evaluation.count
   private var answered: Int { evaluation.answers.count }
 
   private var isAsking: Bool {
-    !justAnswered && !evaluation.isComplete && daily.canAnswerMore && question != nil
+    !justAnswered && !evaluation.isComplete && (daily.canAnswerMore || keepGoing) && question != nil
   }
 
   private var question: QuizQuestion? {
@@ -128,7 +130,7 @@ struct DailyQuestionOverlay: View {
             ready
           } else if justAnswered {
             noted
-          } else if daily.canAnswerMore, let question {
+          } else if daily.canAnswerMore || keepGoing, let question {
             ask(question)
           } else {
             rested
@@ -233,24 +235,35 @@ struct DailyQuestionOverlay: View {
         .foregroundStyle(ink.opacity(0.85))
       LotusProgress(ink: ink)
       if !evaluation.isComplete && answered >= 5 { lean }
-      HStack(spacing: 20) {
-        if evaluation.isComplete {
-          Button { justAnswered = false } label: {
-            Label("See what's next", systemImage: "arrow.right").labelStyle(TrailingIconLabelStyle())
-          }
-        } else {
-          if daily.canAnswerMore {
-            Button { justAnswered = false } label: {
-              Label("Answer another", systemImage: "arrow.right").labelStyle(TrailingIconLabelStyle())
-            }
-          }
-          Button("Done", action: onClose)
-            .foregroundStyle(ink.opacity(0.55))
+      if evaluation.isComplete {
+        Button { justAnswered = false } label: {
+          Label("See what's next", systemImage: "arrow.right").labelStyle(TrailingIconLabelStyle())
         }
+        .font(TodayType.detail)
+        .foregroundStyle(ink.opacity(0.8))
+        .buttonStyle(.plain)
       }
-      .font(TodayType.detail)
-      .foregroundStyle(ink.opacity(0.8))
-      .buttonStyle(.plain)
+
+      if !evaluation.isComplete {
+        // Keep going one question at a time, or open the whole evaluation.
+        HStack(spacing: 16) {
+          Button {
+            keepGoing = true
+            justAnswered = false
+          } label: {
+            Text("Next question")
+          }
+          .buttonStyle(SoftButtonStyle(prominent: true))
+          Button(action: onFullEvaluation) {
+            Label("Full evaluation", systemImage: "arrow.right")
+              .labelStyle(TrailingIconLabelStyle())
+              .font(TodayType.detail)
+              .foregroundStyle(ink.opacity(0.75))
+          }
+          .buttonStyle(.plain)
+        }
+        .padding(.top, 4)
+      }
     }
   }
 
