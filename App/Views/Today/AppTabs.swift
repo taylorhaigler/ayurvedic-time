@@ -297,6 +297,9 @@ struct ReflectionView: View {
 
   @Environment(ReflectionStore.self) private var store
   @Environment(TuningSettings.self) private var settings
+  /// The person's answers to patterns, kept on the device.
+  @State private var patternResponses: [String: Bool] =
+    (UserDefaults.standard.dictionary(forKey: "reflection.patternResponses") as? [String: Bool]) ?? [:]
   /// Days the person has opened or folded, against how they start.
   @State private var toggled: Set<Date> = []
   /// Reflections opened to their full words.
@@ -429,6 +432,129 @@ struct ReflectionView: View {
     }
   }
 
+  // MARK: Patterns
+
+  /// A pattern noticed in the person's check-ins: a feeling that keeps returning at one kind of hour,
+  /// or how their own dosha meets the hours they feel best in.
+  struct Insight: Identifiable {
+    var id: String
+    var text: String
+    var color: Color
+  }
+
+  /// Keeps an answer to a pattern: true for "Feels true", false for "Not quite", which sets it aside.
+  private func respond(to insight: Insight, _ feelsTrue: Bool) {
+    withAnimation(.easeInOut(duration: 0.5)) { patternResponses[insight.id] = feelsTrue }
+    UserDefaults.standard.set(patternResponses, forKey: "reflection.patternResponses")
+  }
+
+  /// Check-ins the patterns look across: the last month for Day and Week, otherwise the time in view.
+  private var patternEntries: [EnergyEntry] {
+    switch zoom {
+    case .days, .weeks:
+      let start = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
+      return store.entries.filter { $0.date >= start }
+    default:
+      let span = summarySpan()
+      return store.entries.filter { span.contains($0.date) }
+    }
+  }
+
+  /// Up to two patterns, shown only once a feeling has returned at least three times at the same kind
+  /// of hour, so each one feels earned. Phrased as noticing, never advice.
+  private func patternInsights() -> [Insight] {
+    let calendar = Calendar.current
+    func hourDosha(_ entry: EnergyEntry) -> Dosha {
+      let parts = calendar.dateComponents([.hour, .minute], from: entry.date)
+      return Dosha.at(hour: Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60)
+    }
+    func part(_ entry: EnergyEntry) -> String { DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "day" }
+
+    // A feeling returning in the same dosha's hours and part of the day.
+    let groups = Dictionary(grouping: patternEntries) { "\($0.energy.rawValue)|\(hourDosha($0).rawValue)|\(part($0))" }
+    let repeated = groups.filter { $0.value.count >= 3 }.sorted { $0.value.count > $1.value.count }
+    var insights: [Insight] = []
+    if let top = repeated.first, let sample = top.value.first {
+      insights.append(Insight(
+        id: "time-\(top.key)",
+        text: "You often feel \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
+        color: sample.energy.color))
+    }
+    // Your dosha as the lens: the hours you've felt most at ease, and why they might suit you.
+    let calm: Set<Energy> = [.balanced, .grounded, .mellow]
+    let easy = Dictionary(grouping: patternEntries.filter { calm.contains($0.energy) }, by: hourDosha)
+    if let constitution = store.constitution, !constitution.dominant.isEmpty,
+       let best = easy.max(by: { $0.value.count < $1.value.count }), best.value.count >= 3,
+       let own = constitution.dominant.first {
+      let around = best.key
+      let meeting = around == own
+        ? "when its qualities match your own"
+        : "when \(around.name)'s \(Self.essence(around)) meets your \(Self.essence(own))"
+      insights.append(Insight(
+        id: "dosha-\(constitution.title)-\(around.rawValue)",
+        text: "As \(constitution.title), you've felt most at ease in \(around.name) hours, \(meeting).",
+        color: around.color))
+    }
+    return insights
+  }
+
+  /// A single word for what each dosha brings.
+  private static func essence(_ dosha: Dosha) -> String {
+    switch dosha {
+    case .vata: "movement"
+    case .pitta: "fire"
+    case .kapha: "steadiness"
+    }
+  }
+
+  /// One pattern: a small glowing orb, the words, and a quiet way to answer it.
+  private func insightRow(_ insight: Insight) -> some View {
+    let answer = patternResponses[insight.id]
+    return HStack(alignment: .top, spacing: 12) {
+      LivingOrb(color: insight.color, size: 10, isOpen: false, seed: Double(insight.id.count))
+        .frame(width: 16, height: 16)
+        .padding(.top, 3)
+      VStack(alignment: .leading, spacing: 8) {
+        Text(insight.text)
+          .font(.fraunces(16, relativeTo: .callout))
+          .foregroundStyle(Palette.ink.opacity(0.85))
+          .lineSpacing(4)
+          .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 16) {
+          if answer == true {
+            Text("Feels true")
+              .font(.manrope(12, .medium, relativeTo: .caption))
+              .foregroundStyle(Palette.softInk)
+            // Noticing a pattern can be a moment to reflect.
+            Button(action: onReflect) { dottedText("Reflect on this") }
+              .buttonStyle(.plain)
+          } else {
+            Button { respond(to: insight, true) } label: { dottedText("Feels true") }
+              .buttonStyle(.plain)
+            Button { respond(to: insight, false) } label: { dottedText("Not quite") }
+              .buttonStyle(.plain)
+          }
+        }
+        .transition(.opacity)
+      }
+    }
+    .transition(.opacity.combined(with: .offset(y: 4)))
+  }
+
+  private func dottedText(_ text: String) -> some View {
+    Text(text)
+      .font(.fraunces(14, .italic, relativeTo: .footnote))
+      .foregroundStyle(Palette.ink.opacity(0.6))
+      .overlay(alignment: .bottom) {
+        Line()
+          .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+          .frame(height: 1)
+          .offset(y: 3)
+          .foregroundStyle(Palette.ink.opacity(0.35))
+      }
+      .contentShape(.rect)
+  }
+
   /// "Vata afternoon" or "Vata season", dotted to show it opens the Āyurvedic clock.
   private func clockLink(_ text: String, color: Color) -> some View {
     Button { onOpenClock(zoom == .days ? .day : .year) } label: {
@@ -508,6 +634,16 @@ struct ReflectionView: View {
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
           .fixedSize(horizontal: false, vertical: true)
+        }
+        // Patterns that have repeated over time, each one to agree with or set aside.
+        let insights = patternInsights().filter { patternResponses[$0.id] != false }
+        if !insights.isEmpty {
+          VStack(alignment: .leading, spacing: 14) {
+            ForEach(insights) { insight in
+              insightRow(insight)
+            }
+          }
+          .padding(.top, 4)
         }
       }
       .padding(.top, 18)
