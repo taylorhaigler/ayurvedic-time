@@ -293,6 +293,14 @@ struct DailyQuestionOverlay: View {
         }
         .buttonStyle(.plain)
       }
+      // For anyone who'd rather not wait for tomorrow.
+      Button(action: onFullEvaluation) {
+        Label("Continue with the full evaluation", systemImage: "arrow.right")
+          .labelStyle(TrailingIconLabelStyle())
+          .font(TodayType.detail)
+          .foregroundStyle(ink.opacity(0.7))
+      }
+      .buttonStyle(.plain)
     }
   }
 
