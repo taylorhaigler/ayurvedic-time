@@ -517,13 +517,18 @@ struct ReflectionView: View {
   private var patternsSection: some View {
     let insights = patternInsights().filter { patternResponses[$0.id] != false }
     if !insights.isEmpty {
-      VStack(alignment: .leading, spacing: 8) {
-        Text("Patterns noticed over time")
-          .font(.manrope(11, .semibold, relativeTo: .caption))
-          .tracking(0.6)
+      // A quiet panel of its own: the longer view, set apart from the summary and the days.
+      VStack(alignment: .leading, spacing: 10) {
+        Text("PATTERNS NOTICED OVER TIME")
+          .font(.manrope(10, .semibold, relativeTo: .caption2))
+          .tracking(1.2)
           .foregroundStyle(Palette.ink.opacity(0.45))
         insightPager(insights)
       }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 14)
+      .background(Color.white.opacity(0.5), in: .rect(cornerRadius: 18, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.ink.opacity(0.08), lineWidth: 0.8))
     }
   }
 
@@ -964,6 +969,11 @@ struct ReflectionView: View {
           patternsSection
             .id("patterns-\(zoom)")
             .transition(.opacity)
+          // A fine line and a little space before the days themselves.
+          Rectangle()
+            .fill(Palette.ink.opacity(0.1))
+            .frame(height: 0.8)
+            .padding(.top, 8)
           Group {
             switch zoom {
             case .days:
