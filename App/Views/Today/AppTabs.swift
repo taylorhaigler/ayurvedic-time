@@ -401,14 +401,15 @@ struct ReflectionView: View {
     let entries = store.entries.filter { entry in group.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
     let notes = store.notes.filter { note in group.contains { calendar.isDate(note.date, inSameDayAs: $0) } }
     if !entries.isEmpty {
-      VStack(alignment: .leading, spacing: 12) {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+      VStack(alignment: .leading, spacing: 14) {
+        // The page's gentle lead: the season, with its dosha beneath.
+        VStack(alignment: .leading, spacing: 4) {
           Text(isCurrent ? "Your \(season.name.lowercased()) so far" : "Your \(season.name.lowercased())")
-            .font(.fraunces(21, .medium, relativeTo: .title3))
+            .font(.fraunces(26, .medium, relativeTo: .title2))
             .foregroundStyle(season.dosha.deepColor)
           Text("\(season.dosha.name) season")
-            .font(.manrope(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.softInk)
+            .font(.manrope(13, .medium, relativeTo: .footnote))
+            .foregroundStyle(season.dosha.deepColor.opacity(0.6))
         }
         Text(Self.observation(entries))
           .font(.fraunces(16, .italic, relativeTo: .callout))
@@ -417,18 +418,13 @@ struct ReflectionView: View {
           .fixedSize(horizontal: false, vertical: true)
         // The season's feelings, oldest to newest, as glowing orbs. Tap one to see the day and the
         // words kept with it; the words stay hidden until then.
-        HStack(spacing: 2) {
-          ForEach(entries.suffix(14)) { entry in
+        HStack(spacing: 6) {
+          ForEach(Array(entries.suffix(10).enumerated()), id: \.element.id) { index, entry in
             Button {
               withAnimation(.easeInOut(duration: 0.4)) { openOrb = openOrb == entry.id ? nil : entry.id }
             } label: {
-              Circle()
-                .fill(entry.energy.color)
-                .frame(width: 22, height: 22)
-                .blur(radius: 2)
-                .shadow(color: entry.energy.color.opacity(openOrb == entry.id ? 0.9 : 0.5), radius: openOrb == entry.id ? 8 : 4)
-                .scaleEffect(openOrb == entry.id ? 1.25 : 1)
-                .frame(width: 28, height: 32)
+              LivingOrb(color: entry.energy.color, size: 20, isOpen: openOrb == entry.id, seed: Double(index))
+                .frame(width: 30, height: 40)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -460,16 +456,30 @@ struct ReflectionView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       // No card: a soft wash of the season's dosha colour (lavender for Vata) that melts into the page.
       .background {
-        ZStack {
-          Ellipse()
-            .fill(season.dosha.color.opacity(0.55))
-            .padding(.horizontal, -40)
-            .blur(radius: 44)
-          Ellipse()
-            .fill(season.dosha.color.opacity(0.3))
-            .offset(x: 70, y: 24)
-            .blur(radius: 50)
+        // Drawn in a frame wider and taller than the summary, so its fading edges are never cut.
+        GeometryReader { proxy in
+          ZStack {
+            Ellipse()
+              .fill(season.dosha.color.opacity(0.55))
+              .padding(.horizontal, 40)
+              .padding(.vertical, 60)
+              .blur(radius: 44)
+            Ellipse()
+              .fill(season.dosha.color.opacity(0.3))
+              .padding(80)
+              .offset(x: 70, y: 24)
+              .blur(radius: 50)
+          }
+          .frame(width: proxy.size.width + 160, height: proxy.size.height + 140)
+          // Fading softly at its edges and away below, so the page seems to emerge from the season's colour.
+          .mask {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22),
+                                   .init(color: .black, location: 0.5), .init(color: .clear, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+          }
+          .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
         }
+        .allowsHitTesting(false)
       }
     }
   }
@@ -507,7 +517,8 @@ struct ReflectionView: View {
     let showsAll = showingAllNotes.contains(day) || notes.count < 2
     let shown = showsAll ? notes : Array(notes.suffix(1))
     return VStack(alignment: .leading, spacing: isFolded ? 0 : 18) {
-      // The day's name and, beside it, how it felt.
+      // The day's name and, beside it, how it felt; Today also offers a way to reflect.
+      HStack(alignment: .center, spacing: 12) {
       Button { toggle(day) } label: {
         HStack(alignment: .center, spacing: 12) {
           Text(Self.dayLabel(day))
@@ -526,13 +537,15 @@ struct ReflectionView: View {
               Circle().fill(Palette.ink.opacity(0.25)).frame(width: 5, height: 5).padding(.leading, 8)
             }
           }
-          Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("\(Self.dayLabel(day)), \(feelings.map(\.energy.rawValue).joined(separator: ", "))")
       .accessibilityHint(isFolded ? "Opens this day" : "Folds this day")
+      if calendar.isDateInToday(day) { addReflectionLink }
+      }
 
       if !isFolded {
         if notes.isEmpty {
@@ -546,19 +559,26 @@ struct ReflectionView: View {
             .transition(.opacity)
         } else {
           VStack(alignment: .leading, spacing: 22) {
-            // Earlier words wait folded behind a single soft line.
+            // Earlier words wait folded as a row of small dots in their feelings' colours.
             if !showsAll {
               Button {
                 withAnimation(.easeInOut(duration: 0.5)) { _ = showingAllNotes.insert(day) }
               } label: {
                 HStack(spacing: 14) {
-                  Circle().fill(Palette.ink.opacity(0.2)).frame(width: 6, height: 6).frame(width: 16)
-                  Text(notes.count == 2 ? "1 earlier reflection" : "\(notes.count - 1) earlier reflections")
-                    .font(.fraunces(14, .italic, relativeTo: .footnote))
-                    .foregroundStyle(Palette.softInk)
+                  Color.clear.frame(width: 16, height: 10)
+                  HStack(spacing: 7) {
+                    ForEach(notes.dropLast()) { earlier in
+                      Circle()
+                        .fill(earlier.energy?.color ?? Palette.sand)
+                        .frame(width: 9, height: 9)
+                        .shadow(color: (earlier.energy?.color ?? Palette.sand).opacity(0.6), radius: 3)
+                    }
+                  }
                 }
+                .padding(.vertical, 4)
                 .contentShape(.rect)
               }
+              .accessibilityLabel(notes.count == 2 ? "1 earlier reflection" : "\(notes.count - 1) earlier reflections")
               .buttonStyle(.plain)
             }
             ForEach(shown) { note in
@@ -585,22 +605,49 @@ struct ReflectionView: View {
     }
   }
 
-  /// One reflection: a single fading line until tapped, then its full words with a way to edit.
+  /// One reflection, the words first and aligned with their dot, the feeling and time softly beneath.
+  /// A single fading line until tapped; then the full words, with Edit to the right.
   private func noteRow(_ note: ReflectionNote, caption: String?) -> some View {
     let isOpen = expandedNotes.contains(note.id)
     return HStack(alignment: .top, spacing: 14) {
-      // The dot's colour carries the feeling.
+      // The dot's colour carries the feeling, level with the first line of words.
       Circle()
         .fill(note.energy?.color ?? Palette.sand)
         .frame(width: isOpen ? 10 : 8, height: isOpen ? 10 : 8)
         .frame(width: 16, height: 16)
-        .padding(.top, caption == nil ? 4 : 18)
-      VStack(alignment: .leading, spacing: 6) {
+        .padding(.top, 7 * LayoutScale.factor)
+      VStack(alignment: .leading, spacing: 8) {
+        if isOpen {
+          Text(note.text)
+            .font(.fraunces(21, .italic, relativeTo: .body))
+            .foregroundStyle(Palette.ink.opacity(0.9))
+            .lineSpacing(7)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+          // A single line that runs on and fades away, rather than ending in an ellipsis.
+          // Held in an overlay so its full length never widens the page.
+          Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 28 * LayoutScale.factor)
+            .overlay(alignment: .leading) {
+              Text(note.text)
+                .font(.fraunces(19, .italic, relativeTo: .body))
+                .foregroundStyle(Palette.ink.opacity(0.9))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .clipped()
+            .mask {
+              LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .black.opacity(0), location: 1)],
+                             startPoint: .leading, endPoint: .trailing)
+            }
+        }
         HStack(alignment: .firstTextBaseline) {
           if let caption {
             Text(caption)
               .font(.manrope(11, .medium, relativeTo: .caption))
-              .foregroundStyle(Palette.softInk)
+              .foregroundStyle(Palette.softInk.opacity(0.75))
           }
           Spacer()
           // Once open, the reflection can be edited, from the right.
@@ -623,32 +670,6 @@ struct ReflectionView: View {
             .transition(.opacity)
           }
         }
-        if isOpen {
-          Text(note.text)
-            .font(.fraunces(20, .italic, relativeTo: .body))
-            .foregroundStyle(Palette.ink.opacity(0.88))
-            .lineSpacing(6)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-        } else {
-          // A single line that runs on and fades away, rather than ending in an ellipsis.
-          // Held in an overlay so its full length never widens the page.
-          Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: 26 * LayoutScale.factor)
-            .overlay(alignment: .leading) {
-              Text(note.text)
-                .font(.fraunces(18, .italic, relativeTo: .body))
-                .foregroundStyle(Palette.ink.opacity(0.88))
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-            }
-            .clipped()
-            .mask {
-              LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .black.opacity(0), location: 1)],
-                             startPoint: .leading, endPoint: .trailing)
-            }
-        }
       }
       Spacer(minLength: 0)
     }
@@ -670,29 +691,12 @@ struct ReflectionView: View {
         Text("How your days have felt")
           .font(.fraunces(34, .medium, relativeTo: .largeTitle))
           .foregroundStyle(Palette.accent)
-        // Reflect from here too: the same quiet link as on Today.
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-          Button(action: onReflect) {
-            Text("Add a reflection")
-              .font(.fraunces(17, .italic, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.75))
-              .overlay(alignment: .bottom) {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .foregroundStyle(Palette.ink.opacity(0.4))
-              }
-              .contentShape(.rect)
-          }
-          .buttonStyle(.plain)
-          .accessibilityHint("Opens today's reflection")
-        }
         if store.entries.isEmpty && store.notes.isEmpty {
           Text("Each day you check in with your energy on Today, it gathers here, so you can begin to notice your own rhythms.")
             .font(.manrope(16, relativeTo: .body))
             .foregroundStyle(Palette.softInk)
             .lineSpacing(4)
+          addReflectionLink
         } else {
           // The season we're in leads the page, above the levels of time.
           if let current = seasonGroups.first { seasonSummary(current) }
@@ -701,7 +705,11 @@ struct ReflectionView: View {
             switch zoom {
             case .days:
               // The last seven days; further back lives in Week, Month, Season and Year.
-              VStack(spacing: 0) {
+              VStack(alignment: .leading, spacing: 0) {
+                // Without a today yet, the way to reflect sits above the days.
+                if !(lastSevenDays.first.map { Calendar.current.isDateInToday($0) } ?? false) {
+                  addReflectionLink.padding(.top, 12)
+                }
                 ForEach(lastSevenDays, id: \.self) { day in
                   dayCard(day)
                 }
@@ -750,7 +758,7 @@ struct ReflectionView: View {
 
   // MARK: Levels of time
 
-  /// Day · Week · Month · Season · Year in light type, a small glowing dot beneath the level in view.
+  /// Day · Week · Month · Season · Year in light type, a dotted line beneath the level in view.
   /// Pinch moves between them too.
   private var zoomPicker: some View {
     HStack(spacing: 18) {
@@ -758,27 +766,46 @@ struct ReflectionView: View {
         Button {
           withAnimation(.easeInOut(duration: 0.6)) { zoom = level }
         } label: {
-          VStack(spacing: 6) {
-            Text(level.name)
-              .font(.fraunces(15, level == zoom ? .medium : .regular, relativeTo: .subheadline))
-              .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.8 : 0.4))
-            ZStack {
+          Text(level.name)
+            .font(.fraunces(15, level == zoom ? .medium : .regular, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.8 : 0.4))
+            // A dotted line beneath the level in view, gliding as the level changes.
+            .overlay(alignment: .bottom) {
               if level == zoom {
-                Circle()
-                  .fill(Palette.accent.opacity(0.7))
-                  .frame(width: 5, height: 5)
-                  .shadow(color: Palette.accent.opacity(0.6), radius: 4)
-                  .matchedGeometryEffect(id: "level-dot", in: timeSpace)
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 3]))
+                  .frame(height: 1)
+                  .foregroundStyle(Palette.ink.opacity(0.5))
+                  .offset(y: 5)
+                  .matchedGeometryEffect(id: "level-line", in: timeSpace)
               }
             }
-            .frame(height: 6)
-          }
+            .padding(.bottom, 6)
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(level == zoom ? .isSelected : [])
       }
     }
+  }
+
+  /// Reflect from here too: the same quiet link as on Today, beside Today or above the days.
+  private var addReflectionLink: some View {
+    Button(action: onReflect) {
+      Text("Add a reflection")
+        .font(.fraunces(15, .italic, relativeTo: .callout))
+        .foregroundStyle(Palette.ink.opacity(0.7))
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(Palette.ink.opacity(0.4))
+        }
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Opens today's reflection")
   }
 
   /// A level's heading: a gentle lead in the serif, then the dates it covers, softer.
@@ -996,6 +1023,33 @@ struct ReflectionView: View {
     }
     .padding(.top, 8)
     .background(seasonWash)
+  }
+}
+
+/// A small feeling orb that breathes slowly, with a soft halo, like the feeling orb on Today.
+private struct LivingOrb: View {
+  var color: Color
+  var size: CGFloat
+  var isOpen: Bool
+  var seed: Double
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    TimelineView(.animation(paused: reduceMotion)) { context in
+      let breath = reduceMotion ? 0 : sin(context.date.timeIntervalSinceReferenceDate * 0.9 + seed)
+      ZStack {
+        Circle()
+          .fill(color.opacity(isOpen ? 0.6 : 0.4))
+          .frame(width: size * 1.7, height: size * 1.7)
+          .blur(radius: 8)
+        Circle()
+          .fill(color)
+          .frame(width: size, height: size)
+          .blur(radius: 1.5)
+      }
+      .scaleEffect((isOpen ? 1.2 : 1) * (1 + 0.06 * breath))
+    }
   }
 }
 
