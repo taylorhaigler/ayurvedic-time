@@ -395,14 +395,23 @@ struct EnergyCheckIn: View {
         .transition(.opacity)
       } else if isSettled {
         // Reflect as often as feels right.
-        HStack(spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          // Styled like "Today's discovery": a quiet italic with a dotted underline.
           Button(action: onReflect) {
-            Label("Reflect", systemImage: "arrow.right")
-              .labelStyle(TrailingIconLabelStyle())
-              .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.8))
+            Text("Reflect")
+              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .foregroundStyle(ink.opacity(0.75))
+              .overlay(alignment: .bottom) {
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                  .frame(height: 1)
+                  .offset(y: 3)
+                  .foregroundStyle(ink.opacity(0.4))
+              }
+              .contentShape(.rect)
           }
           .buttonStyle(.plain)
+          .accessibilityHint("Opens today's reflection")
           if !store.todayNotes.isEmpty {
             Text("\(store.todayNotes.count) kept today")
               .font(TodayType.detail)
