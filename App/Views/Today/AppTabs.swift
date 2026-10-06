@@ -283,9 +283,12 @@ struct ReflectionView: View {
   /// Days whose earlier reflections have been unfolded.
   @State private var showingAllNotes: Set<Date> = []
 
-  /// Today starts open, with its open step for the next reflection; every other day starts folded.
+  /// Today and yesterday start open, today with its open step for the next reflection; every other
+  /// day starts folded.
   /// A tap on a day's name or orbs flips it.
-  private func startsOpen(_ day: Date) -> Bool { Calendar.current.isDateInToday(day) }
+  private func startsOpen(_ day: Date) -> Bool {
+    Calendar.current.isDateInToday(day) || Calendar.current.isDateInYesterday(day)
+  }
 
   private func isFolded(_ day: Date) -> Bool { startsOpen(day) == toggled.contains(day) }
 
@@ -414,12 +417,10 @@ struct ReflectionView: View {
     case .days:
       let hour = Double(calendar.component(.hour, from: now)) + Double(calendar.component(.minute, from: now)) / 60
       return ("Your day so far", "\(Dosha.at(hour: hour).name) \(DayPhase.at(now).name.lowercased())")
-    case .weeks:
-      let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-      return ("Your week so far", Self.weekRange(from: start))
-    case .months: return ("Your month so far", now.formatted(.dateTime.month(.wide)))
+    case .weeks: return ("Your week so far", "")
+    case .months: return ("Your month so far", "")
     case .seasons: return ("Your \(season.name.lowercased()) so far", "\(season.dosha.name) season")
-    case .year: return ("Your year so far", String(calendar.component(.year, from: now)))
+    case .year: return ("Your year so far", "")
     }
   }
 
@@ -440,18 +441,22 @@ struct ReflectionView: View {
             Text(title)
               .font(.fraunces(25, .medium, relativeTo: .title2))
               .foregroundStyle(season.dosha.deepColor)
-            Text(subtitle)
-              .font(.manrope(13, .medium, relativeTo: .footnote))
-              .foregroundStyle(season.dosha.deepColor.opacity(0.6))
+            if !subtitle.isEmpty {
+              Text(subtitle)
+                .font(.manrope(13, .medium, relativeTo: .footnote))
+                .foregroundStyle(season.dosha.deepColor.opacity(0.6))
+            }
           }
           .fixedSize()
           VStack(alignment: .leading, spacing: 4) {
             Text(title)
               .font(.fraunces(25, .medium, relativeTo: .title2))
               .foregroundStyle(season.dosha.deepColor)
-            Text(subtitle)
-              .font(.manrope(13, .medium, relativeTo: .footnote))
-              .foregroundStyle(season.dosha.deepColor.opacity(0.6))
+            if !subtitle.isEmpty {
+              Text(subtitle)
+                .font(.manrope(13, .medium, relativeTo: .footnote))
+                .foregroundStyle(season.dosha.deepColor.opacity(0.6))
+            }
           }
         }
         if entries.isEmpty {
@@ -561,15 +566,25 @@ struct ReflectionView: View {
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
     let isToday = calendar.isDateInToday(day)
+    // Today and yesterday share the same quiet label and open thread.
+    let isRecent = isToday || calendar.isDateInYesterday(day)
     let feelings = entries(on: day).sorted { $0.date < $1.date }
     let notes = store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
     let isFolded = isFolded(day)
     let showsAll = showingAllNotes.contains(day) || notes.count < 2
     let shown = showsAll ? notes : Array(notes.suffix(1))
-    return VStack(alignment: .leading, spacing: isFolded ? 0 : (isToday ? 14 : 20)) {
+    // How many steps the thread joins: earlier beads, shown words (or the feeling sentence), the open step.
+    let steps = (showsAll ? 0 : 1) + max(shown.count, 1) + (isToday ? 1 : 0)
+    return VStack(alignment: .leading, spacing: isFolded ? 0 : (isRecent ? 14 : 20)) {
       // Today keeps a quiet label; earlier days show their name and, beside it, how they felt.
-      if isToday {
-        levelHeading("Today")
+      if isRecent {
+        // Tap the quiet label to fold the day, as with the others.
+        Button { toggle(day) } label: {
+          levelHeading(Self.dayLabel(day))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
       } else {
       Button { toggle(day) } label: {
         HStack(alignment: .center, spacing: 12) {
@@ -653,20 +668,22 @@ struct ReflectionView: View {
             .accessibilityHint("Opens today's reflection")
           }
         }
-        // A faint thread running behind the beads, dots and the open step.
+        // A faint thread running behind the beads, dots and the open step, when there's more than one.
         .overlay(alignment: .topLeading) {
-          Capsule()
-            .fill(Palette.ink.opacity(0.08))
-            .frame(width: 1.2)
-            .padding(.leading, 7.4)
-            .padding(.vertical, 8)
+          if steps > 1 {
+            Capsule()
+              .fill(Palette.ink.opacity(0.08))
+              .frame(width: 1.2)
+              .padding(.leading, 7.4)
+              .padding(.vertical, 8)
+          }
         }
         .transition(.opacity)
       }
     }
     // More space around each day, a little more still around today.
-    .padding(.top, isToday ? 10 : (isFolded ? 20 : 24))
-    .padding(.bottom, isFolded ? 20 : (isToday ? 28 : 24))
+    .padding(.top, isRecent ? 14 : (isFolded ? 20 : 24))
+    .padding(.bottom, isFolded ? 20 : (isRecent ? 28 : 24))
     .id(Self.dayID(day))
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .bottom) {
