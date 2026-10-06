@@ -276,7 +276,7 @@ struct RevisitOverlay: View {
 
       VStack(alignment: .leading, spacing: 18) {
         HStack {
-          Text(note.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+          Text(ReflectionView.dayLabel(Calendar.current.startOfDay(for: note.date)))
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.7))
           Spacer()

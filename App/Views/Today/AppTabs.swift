@@ -276,6 +276,23 @@ struct ReflectionView: View {
   var onRevisit: (ReflectionNote) -> Void = { _ in }
 
   @Environment(ReflectionStore.self) private var store
+  /// Older days the person has opened from their folded row.
+  @State private var unfolded: Set<Date> = []
+
+  /// A day named gently, without its date: today, yesterday, a weekday this week, then a weekday a
+  /// few weeks ago, or within its month.
+  static func dayLabel(_ day: Date) -> String {
+    let calendar = Calendar.current
+    if calendar.isDateInToday(day) { return "Today" }
+    if calendar.isDateInYesterday(day) { return "Yesterday" }
+    let days = calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: .now)).day ?? 0
+    let weekday = day.formatted(.dateTime.weekday(.wide))
+    if days < 7 { return weekday }
+    let weeks = days / 7
+    if weeks == 1 { return "\(weekday), last week" }
+    if weeks < 5 { return "\(weekday), \(weeks) weeks ago" }
+    return "A \(weekday) in \(day.formatted(.dateTime.month(.wide)))"
+  }
 
   /// Every day with a check-in or a reflection, newest first.
   private var days: [Date] {
@@ -338,17 +355,16 @@ struct ReflectionView: View {
       }
       .padding(.vertical, 22)
       .frame(maxWidth: .infinity, alignment: .leading)
-      // No card: a soft wash of the season's colour that melts into the page.
+      // No card: a soft wash of the season's dosha colour (lavender for Vata) that melts into the page.
       .background {
         ZStack {
           Ellipse()
-            .fill(season.dosha.color.opacity(0.32))
-            .frame(maxWidth: .infinity)
+            .fill(season.dosha.color.opacity(0.55))
             .padding(.horizontal, -40)
-            .blur(radius: 40)
+            .blur(radius: 44)
           Ellipse()
-            .fill(season.tint.opacity(0.18))
-            .offset(x: 60, y: 20)
+            .fill(season.dosha.color.opacity(0.3))
+            .offset(x: 70, y: 24)
             .blur(radius: 50)
         }
       }
@@ -404,15 +420,44 @@ struct ReflectionView: View {
     let moments = (store.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.feeling)
       + store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.words))
       .sorted { $0.date < $1.date }
+    let isOlder = (calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: .now)).day ?? 0) >= 7
+    let isFolded = isOlder && !unfolded.contains(day)
     return VStack(alignment: .leading, spacing: 16) {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+      if isFolded {
+        // An older day, folded to its name and a quiet row of its feelings. Tap to open.
+        Button {
+          withAnimation(.easeInOut(duration: 0.4)) { _ = unfolded.insert(day) }
+        } label: {
+          HStack(spacing: 12) {
+            Text(Self.dayLabel(day))
+              .font(.fraunces(17, relativeTo: .headline))
+              .foregroundStyle(Palette.ink.opacity(0.7))
+            Spacer()
+            HStack(spacing: -4) {
+              ForEach(moments) { moment in
+                if case .feeling(let entry) = moment {
+                  Circle().fill(entry.energy.color).frame(width: 14, height: 14).blur(radius: 2)
+                } else if case .words(let note) = moment {
+                  Circle().fill(note.energy?.color ?? Palette.sand).frame(width: 6, height: 6).padding(.horizontal, 4)
+                }
+              }
+            }
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens this day")
+      } else {
+      Button {
+        guard isOlder else { return }
+        withAnimation(.easeInOut(duration: 0.4)) { _ = unfolded.remove(day) }
+      } label: {
+        Text(Self.dayLabel(day))
           .font(.fraunces(19, relativeTo: .headline))
           .foregroundStyle(Palette.ink)
-        Text(Season.at(day).name)
-          .font(.manrope(13, relativeTo: .footnote))
-          .foregroundStyle(Palette.softInk)
       }
+      .buttonStyle(.plain)
+      .allowsHitTesting(isOlder)
 
       VStack(alignment: .leading, spacing: 18) {
         ForEach(moments) { moment in
@@ -465,8 +510,10 @@ struct ReflectionView: View {
           .padding(.leading, 7.25)
           .padding(.vertical, 8)
       }
+      .transition(.opacity)
+      }
     }
-    .padding(.vertical, 22)
+    .padding(.vertical, isFolded ? 16 : 22)
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .bottom) {
       Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.8)
