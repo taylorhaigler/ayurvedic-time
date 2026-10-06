@@ -80,7 +80,11 @@ struct AppRoot: View {
       case .reflection:
         ReflectionView(
           onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } },
-          onRevisit: { note in withAnimation(.easeOut(duration: 0.3)) { revisiting = note } }
+          onRevisit: { note in withAnimation(.easeOut(duration: 0.3)) { revisiting = note } },
+          onOpenClock: { mode in
+            clockMode = mode
+            withAnimation(.easeOut(duration: 0.3)) { isShowingClock = true }
+          }
         )
       }
     }
@@ -274,8 +278,11 @@ struct ReflectionView: View {
   var onReflect: () -> Void = {}
   /// Opens a kept reflection to read again, edit or remove.
   var onRevisit: (ReflectionNote) -> Void = { _ in }
+  /// Opens the Āyurvedic clock, on the day or the year.
+  var onOpenClock: (ClockMode) -> Void = { _ in }
 
   @Environment(ReflectionStore.self) private var store
+  @Environment(TuningSettings.self) private var settings
   /// Days the person has opened or folded, against how they start.
   @State private var toggled: Set<Date> = []
   /// Reflections opened to their full words.
@@ -283,10 +290,10 @@ struct ReflectionView: View {
   /// Days whose earlier reflections have been unfolded.
   @State private var showingAllNotes: Set<Date> = []
 
-  /// The current week's days start open, today with its open step for the next reflection; earlier
-  /// days start folded.
+  /// In Day, today starts open with its open step for the next reflection; in Week, every day starts
+  /// folded until tapped.
   /// A tap on a day's name or orbs flips it.
-  private func startsOpen(_ day: Date) -> Bool { Self.isThisWeek(day) }
+  private func startsOpen(_ day: Date) -> Bool { zoom == .days && Calendar.current.isDateInToday(day) }
 
   /// Whether a day falls in the current Monday-to-Sunday week.
   private static func isThisWeek(_ day: Date) -> Bool {
@@ -316,10 +323,10 @@ struct ReflectionView: View {
   /// Moves closer to a day: opens the Week level, unfolds the day and scrolls to it.
   private func goCloser(to day: Date) {
     let day = Calendar.current.startOfDay(for: day)
-    if startsOpen(day) { toggled.remove(day) } else { toggled.insert(day) }
     withAnimation(.easeInOut(duration: 0.6)) { zoom = .weeks }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
+      withAnimation(.easeInOut(duration: 0.4)) { _ = toggled.insert(day) }
       scrollTarget = Self.dayID(day)
     }
   }
@@ -408,6 +415,25 @@ struct ReflectionView: View {
     }
   }
 
+  /// "Vata afternoon" or "Vata season", dotted to show it opens the Āyurvedic clock.
+  private func clockLink(_ text: String, color: Color) -> some View {
+    Button { onOpenClock(zoom == .days ? .day : .year) } label: {
+      Text(text)
+        .font(.manrope(13, .medium, relativeTo: .footnote))
+        .foregroundStyle(color.opacity(0.7))
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(color.opacity(0.4))
+        }
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Opens the Āyurvedic clock")
+  }
+
   /// The summary's title and the line beneath it, for the level in view.
   private func summaryTitles() -> (String, String) {
     let calendar = Calendar.current
@@ -415,8 +441,11 @@ struct ReflectionView: View {
     let season = Season.at(now)
     switch zoom {
     case .days:
-      let hour = Double(calendar.component(.hour, from: now)) + Double(calendar.component(.minute, from: now)) / 60
-      return ("Your day so far", "\(Dosha.at(hour: hour).name) \(DayPhase.at(now).name.lowercased())")
+      // Follows the clock, or the time of day previewed in Settings, like Today and the clock do.
+      let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at(now)
+      let hour = settings.phaseOverride >= 0 ? phase.representativeHour
+        : Double(calendar.component(.hour, from: now)) + Double(calendar.component(.minute, from: now)) / 60
+      return ("Your day so far", "\(Dosha.at(hour: hour).name) \(phase.name.lowercased())")
     case .weeks: return ("Your week so far", "")
     case .months: return ("Your month so far", "")
     case .seasons: return ("Your \(season.name.lowercased()) so far", "\(season.dosha.name) season")
@@ -442,9 +471,7 @@ struct ReflectionView: View {
               .font(.fraunces(25, .medium, relativeTo: .title2))
               .foregroundStyle(season.dosha.deepColor)
             if !subtitle.isEmpty {
-              Text(subtitle)
-                .font(.manrope(13, .medium, relativeTo: .footnote))
-                .foregroundStyle(season.dosha.deepColor.opacity(0.6))
+              clockLink(subtitle, color: season.dosha.deepColor)
             }
           }
           .fixedSize()
@@ -453,9 +480,7 @@ struct ReflectionView: View {
               .font(.fraunces(25, .medium, relativeTo: .title2))
               .foregroundStyle(season.dosha.deepColor)
             if !subtitle.isEmpty {
-              Text(subtitle)
-                .font(.manrope(13, .medium, relativeTo: .footnote))
-                .foregroundStyle(season.dosha.deepColor.opacity(0.6))
+              clockLink(subtitle, color: season.dosha.deepColor)
             }
           }
         }
@@ -504,8 +529,7 @@ struct ReflectionView: View {
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
     let isToday = calendar.isDateInToday(day)
-    // This week's days share the same quiet label and open thread as today.
-    let isRecent = Self.isThisWeek(day)
+    let isTodayInDay = isToday && zoom == .days
     let feelings = entries(on: day).sorted { $0.date < $1.date }
     let notes = store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
     let isFolded = isFolded(day)
@@ -513,32 +537,20 @@ struct ReflectionView: View {
     let shown = showsAll ? notes : Array(notes.suffix(1))
     // How many steps the thread joins: earlier beads, shown words (or the feeling sentence), the open step.
     let steps = (showsAll ? 0 : 1) + max(shown.count, 1) + (isToday ? 1 : 0)
-    return VStack(alignment: .leading, spacing: isFolded ? 0 : (isRecent ? 14 : 20)) {
+    return VStack(alignment: .leading, spacing: isFolded ? 0 : (isTodayInDay ? 14 : 18)) {
       // Today keeps a quiet label; earlier days show their name and, beside it, how they felt.
-      if isRecent {
-        // Tap the quiet label to fold the day, as with the others.
-        Button { toggle(day) } label: {
-          levelHeading(Self.dayLabel(day))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
+      if isToday && zoom == .days {
+        levelHeading("Today")
       } else {
       Button { toggle(day) } label: {
         HStack(alignment: .center, spacing: 12) {
           Text(Self.dayLabel(day))
             .font(.fraunces(isToday ? 22 : 18, isToday ? .medium : .regular, relativeTo: .headline))
             .foregroundStyle(Palette.ink.opacity(isToday ? 1 : (isFolded ? 0.7 : 0.9)))
-          HStack(spacing: -3) {
-            ForEach(Array(feelings.enumerated()), id: \.element.id) { index, entry in
-              Circle()
-                .fill(entry.energy.color)
-                .frame(width: isToday ? 16 : 14, height: isToday ? 16 : 14)
-                .blur(radius: 2)
-            }
-            if isFolded && !notes.isEmpty {
-              Circle().fill(Palette.ink.opacity(0.25)).frame(width: 5, height: 5).padding(.leading, 8)
-            }
+          // The day's feelings as one soft gradient, in the order they came.
+          feelingGradient(feelings.map(\.energy.color) + notes.compactMap { $0.energy?.color })
+          if isFolded && !notes.isEmpty {
+            Circle().fill(Palette.ink.opacity(0.25)).frame(width: 5, height: 5)
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -618,8 +630,8 @@ struct ReflectionView: View {
       }
     }
     // More space around each day, a little more still around today.
-    .padding(.top, isRecent ? 14 : (isFolded ? 20 : 24))
-    .padding(.bottom, isFolded ? 20 : (isRecent ? 28 : 24))
+    .padding(.top, isTodayInDay ? 14 : (isFolded ? 18 : 22))
+    .padding(.bottom, isFolded ? 18 : 24)
     .id(Self.dayID(day))
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .bottom) {
@@ -722,6 +734,8 @@ struct ReflectionView: View {
           VStack(alignment: .leading, spacing: 20) {
           // A look back over the time in view, changing with the level.
           levelSummary
+            // The season's colour behind the whole summary, fading softly past its edges.
+            .background { seasonGlow }
             .id(zoom)
             .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
           Group {
@@ -730,10 +744,11 @@ struct ReflectionView: View {
               // Just today; the rest of the week lives in Week.
               if days.contains(where: { Calendar.current.isDateInToday($0) }) {
                 dayCard(Calendar.current.startOfDay(for: .now))
+                  .onAppear { toggled.removeAll() }
               } else {
                 addReflectionLink.padding(.top, 4)
               }
-            case .weeks: weeksView
+            case .weeks: weeksView.onAppear { toggled.removeAll() }
             case .months: monthsView
             case .seasons: seasonsView
             case .year: yearView
@@ -747,8 +762,6 @@ struct ReflectionView: View {
           .blur(radius: min(abs(pinch - 1) * 6, 3))
           .opacity(1 - min(abs(pinch - 1) * 0.6, 0.25))
           }
-          // The season's colour reaches down behind the summary and the first lines beneath it.
-          .background(alignment: .top) { seasonGlow }
         }
       }
       .padding(24)
@@ -858,6 +871,16 @@ struct ReflectionView: View {
 
   private func entries(on day: Date) -> [EnergyEntry] {
     store.entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+  }
+
+  /// A short soft capsule blending the day's feeling colours, left to right.
+  private func feelingGradient(_ colors: [Color]) -> some View {
+    Capsule()
+      .fill(LinearGradient(colors: colors.isEmpty ? [Palette.sand.opacity(0.4)] : (colors.count == 1 ? [colors[0], colors[0].opacity(0.55)] : colors),
+                           startPoint: .leading, endPoint: .trailing))
+      .frame(width: 56, height: 12)
+      .blur(radius: 2)
+      .shadow(color: (colors.first ?? Palette.sand).opacity(0.4), radius: 4)
   }
 
   /// A day's feelings as one soft gradient, or a pale wash when nothing was noticed.
@@ -979,30 +1002,26 @@ struct ReflectionView: View {
   /// fading softly on every side so the page seems to emerge from it.
   private var seasonGlow: some View {
     let color = Season.at(.now).dosha.color
-    // As tall as what it encloses, up to a gentle limit, so it never floods an empty page.
+    // Drawn wider and taller than the summary, so its soft edges reach past it rather than cutting it.
     return GeometryReader { proxy in
       ZStack {
         Ellipse()
-          .fill(color.opacity(0.45))
-          .padding(.horizontal, 40)
-          .padding(.vertical, 50)
-          .blur(radius: 44)
+          .fill(color.opacity(0.5))
+          .padding(.horizontal, 30)
+          .padding(.vertical, 40)
+          .blur(radius: 40)
         Ellipse()
-          .fill(color.opacity(0.22))
-          .padding(70)
-          .offset(x: 70, y: 30)
-          .blur(radius: 50)
+          .fill(color.opacity(0.25))
+          .padding(60)
+          .offset(x: 70, y: 20)
+          .blur(radius: 46)
       }
-      .mask {
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16),
-                               .init(color: .black, location: 0.62), .init(color: .clear, location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-      }
-      .frame(width: proxy.size.width + 160, height: min(proxy.size.height + 110, 600))
-      .offset(x: -80, y: -50)
+      .frame(width: proxy.size.width + 160, height: proxy.size.height + 160)
+      .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
     }
     .allowsHitTesting(false)
   }
+
 
 
   /// The season as its three months stacked in a column of ribbons, so the month's threads simply
