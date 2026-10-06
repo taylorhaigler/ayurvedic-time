@@ -276,21 +276,15 @@ struct ReflectionView: View {
   var onRevisit: (ReflectionNote) -> Void = { _ in }
 
   @Environment(ReflectionStore.self) private var store
-  /// Days the person has folded or opened, against their usual state.
+  /// Days the person has opened.
   @State private var toggled: Set<Date> = []
   /// Reflections opened to their full words.
   @State private var expandedNotes: Set<UUID> = []
   /// Days whose earlier reflections have been unfolded.
   @State private var showingAllNotes: Set<Date> = []
 
-  /// Whether a day is older than a week, so it starts folded.
-  private static func isOlder(_ day: Date) -> Bool {
-    let calendar = Calendar.current
-    return (calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: .now)).day ?? 0) >= 7
-  }
-
-  /// Days fold and open with a tap: recent days start open, older ones folded.
-  private func isFolded(_ day: Date) -> Bool { Self.isOlder(day) != toggled.contains(day) }
+  /// Every day starts folded and opens with a tap on its name or its orbs.
+  private func isFolded(_ day: Date) -> Bool { !toggled.contains(day) }
 
   private func toggle(_ day: Date) {
     withAnimation(.easeInOut(duration: 0.5)) {
@@ -315,7 +309,7 @@ struct ReflectionView: View {
   /// Moves closer to a day: opens the Day level there, unfolding it if it was folded.
   private func goCloser(to day: Date) {
     let day = Calendar.current.startOfDay(for: day)
-    if Self.isOlder(day) { toggled.insert(day) } else { toggled.remove(day) }
+    toggled.insert(day)
     withAnimation(.easeInOut(duration: 0.6)) { zoom = .days }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
@@ -490,9 +484,9 @@ struct ReflectionView: View {
     return sentence.prefix(1).uppercased() + sentence.dropFirst() + "."
   }
 
-  /// A day as its feelings and its words. The feelings sit as a quiet row of orbs beside the day's
-  /// name; the words run down a faint thread, each a single line until tapped. With several, the
-  /// latest shows and the earlier ones wait folded. Tap the day's name to fold the whole day.
+  /// A day as its feelings and its words. The feelings sit as a quiet row of orbs right beside the
+  /// day's name, and every day starts folded: tap the name or the orbs to open it. The words run down
+  /// a faint thread, each a single line until tapped; with several, the latest shows first.
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
     let feelings = entries(on: day).sorted { $0.date < $1.date }
@@ -506,8 +500,7 @@ struct ReflectionView: View {
         HStack(alignment: .center, spacing: 12) {
           Text(Self.dayLabel(day))
             .font(.fraunces(isFolded ? 17 : 19, relativeTo: .headline))
-            .foregroundStyle(Palette.ink.opacity(isFolded ? 0.7 : 1))
-          Spacer()
+            .foregroundStyle(Palette.ink.opacity(isFolded ? 0.75 : 1))
           HStack(spacing: -3) {
             ForEach(Array(feelings.enumerated()), id: \.element.id) { index, entry in
               Circle()
@@ -521,6 +514,7 @@ struct ReflectionView: View {
               Circle().fill(Palette.ink.opacity(0.25)).frame(width: 5, height: 5).padding(.leading, 8)
             }
           }
+          Spacer(minLength: 0)
         }
         .contentShape(.rect)
       }
@@ -555,11 +549,8 @@ struct ReflectionView: View {
               }
               .buttonStyle(.plain)
             }
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, note in
-              // A caption only when the part of the day changes.
-              let part = DayPhase(rawValue: note.phase)?.name
-              let previous = index > 0 ? DayPhase(rawValue: shown[index - 1].phase)?.name : nil
-              noteRow(note, caption: part != previous ? part?.lowercased() : nil)
+            ForEach(shown) { note in
+              noteRow(note, caption: [note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
             }
           }
           // A faint thread running behind the words.
@@ -593,10 +584,32 @@ struct ReflectionView: View {
         .frame(width: 16, height: 16)
         .padding(.top, caption == nil ? 4 : 18)
       VStack(alignment: .leading, spacing: 6) {
-        if let caption {
-          Text(caption)
-            .font(.manrope(11, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
+        HStack(alignment: .firstTextBaseline) {
+          if let caption {
+            Text(caption)
+              .font(.manrope(11, .medium, relativeTo: .caption))
+              .foregroundStyle(Palette.softInk)
+          }
+          Spacer()
+          // Once open, the reflection can be edited, from the right.
+          if isOpen {
+            Button { onRevisit(note) } label: {
+              Text("Edit")
+                .font(.fraunces(14, .italic, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink.opacity(0.6))
+                .overlay(alignment: .bottom) {
+                  Line()
+                    .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                    .frame(height: 1)
+                    .offset(y: 3)
+                    .foregroundStyle(Palette.ink.opacity(0.35))
+                }
+                .padding(.leading, 12)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .transition(.opacity)
+          }
         }
         if isOpen {
           Text(note.text)
@@ -623,23 +636,6 @@ struct ReflectionView: View {
               LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .black.opacity(0), location: 1)],
                              startPoint: .leading, endPoint: .trailing)
             }
-        }
-        if isOpen {
-          Button { onRevisit(note) } label: {
-            Text("Edit or remove")
-              .font(.fraunces(14, .italic, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink.opacity(0.6))
-              .overlay(alignment: .bottom) {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .foregroundStyle(Palette.ink.opacity(0.35))
-              }
-          }
-          .buttonStyle(.plain)
-          .padding(.top, 2)
-          .transition(.opacity)
         }
       }
       Spacer(minLength: 0)
@@ -745,7 +741,7 @@ struct ReflectionView: View {
 
   // MARK: Levels of time
 
-  /// Day · Week · Month · Season · Year in light type, a small glowing dot beneath the level in view.
+  /// Day · Week · Month · Season · Year in light type, a dotted line beneath the level in view.
   /// Pinch moves between them too.
   private var zoomPicker: some View {
     HStack(spacing: 18) {
@@ -753,21 +749,21 @@ struct ReflectionView: View {
         Button {
           withAnimation(.easeInOut(duration: 0.6)) { zoom = level }
         } label: {
-          VStack(spacing: 6) {
-            Text(level.name)
-              .font(.fraunces(15, level == zoom ? .medium : .regular, relativeTo: .subheadline))
-              .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.8 : 0.4))
-            ZStack {
+          Text(level.name)
+            .font(.fraunces(15, level == zoom ? .medium : .regular, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.8 : 0.4))
+            // A dotted line beneath the level in view, gliding as the level changes.
+            .overlay(alignment: .bottom) {
               if level == zoom {
-                Circle()
-                  .fill(Palette.accent.opacity(0.7))
-                  .frame(width: 5, height: 5)
-                  .shadow(color: Palette.accent.opacity(0.6), radius: 4)
-                  .matchedGeometryEffect(id: "level-dot", in: timeSpace)
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 3]))
+                  .frame(height: 1)
+                  .foregroundStyle(Palette.ink.opacity(0.5))
+                  .offset(y: 5)
+                  .matchedGeometryEffect(id: "level-line", in: timeSpace)
               }
             }
-            .frame(height: 6)
-          }
+            .padding(.bottom, 6)
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
