@@ -517,7 +517,7 @@ struct ReflectionView: View {
   private var patternsSection: some View {
     let insights = patternInsights().filter { patternResponses[$0.id] != false }
     if !insights.isEmpty {
-      // A quiet panel of its own: the longer view, set apart from the summary and the days.
+      // The longer view, set apart from the summary and the days.
       VStack(alignment: .leading, spacing: 10) {
         Text("PATTERNS NOTICED OVER TIME")
           .font(.manrope(10, .semibold, relativeTo: .caption2))
@@ -525,15 +525,19 @@ struct ReflectionView: View {
           .foregroundStyle(Palette.ink.opacity(0.45))
         insightPager(insights)
       }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 14)
-      .background(Color.white.opacity(0.5), in: .rect(cornerRadius: 18, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.ink.opacity(0.08), lineWidth: 0.8))
+      // No card: a faint sand wash that melts into the page.
+      .padding(.horizontal, 14)
+      .padding(.vertical, 12)
+      .background {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+          .fill(Palette.sand.opacity(0.22))
+          .blur(radius: 6)
+      }
     }
   }
 
-  /// The patterns one at a time: swipe left or right, or tap the chevron, to move between them.
-  /// The card takes only the height its words need.
+  /// The patterns one at a time: swipe left or right to move between them. Small dots at the
+  /// bottom right show how many there are.
   private func insightPager(_ insights: [Insight]) -> some View {
     let index = min(insightPage, insights.count - 1)
     func move(_ step: Int) {
@@ -543,7 +547,7 @@ struct ReflectionView: View {
         answeringInsight = nil
       }
     }
-    return HStack(alignment: .center, spacing: 8) {
+    return VStack(alignment: .trailing, spacing: 6) {
       insightCard(insights[index])
         .id(insights[index].id)
         .transition(.asymmetric(
@@ -551,15 +555,17 @@ struct ReflectionView: View {
           removal: .opacity.combined(with: .offset(x: insightDirection >= 0 ? -24 : 24))))
         .frame(maxWidth: .infinity, alignment: .leading)
       if insights.count > 1 {
-        Button { move(1) } label: {
-          Image(systemName: "chevron.right")
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Palette.ink.opacity(0.45))
-            .frame(width: 32, height: 44)
-            .contentShape(.rect)
+        HStack(spacing: 6) {
+          ForEach(insights.indices, id: \.self) { dot in
+            Circle()
+              .fill(Palette.ink.opacity(dot == index ? 0.55 : 0.18))
+              .frame(width: 5, height: 5)
+              .onTapGesture { move(dot - index) }
+          }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Next pattern")
+        .padding(.vertical, 4)
+        .accessibilityElement()
+        .accessibilityLabel("Pattern \(index + 1) of \(insights.count)")
       }
     }
     .clipped()
@@ -963,6 +969,7 @@ struct ReflectionView: View {
           levelSummary
             // The season's colour behind the whole summary, fading softly past its edges.
             .background { seasonGlow }
+            .padding(.bottom, 8)
             .id(zoom)
             .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
           // Patterns sit apart from the summary, directly beneath it.
@@ -971,9 +978,9 @@ struct ReflectionView: View {
             .transition(.opacity)
           // A fine line and a little space before the days themselves.
           Rectangle()
-            .fill(Palette.ink.opacity(0.1))
+            .fill(Palette.ink.opacity(0.08))
             .frame(height: 0.8)
-            .padding(.top, 8)
+            .padding(.top, 4)
           Group {
             switch zoom {
             case .days:
@@ -1133,7 +1140,8 @@ struct ReflectionView: View {
   private var weeksView: some View {
     let calendar = Self.weekCalendar
     let thisWeek = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
-    let starts = Set(days.compactMap { calendar.dateInterval(of: .weekOfYear, for: $0)?.start }).sorted(by: >)
+    // Just this week; earlier weeks gather in Month, Season and Year.
+    let starts = [thisWeek]
     return VStack(alignment: .leading, spacing: 26) {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.weekOfYear], from: start, to: thisWeek).weekOfYear ?? 0
@@ -1179,7 +1187,8 @@ struct ReflectionView: View {
   private var monthsView: some View {
     let calendar = Calendar.current
     let thisMonth = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
-    let starts = Set(days.compactMap { calendar.dateInterval(of: .month, for: $0)?.start }).sorted(by: >)
+    // Just this month; earlier months gather in Season and Year.
+    let starts = [thisMonth]
     return VStack(alignment: .leading, spacing: 26) {
       ForEach(starts, id: \.self) { start in
         let ago = calendar.dateComponents([.month], from: start, to: thisMonth).month ?? 0
@@ -1241,9 +1250,9 @@ struct ReflectionView: View {
     // Hugs the summary: only a little wider and taller than its words, softly feathered at the edges.
     return GeometryReader { proxy in
       RoundedRectangle(cornerRadius: 40, style: .continuous)
-        .fill(color.opacity(0.38))
-        .frame(width: proxy.size.width + 40, height: proxy.size.height + 16)
-        .blur(radius: 22)
+        .fill(color.opacity(0.5))
+        .frame(width: proxy.size.width + 40, height: proxy.size.height + 24)
+        .blur(radius: 20)
         .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
     }
     .allowsHitTesting(false)
