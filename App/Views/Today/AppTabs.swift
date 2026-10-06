@@ -22,11 +22,14 @@ struct AppRoot: View {
   @State private var isShowingProfile = false
   @State private var skyObstacles: [CGRect] = []
   @State private var learning: LearnTopic?
+  @State private var isAskingQuestion = false
 
   @Environment(TuningSettings.self) private var settings
 
   /// The hour on Today, for colouring the tab bar's glow.
   private var currentPhase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at() }
+  private var currentSeason: Season { Season(rawValue: settings.seasonOverride) ?? .at() }
+  @Environment(EvaluationStore.self) private var evaluationStore
 
   /// The onward link from a learn pop-up: to your dosha's (or doshas') qualities in the lotus.
   private var seeQualitiesTitle: String {
@@ -55,7 +58,8 @@ struct AppRoot: View {
             tab = .dosha
             path = [.result(constitution)]
           },
-          learning: $learning
+          learning: $learning,
+          onOpenQuestion: { withAnimation(.easeOut(duration: 0.3)) { isAskingQuestion = true } }
         )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
@@ -94,6 +98,27 @@ struct AppRoot: View {
           onClose: { withAnimation(.easeIn(duration: 0.25)) { learning = nil } }
         )
         .id(topic.id)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+      }
+      // Today's question pops up the same way.
+      if isAskingQuestion {
+        DailyQuestionOverlay(
+          phase: currentPhase,
+          season: currentSeason,
+          ink: currentPhase.ink.mix(with: Palette.ink, by: 0.4),
+          feeling: reflections.today?.energy,
+          onReveal: { constitution in
+            isAskingQuestion = false
+            tab = .dosha
+            path = [.result(constitution)]
+          },
+          onFullEvaluation: {
+            isAskingQuestion = false
+            tab = .dosha
+            path = [.evaluation(resuming: evaluationStore.saved)]
+          },
+          onClose: { withAnimation(.easeIn(duration: 0.25)) { isAskingQuestion = false } }
+        )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
       }
     }

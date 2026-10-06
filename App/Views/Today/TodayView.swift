@@ -14,10 +14,13 @@ struct TodayView: View {
   /// Opens the person's dosha (its lotus), or the evaluation if they haven't one yet.
 
   @Environment(ReflectionStore.self) private var store
+  @Environment(DailyQuestions.self) private var daily
   @Environment(TuningSettings.self) private var settings
   @State private var now = Date.now
   /// The topic popped up over the page; held by the app so its overlay can cover the tab bar too.
   @Binding var learning: LearnTopic?
+  /// Opens today's question over the page.
+  var onOpenQuestion: () -> Void = {}
   /// Drives the gentle arrival: the sun rises into place, then the words fade in.
   @State private var hasArrived = false
   @State private var isDiscoveryOpen = false
@@ -32,6 +35,9 @@ struct TodayView: View {
     return Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
   }
 
+  /// Today's question leads the page until it has been answered or set aside today.
+  private var questionLeads: Bool { daily.answeredToday == 0 && !daily.isSkippedToday }
+
   /// The hour's text colour, deepened for reading.
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.4) }
 
@@ -42,6 +48,13 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 0) {
           header
             .padding(.bottom, 36)
+          // Until today's question is answered, it takes the first place beneath the header.
+          if store.constitution == nil && questionLeads {
+            DailyQuestionLink(ink: ink, onOpen: onOpenQuestion)
+              .skyObstacle()
+              .padding(.bottom, 32)
+              .opacity(hasArrived ? 1 : 0)
+          }
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
@@ -60,17 +73,12 @@ struct TodayView: View {
                 .skyObstacle()
             } else {
               invitation
-                .padding(.bottom, 36)
-              // Before the dosha is known, the evaluation arrives a question or two at a time.
-              DailyQuestionCard(
-                phase: phase,
-                season: season,
-                ink: ink,
-                feeling: store.today.flatMap { Calendar.current.isDateInToday($0.date) ? $0.energy : nil },
-                onReveal: onReveal,
-                onFullEvaluation: onDiscover
-              )
-              .skyObstacle()
+                .padding(.bottom, 32)
+              // Once answered or set aside, the question steps aside beneath the invitation.
+              if !questionLeads {
+                DailyQuestionLink(ink: ink, onOpen: onOpenQuestion)
+                  .skyObstacle()
+              }
               Spacer(minLength: 48)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
                 .skyObstacle()
@@ -316,6 +324,7 @@ struct EnergyCheckIn: View {
   var onReflect: () -> Void
 
   @Environment(ReflectionStore.self) private var store
+  @Environment(DailyQuestions.self) private var daily
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// Where the orb sits along the spectrum, from 0 (quiet) to 1 (restless).
