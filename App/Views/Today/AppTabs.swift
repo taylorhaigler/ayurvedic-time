@@ -614,7 +614,10 @@ struct ReflectionView: View {
       Button {
         withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       } label: {
-        sentence
+        // A faint chevron at the sentence's end hints it opens onto the days behind it.
+        (sentence + Text("  ") + Text(Image(systemName: showsEvidence ? "chevron.up" : "chevron.down"))
+          .font(.system(size: 11, weight: .regular))
+          .foregroundStyle(Palette.ink.opacity(0.3)))
           .font(.fraunces(19, relativeTo: .body))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
@@ -625,28 +628,6 @@ struct ReflectionView: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel(text)
-
-      // The days behind the pattern as a row of small orbs; tap them to see those days and words.
-      Button {
-        withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
-      } label: {
-        HStack(spacing: 8) {
-          HStack(spacing: 5) {
-            ForEach(insight.evidence.prefix(7)) { entry in
-              Circle()
-                .fill(entry.energy.textColor.opacity(0.55))
-                .frame(width: 10, height: 10)
-                .shadow(color: entry.energy.color.opacity(showsEvidence ? 0.9 : 0.5), radius: showsEvidence ? 4 : 2)
-            }
-          }
-          Text("\(insight.evidence.count) days")
-            .font(.manrope(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
-        }
-        .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(showsEvidence ? "Hide the days behind this pattern" : "Show the \(insight.evidence.count) days behind this pattern")
 
       HStack(spacing: 16) {
         if answer == true {
@@ -1411,17 +1392,6 @@ struct ReflectionView: View {
     let january = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
     let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: january) }
     // Months gathered into their seasons, in the order the year moves through them.
-    // Months gathered into their seasons as the year runs: winter's start, spring, summer, autumn,
-    // then winter returning in December.
-    var bands: [(Int, Season, [Date])] = []
-    for month in months {
-      let season = Season.at(month)
-      if let last = bands.last, last.1 == season {
-        bands[bands.count - 1].2.append(month)
-      } else {
-        bands.append((bands.count, season, [month]))
-      }
-    }
     return levelSection(String(year)) {
       // Months, or the year on the Āyurvedic clock.
       HStack(spacing: 16) {
@@ -1458,18 +1428,7 @@ struct ReflectionView: View {
         .frame(maxWidth: .infinity)
         .transition(.opacity)
       } else {
-        VStack(alignment: .leading, spacing: 10) {
-          ForEach(bands, id: \.0) { _, season, seasonMonths in
-            // Each season's months together under its name.
-            VStack(alignment: .leading, spacing: 8) {
-              Text("\(season.name) · \(season.dosha.name)")
-                .font(.manrope(11, .medium, relativeTo: .caption))
-                .foregroundStyle(season.dosha.deepColor.opacity(0.7))
-              monthColumn(seasonMonths)
-            }
-            .padding(.vertical, 4)
-          }
-        }
+        monthColumn(months)
         .transition(.opacity)
       }
     }
