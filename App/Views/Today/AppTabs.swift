@@ -272,6 +272,92 @@ struct ReflectionView: View {
     return Set(all.map { calendar.startOfDay(for: $0) }).sorted(by: >)
   }
 
+  /// Consecutive days within the same season, newest first.
+  private var seasonGroups: [[Date]] {
+    var groups: [[Date]] = []
+    for day in days {
+      if let last = groups.last?.last, Season.at(last) == Season.at(day),
+         abs(last.timeIntervalSince(day)) < 100 * 86_400 {
+        groups[groups.count - 1].append(day)
+      } else {
+        groups.append([day])
+      }
+    }
+    return groups
+  }
+
+  /// A look back over a season: how the person tended to feel in each part of the day, the
+  /// feelings as a quiet row of orbs, and a couple of their own words. The current season reads
+  /// "so far"; a finished one as a whole.
+  @ViewBuilder
+  private func seasonSummary(_ group: [Date]) -> some View {
+    let calendar = Calendar.current
+    let season = Season.at(group[0])
+    let isCurrent = Season.at(.now) == season && group.contains { calendar.isDateInToday($0) || $0 > .now.addingTimeInterval(-100 * 86_400) }
+    let entries = store.entries.filter { entry in group.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
+    let notes = store.notes.filter { note in group.contains { calendar.isDate(note.date, inSameDayAs: $0) } }
+    if !entries.isEmpty {
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(isCurrent ? "Your \(season.name.lowercased()) so far" : "Your \(season.name.lowercased())")
+            .font(.fraunces(21, .medium, relativeTo: .title3))
+            .foregroundStyle(season.dosha.deepColor)
+          Text("\(season.dosha.name) season")
+            .font(.manrope(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.softInk)
+        }
+        Text(Self.observation(entries))
+          .font(.fraunces(16, .italic, relativeTo: .callout))
+          .foregroundStyle(Palette.ink.opacity(0.85))
+          .lineSpacing(4)
+          .fixedSize(horizontal: false, vertical: true)
+        // The season's feelings, oldest to newest, as a soft row of orbs.
+        HStack(spacing: -4) {
+          ForEach(entries.suffix(16)) { entry in
+            Circle().fill(entry.energy.color).frame(width: 18, height: 18).blur(radius: 2.5)
+          }
+        }
+        ForEach(notes.suffix(2).reversed()) { note in
+          Text("“\(note.text)”")
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.ink.opacity(0.7))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Text("\(group.count) \(group.count == 1 ? "day" : "days") noticed")
+          .font(.manrope(12, .medium, relativeTo: .caption))
+          .foregroundStyle(Palette.softInk)
+      }
+      .padding(20)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        LinearGradient(colors: [season.dosha.color.opacity(0.28), season.tint.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing),
+        in: .rect(cornerRadius: 22, style: .continuous)
+      )
+    }
+  }
+
+  /// A gentle sentence on how feelings gathered in each part of the day: "Often lively in the
+  /// mornings, mellow in the evenings." A noticing, never a verdict.
+  static func observation(_ entries: [EnergyEntry]) -> String {
+    let parts: [(String, [String])] = [
+      ("mornings", ["Morning"]), ("afternoons", ["Afternoon"]), ("evenings", ["Evening"]),
+    ]
+    var phrases: [String] = []
+    var anyRepeated = false
+    for (label, names) in parts {
+      let inPart = entries.filter { names.contains(DayPhase(rawValue: $0.phase)?.name ?? "") }
+      guard !inPart.isEmpty else { continue }
+      let counts = Dictionary(grouping: inPart, by: \.energy).mapValues(\.count)
+      guard let top = counts.max(by: { $0.value < $1.value }) else { continue }
+      if top.value > 1 { anyRepeated = true }
+      phrases.append("\(top.key.rawValue) in the \(label)")
+    }
+    guard !phrases.isEmpty else { return "A season of noticing has begun." }
+    let joined = phrases.count > 1 ? phrases.dropLast().joined(separator: ", ") + " and " + phrases.last! : phrases[0]
+    let sentence = (anyRepeated ? "Often " : "") + joined
+    return sentence.prefix(1).uppercased() + sentence.dropFirst() + "."
+  }
+
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
     let entries = store.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }
@@ -338,7 +424,7 @@ struct ReflectionView: View {
         // Reflect from here too: the same quiet link as on Today.
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           Button(action: onReflect) {
-            Text("Reflect")
+            Text("Add a reflection")
               .font(.fraunces(17, .italic, relativeTo: .callout))
               .foregroundStyle(Palette.ink.opacity(0.75))
               .overlay(alignment: .bottom) {
@@ -364,9 +450,13 @@ struct ReflectionView: View {
             .foregroundStyle(Palette.softInk)
             .lineSpacing(4)
         } else {
+          // Days gather into seasons, newest first, each opening with a gentle look back.
           VStack(spacing: 12) {
-            ForEach(days, id: \.self) { day in
-              dayCard(day)
+            ForEach(seasonGroups, id: \.first) { group in
+              seasonSummary(group)
+              ForEach(group, id: \.self) { day in
+                dayCard(day)
+              }
             }
           }
         }
