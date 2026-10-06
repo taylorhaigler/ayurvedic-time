@@ -80,7 +80,7 @@ struct ClockOverlay: View {
 
   private var currentMode: ClockMode { mode ?? startingMode }
 
-  /// The dosha of this exact hour, as the clock's hands show it.
+  /// The dosha of this exact hour, where the clock's sun rests.
   private var now: Dosha { Dosha.at(hour: hour) }
   private var shown: ClockPart { selected ?? (currentMode == .day ? .dosha(now) : .season(season)) }
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.45) }
@@ -339,6 +339,14 @@ struct ClockFace: View {
 
   private var isNight: Bool { hour < 6 || hour >= 18 }
 
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var hasAppeared = false
+
+  /// Whether now falls within the four hours from a start.
+  private func isNow(_ start: Double) -> Bool {
+    hour >= start && hour < start + 4 || hour + 24 >= start && hour + 24 < start + 4
+  }
+
   var body: some View {
     GeometryReader { proxy in
       let size = min(proxy.size.width, proxy.size.height)
@@ -353,21 +361,24 @@ struct ClockFace: View {
           .fill(Color.white.opacity(0.55))
           .frame(width: face * 2, height: face * 2)
           .position(center)
-        Circle()
-          .stroke(ink.opacity(0.3), lineWidth: 1)
-          .frame(width: face * 2, height: face * 2)
-          .position(center)
 
-        // Each dosha's hours: now a little stronger, the tapped one strongest.
+        // A soft glow behind the hours we're in, breathing slowly.
+        if let current = Self.windows.first(where: { isNow($0.1) }) {
+          NowGlow(start: Self.angle(hour: current.1), sweep: .degrees(60), inner: inner, outer: band, color: current.0.color)
+        }
+
+        // Each dosha's hours, softly blended: now and the tapped one in colour, the rest pale.
         ForEach(Array(Self.windows.enumerated()), id: \.offset) { _, window in
           let (dosha, start) = window
-          let isSelected = selected == .dosha(dosha)
-          let isNow = hour >= start && hour < start + 4 || hour + 24 >= start && hour + 24 < start + 4
+          // A tapped dosha lights both its windows; until then only the hours we're in stand out.
+          let isSelected = selected == .dosha(dosha) && dosha != now
+          let isNow = isNow(start)
           Wedge(start: Self.angle(hour: start), sweep: .degrees(60), inner: inner, outer: band)
-            .fill(dosha.color.opacity(isSelected ? 0.75 : isNow ? 0.6 : 0.25))
+            .fill(dosha.color.opacity(isSelected ? 0.6 : isNow ? 0.55 : 0.14))
+            .blur(radius: 5)
           Text(dosha.name)
             .font(.fraunces(11, .italic, relativeTo: .caption2))
-            .foregroundStyle(dosha.deepColor.opacity(isSelected || isNow ? 0.95 : 0.6))
+            .foregroundStyle(dosha.deepColor.opacity(isSelected || isNow ? 0.95 : 0.45))
             .position(Self.point(Self.angle(hour: start + 2), (inner + band) / 2, center))
         }
 
@@ -392,19 +403,24 @@ struct ClockFace: View {
             .position(Self.point(middle, (band + face) / 2, center))
         }
 
-        // Now: a faint hand out to a small sun or moon on the band.
-        Path { path in
-          path.move(to: center)
-          path.addLine(to: Self.point(Self.angle(hour: hour), band, center))
-        }
-        .stroke(ink.opacity(0.45), lineWidth: 1.2)
-        Circle().fill(ink.opacity(0.6)).frame(width: 5, height: 5).position(center)
+        // A quiet centre: a soft wash with a small sun or moon.
         Circle()
-          .fill(isNight ? Color.white : Color(red: 0.98, green: 0.86, blue: 0.55))
-          .frame(width: 14, height: 14)
-          .overlay(Circle().stroke(isNight ? ink.opacity(0.3) : Color.white, lineWidth: 1.2))
-          .shadow(color: (isNight ? Color.white : Color.orange).opacity(0.6), radius: 5)
-          .position(Self.point(Self.angle(hour: hour), band, center))
+          .fill(RadialGradient(colors: [Color.white.opacity(0.9), now.color.opacity(0.25)], center: .center, startRadius: 0, endRadius: inner))
+          .frame(width: inner * 2, height: inner * 2)
+          .position(center)
+        Image(systemName: isNight ? "moon" : "sun.max")
+          .font(.system(size: 16, weight: .light))
+          .foregroundStyle(ink.opacity(0.5))
+          .position(center)
+
+        // Now: a small sun or moon on the band, gliding into place as the clock opens.
+        RingMarker(degrees: Self.angle(hour: hasAppeared ? hour : hour - 3).degrees, radius: (band + face) / 2,
+                   center: center, isNight: isNight, ink: ink)
+      }
+      .onAppear {
+        if reduceMotion { hasAppeared = true } else {
+          withAnimation(.easeOut(duration: 1.6).delay(0.2)) { hasAppeared = true }
+        }
       }
       .contentShape(.rect)
       .onTapGesture { location in
@@ -451,12 +467,34 @@ struct YearFace: View {
     (.spring, 2, 5), (.summer, 5, 8), (.autumn, 8, 11), (.winter, 11, 14),
   ]
 
+  /// The seasons' colours round the year, from January.
+  private static let seasonStops: [Gradient.Stop] = [
+    .init(color: Color(red: 0.72, green: 0.80, blue: 0.90), location: 0),
+    .init(color: Color(red: 0.76, green: 0.87, blue: 0.72), location: 3.5 / 12),
+    .init(color: Color(red: 0.99, green: 0.86, blue: 0.58), location: 6.5 / 12),
+    .init(color: Color(red: 0.91, green: 0.68, blue: 0.55), location: 9.5 / 12),
+    .init(color: Color(red: 0.72, green: 0.80, blue: 0.90), location: 1),
+  ]
+
+  /// A small sign for each season, for the centre of the dial.
+  private static func sign(for season: Season) -> String {
+    switch season {
+    case .spring: "camera.macro"
+    case .summer: "sun.max"
+    case .autumn: "leaf"
+    case .winter: "snowflake"
+    }
+  }
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var hasAppeared = false
+
   var body: some View {
     GeometryReader { proxy in
       let size = min(proxy.size.width, proxy.size.height)
       let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
       let face = size * 0.48
-      let band = face * 0.97
+      let band = face * 0.84
       let inner = face * 0.22
 
       ZStack {
@@ -464,47 +502,61 @@ struct YearFace: View {
           .fill(Color.white.opacity(0.55))
           .frame(width: face * 2, height: face * 2)
           .position(center)
-        Circle()
-          .stroke(ink.opacity(0.3), lineWidth: 1)
-          .frame(width: face * 2, height: face * 2)
-          .position(center)
 
-        // Each season, washed in its dosha's colour: today's stronger, the tapped one strongest.
+        // A soft glow behind the season we're in, breathing slowly.
+        if let current = Self.seasons.first(where: { $0.0 == season }) {
+          NowGlow(start: Self.angle(month: current.1), sweep: .degrees(90), inner: inner, outer: band, color: season.dosha.color)
+        }
+
+        // Each season, softly blended in its dosha's colour: today's and the tapped one in colour.
         ForEach(Self.seasons, id: \.0) { item, from, to in
           let isNow = item == season
           let isSelected = selected == .season(item)
           Wedge(start: Self.angle(month: from), sweep: .degrees(90), inner: inner, outer: band)
-            .fill(item.dosha.color.opacity(isSelected ? 0.75 : isNow ? 0.6 : 0.25))
+            .fill(item.dosha.color.opacity(isSelected ? 0.6 : isNow ? 0.55 : 0.14))
+            .blur(radius: 5)
           let middle = Self.angle(month: (from + to) / 2)
           VStack(spacing: 1) {
             Text(item.name)
               .font(.fraunces(14, isNow || isSelected ? .medium : .regular, relativeTo: .footnote))
-              .foregroundStyle(ink.opacity(isNow || isSelected ? 0.9 : 0.6))
+              .foregroundStyle(ink.opacity(isNow || isSelected ? 0.9 : 0.5))
             Text(item.dosha.name)
               .font(.fraunces(11, .italic, relativeTo: .caption2))
-              .foregroundStyle(item.dosha.deepColor.opacity(isNow || isSelected ? 0.95 : 0.6))
+              .foregroundStyle(item.dosha.deepColor.opacity(isNow || isSelected ? 0.95 : 0.45))
           }
           .position(Self.point(middle, (inner + band) / 2 + 4, center))
-          Path { path in
-            path.move(to: Self.point(Self.angle(month: from), inner, center))
-            path.addLine(to: Self.point(Self.angle(month: from), face, center))
-          }
-          .stroke(ink.opacity(0.2), lineWidth: 0.8)
         }
 
-        // Today: a faint hand out to a small sun on the edge of the seasons.
-        Path { path in
-          path.move(to: center)
-          path.addLine(to: Self.point(Self.angle(month: yearPosition), face * 0.86, center))
-        }
-        .stroke(ink.opacity(0.45), lineWidth: 1.2)
-        Circle().fill(ink.opacity(0.6)).frame(width: 5, height: 5).position(center)
+        // The band carries the seasons' own colours round the year: winter blue, spring green,
+        // summer gold and autumn russet.
         Circle()
-          .fill(Color(red: 0.98, green: 0.86, blue: 0.55))
-          .frame(width: 14, height: 14)
-          .overlay(Circle().stroke(Color.white, lineWidth: 1.2))
-          .shadow(color: Color.orange.opacity(0.6), radius: 5)
-          .position(Self.point(Self.angle(month: yearPosition), face * 0.86, center))
+          .stroke(
+            AngularGradient(stops: Self.seasonStops, center: .center,
+                            startAngle: Self.angle(month: 0), endAngle: Self.angle(month: 0) + .degrees(360)),
+            lineWidth: face - band
+          )
+          .frame(width: face + band, height: face + band)
+          .opacity(0.7)
+          .position(center)
+
+        // A quiet centre: a soft wash with the season's sign.
+        Circle()
+          .fill(RadialGradient(colors: [Color.white.opacity(0.9), season.dosha.color.opacity(0.25)], center: .center, startRadius: 0, endRadius: inner))
+          .frame(width: inner * 2, height: inner * 2)
+          .position(center)
+        Image(systemName: Self.sign(for: season))
+          .font(.system(size: 16, weight: .light))
+          .foregroundStyle(ink.opacity(0.5))
+          .position(center)
+
+        // Today: a small sun on the band, gliding into place as the clock opens.
+        RingMarker(degrees: Self.angle(month: hasAppeared ? yearPosition : yearPosition - 1.5).degrees,
+                   radius: (band + face) / 2, center: center, isNight: false, ink: ink)
+      }
+      .onAppear {
+        if reduceMotion { hasAppeared = true } else {
+          withAnimation(.easeOut(duration: 1.6).delay(0.2)) { hasAppeared = true }
+        }
       }
       .contentShape(.rect)
       .onTapGesture { location in
@@ -521,6 +573,52 @@ struct YearFace: View {
     }
     .accessibilityElement()
     .accessibilityLabel("The Ayurvedic year. Now is \(season.name), \(season.dosha.name) season.")
+  }
+}
+
+/// A soft glow behind the part of the clock we're in, breathing slowly.
+private struct NowGlow: View {
+  var start: Angle
+  var sweep: Angle
+  var inner: CGFloat
+  var outer: CGFloat
+  var color: Color
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    TimelineView(.animation(paused: reduceMotion)) { context in
+      let breath = reduceMotion ? 0.5 : (sin(context.date.timeIntervalSinceReferenceDate * 0.9) + 1) / 2
+      Wedge(start: start, sweep: sweep, inner: inner * 0.8, outer: outer * 1.05)
+        .fill(color.opacity(0.35 + 0.25 * breath))
+        .blur(radius: 12 + 5 * breath)
+    }
+    .allowsHitTesting(false)
+  }
+}
+
+/// A small sun or moon resting on a ring, gliding along the curve when its angle changes.
+private struct RingMarker: View, Animatable {
+  var degrees: Double
+  var radius: CGFloat
+  var center: CGPoint
+  var isNight: Bool
+  var ink: Color
+
+  var animatableData: Double {
+    get { degrees }
+    set { degrees = newValue }
+  }
+
+  var body: some View {
+    let a = degrees * .pi / 180
+    Circle()
+      .fill(isNight ? Color.white : Color(red: 0.98, green: 0.86, blue: 0.55))
+      .frame(width: 14, height: 14)
+      .overlay(Circle().stroke(isNight ? ink.opacity(0.3) : Color.white, lineWidth: 1.2))
+      .shadow(color: (isNight ? Color.white : Color.orange).opacity(0.6), radius: 5)
+      .position(x: center.x + radius * cos(a), y: center.y + radius * sin(a))
+      .allowsHitTesting(false)
   }
 }
 
