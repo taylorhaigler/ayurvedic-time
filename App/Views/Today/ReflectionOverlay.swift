@@ -151,37 +151,50 @@ struct ReflectionOverlay: View {
         .buttonStyle(.plain)
 
         if isChangingFeeling {
-          HStack(spacing: 0) {
-            ForEach(Energy.allCases) { energy in
-              Button {
-                store.record(energy, phase: phase, season: season)
-                Task {
-                  try? await Task.sleep(for: .milliseconds(500))
-                  isChangingFeeling = false
-                }
-              } label: {
-                VStack(spacing: 6) {
-                  Circle()
-                    .fill(energy.color)
-                    .frame(width: 30, height: 30)
-                    .blur(radius: 3)
-                    .scaleEffect(energy == current ? 1.25 : 1)
-                  Text(energy.rawValue)
-                    .font(.manrope(11, energy == current ? .semibold : .medium, relativeTo: .caption))
-                    .foregroundStyle(ink.opacity(energy == current ? 0.9 : 0.5))
-                }
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
-              }
-              .buttonStyle(.plain)
-              .accessibilityAddTraits(energy == current ? .isSelected : [])
-            }
-          }
-          .animation(.easeInOut(duration: 0.3), value: current)
-          .transition(.opacity)
+          feelingOrbs(current: current)
         }
       }
+    } else {
+      // No check-in yet today, as when reflecting from the Reflection tab: choose a feeling here.
+      VStack(alignment: .leading, spacing: 12) {
+        Text("How are you feeling?")
+          .font(.fraunces(16, .italic, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.7))
+        feelingOrbs(current: nil)
+      }
     }
+  }
+
+  /// Five small orbs to choose a feeling from, saved as today's check-in.
+  private func feelingOrbs(current: Energy?) -> some View {
+    HStack(spacing: 0) {
+      ForEach(Energy.allCases) { energy in
+        Button {
+          store.record(energy, phase: phase, season: season)
+          Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            isChangingFeeling = false
+          }
+        } label: {
+          VStack(spacing: 6) {
+            Circle()
+              .fill(energy.color)
+              .frame(width: 30, height: 30)
+              .blur(radius: 3)
+              .scaleEffect(energy == current ? 1.25 : 1)
+            Text(energy.rawValue)
+              .font(.manrope(11, energy == current ? .semibold : .medium, relativeTo: .caption))
+              .foregroundStyle(ink.opacity(energy == current ? 0.9 : 0.5))
+          }
+          .frame(maxWidth: .infinity)
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(energy == current ? .isSelected : [])
+      }
+    }
+    .animation(.easeInOut(duration: 0.3), value: current)
+    .transition(.opacity)
   }
 
   // MARK: Earlier today

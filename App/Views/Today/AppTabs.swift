@@ -77,7 +77,7 @@ struct AppRoot: View {
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
       case .reflection:
-        ReflectionView()
+        ReflectionView(onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } })
       }
     }
     .frame(maxHeight: .infinity)
@@ -260,6 +260,9 @@ struct FloatingTabBar: View {
 /// A gathering of the person's days: each day's feelings as small orbs through its hours, and the
 /// words they chose to keep.
 struct ReflectionView: View {
+  /// Opens today's reflection, the same pop-up as on Today.
+  var onReflect: () -> Void = {}
+
   @Environment(ReflectionStore.self) private var store
 
   /// Every day with a check-in or a reflection, newest first.
@@ -332,7 +335,30 @@ struct ReflectionView: View {
         Text("How your days have felt")
           .font(.fraunces(34, .medium, relativeTo: .largeTitle))
           .foregroundStyle(Palette.accent)
-        if store.entries.isEmpty {
+        // Reflect from here too: the same quiet link as on Today.
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          Button(action: onReflect) {
+            Text("Reflect")
+              .font(.fraunces(17, .italic, relativeTo: .callout))
+              .foregroundStyle(Palette.ink.opacity(0.75))
+              .overlay(alignment: .bottom) {
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                  .frame(height: 1)
+                  .offset(y: 3)
+                  .foregroundStyle(Palette.ink.opacity(0.4))
+              }
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Opens today's reflection")
+          if !store.todayNotes.isEmpty {
+            Text("\(store.todayNotes.count) kept today")
+              .font(.manrope(14, .medium, relativeTo: .subheadline))
+              .foregroundStyle(Palette.softInk)
+          }
+        }
+        if store.entries.isEmpty && store.notes.isEmpty {
           Text("Each day you check in with your energy on Today, it gathers here, so you can begin to notice your own rhythms.")
             .font(.manrope(16, relativeTo: .body))
             .foregroundStyle(Palette.softInk)
