@@ -319,6 +319,19 @@ struct ClockFace: View {
     ("Morning", 4, 12), ("Afternoon", 12, 17), ("Evening", 17, 28),
   ]
 
+  /// The sky's colour at each hour, for the band around the day.
+  private static let skyStops: [Gradient.Stop] = [
+    .init(color: Color(red: 0.55, green: 0.57, blue: 0.74), location: 0),
+    .init(color: Color(red: 0.70, green: 0.66, blue: 0.80), location: 4 / 24),
+    .init(color: Color(red: 0.98, green: 0.78, blue: 0.70), location: 6 / 24),
+    .init(color: Color(red: 0.99, green: 0.88, blue: 0.66), location: 9 / 24),
+    .init(color: Color(red: 1.00, green: 0.94, blue: 0.78), location: 12 / 24),
+    .init(color: Color(red: 0.99, green: 0.85, blue: 0.64), location: 15 / 24),
+    .init(color: Color(red: 0.96, green: 0.70, blue: 0.62), location: 18 / 24),
+    .init(color: Color(red: 0.76, green: 0.66, blue: 0.82), location: 20 / 24),
+    .init(color: Color(red: 0.55, green: 0.57, blue: 0.74), location: 1),
+  ]
+
   /// Each dosha's hours, twice a day.
   private static let windows: [(Dosha, Double)] = [
     (.vata, 2), (.kapha, 6), (.pitta, 10), (.vata, 14), (.kapha, 18), (.pitta, 22),
@@ -358,25 +371,26 @@ struct ClockFace: View {
             .position(Self.point(Self.angle(hour: start + 2), (inner + band) / 2, center))
         }
 
-        // The band naming the parts of the day, with a quiet line where each begins.
+        // The band carries the sky's own colours round the day: night blue, dawn peach, bright
+        // midday, a warm afternoon and dusky evening. Morning, afternoon and evening sit within it.
+        Circle()
+          .stroke(
+            AngularGradient(stops: Self.skyStops, center: .center,
+                            startAngle: Self.angle(hour: 0), endAngle: Self.angle(hour: 0) + .degrees(360)),
+            lineWidth: face - band
+          )
+          .frame(width: face + band, height: face + band)
+          .opacity(0.7)
+          .position(center)
         ForEach(Self.parts, id: \.0) { name, from, to in
           let isNow = hour >= from && hour < to || hour + 24 >= from && hour + 24 < to
-          Path { path in
-            path.move(to: Self.point(Self.angle(hour: from), band, center))
-            path.addLine(to: Self.point(Self.angle(hour: from), face, center))
-          }
-          .stroke(ink.opacity(0.3), lineWidth: 0.8)
           let middle = Self.angle(hour: (from + to) / 2)
           Text(name)
-            .font(.fraunces(12, isNow ? .medium : .regular, relativeTo: .caption))
-            .foregroundStyle(ink.opacity(isNow ? 0.9 : 0.5))
+            .font(.fraunces(12, isNow ? .semibold : .regular, relativeTo: .caption))
+            .foregroundStyle(ink.opacity(isNow ? 0.95 : 0.6))
             .rotationEffect(Self.upright(middle))
             .position(Self.point(middle, (band + face) / 2, center))
         }
-        Circle()
-          .stroke(ink.opacity(0.15), lineWidth: 0.6)
-          .frame(width: band * 2, height: band * 2)
-          .position(center)
 
         // Now: a faint hand out to a small sun or moon on the band.
         Path { path in
@@ -437,14 +451,12 @@ struct YearFace: View {
     (.spring, 2, 5), (.summer, 5, 8), (.autumn, 8, 11), (.winter, 11, 14),
   ]
 
-  private static let months = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
-
   var body: some View {
     GeometryReader { proxy in
       let size = min(proxy.size.width, proxy.size.height)
       let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
       let face = size * 0.48
-      let band = face * 0.8
+      let band = face * 0.97
       let inner = face * 0.22
 
       ZStack {
@@ -480,22 +492,10 @@ struct YearFace: View {
           .stroke(ink.opacity(0.2), lineWidth: 0.8)
         }
 
-        // The months around the edge.
-        ForEach(0..<12, id: \.self) { index in
-          Text(Self.months[index])
-            .font(.manrope(10, .medium, relativeTo: .caption2))
-            .foregroundStyle(ink.opacity(0.5))
-            .position(Self.point(Self.angle(month: Double(index) + 0.5), (band + face) / 2, center))
-        }
-        Circle()
-          .stroke(ink.opacity(0.15), lineWidth: 0.6)
-          .frame(width: band * 2, height: band * 2)
-          .position(center)
-
         // Today: a faint hand out to a small sun on the edge of the seasons.
         Path { path in
           path.move(to: center)
-          path.addLine(to: Self.point(Self.angle(month: yearPosition), band, center))
+          path.addLine(to: Self.point(Self.angle(month: yearPosition), face * 0.86, center))
         }
         .stroke(ink.opacity(0.45), lineWidth: 1.2)
         Circle().fill(ink.opacity(0.6)).frame(width: 5, height: 5).position(center)
@@ -504,7 +504,7 @@ struct YearFace: View {
           .frame(width: 14, height: 14)
           .overlay(Circle().stroke(Color.white, lineWidth: 1.2))
           .shadow(color: Color.orange.opacity(0.6), radius: 5)
-          .position(Self.point(Self.angle(month: yearPosition), band, center))
+          .position(Self.point(Self.angle(month: yearPosition), face * 0.86, center))
       }
       .contentShape(.rect)
       .onTapGesture { location in
