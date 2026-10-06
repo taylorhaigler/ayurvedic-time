@@ -3,12 +3,13 @@ import Observation
 
 /// How someone's energy feels in a moment, chosen from five gentle words.
 enum Energy: String, CaseIterable, Codable, Identifiable {
-  case mellow, grounded, steady, active, restless
+  case mellow, grounded, balanced, lively, buzzing
 
-  /// Reads earlier check-ins too, when "mellow" was called "quiet".
+  /// Reads earlier check-ins too, saved under the feelings' former names.
   init(from decoder: Decoder) throws {
     let raw = try decoder.singleValueContainer().decode(String.self)
-    self = raw == "quiet" ? .mellow : (Energy(rawValue: raw) ?? .steady)
+    let former: [String: Energy] = ["quiet": .mellow, "steady": .balanced, "active": .lively, "restless": .buzzing]
+    self = Energy(rawValue: raw) ?? former[raw] ?? .balanced
   }
 
   var id: String { rawValue }
@@ -18,9 +19,9 @@ enum Energy: String, CaseIterable, Codable, Identifiable {
     switch self {
     case .mellow: Color(red: 0.88, green: 0.84, blue: 0.86)
     case .grounded: Color(red: 0.82, green: 0.85, blue: 0.76)
-    case .steady: Color(red: 0.91, green: 0.85, blue: 0.70)
-    case .active: Color(red: 0.94, green: 0.83, blue: 0.76)
-    case .restless: Color(red: 0.88, green: 0.71, blue: 0.66)
+    case .balanced: Color(red: 0.91, green: 0.85, blue: 0.70)
+    case .lively: Color(red: 0.94, green: 0.83, blue: 0.76)
+    case .buzzing: Color(red: 0.88, green: 0.71, blue: 0.66)
     }
   }
 }
