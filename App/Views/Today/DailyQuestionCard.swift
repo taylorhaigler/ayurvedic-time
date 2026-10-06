@@ -277,9 +277,11 @@ struct DailyQuestionOverlay: View {
   /// When today's questions are done or set aside.
   private var rested: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text(daily.isSkippedToday ? "No question today. There's always tomorrow." : "That's enough for today. Another question tomorrow.")
-        .font(.fraunces(19, .italic, relativeTo: .body))
-        .foregroundStyle(ink.opacity(0.75))
+      if daily.isSkippedToday {
+        Text("No question today. There's always tomorrow.")
+          .font(.fraunces(19, .italic, relativeTo: .body))
+          .foregroundStyle(ink.opacity(0.75))
+      }
       LotusProgress(ink: ink)
       if answered >= 5 { lean }
       if daily.isSkippedToday {
