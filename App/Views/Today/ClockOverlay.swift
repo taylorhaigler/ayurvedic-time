@@ -10,6 +10,18 @@ extension Dosha {
     }
   }
 
+  /// The dosha's hours in one half of the day: by daylight, or by night.
+  func hours(atNight: Bool) -> String {
+    switch (self, atNight) {
+    case (.kapha, false): "6 to 10 in the morning"
+    case (.kapha, true): "6 to 10 in the evening"
+    case (.pitta, false): "10 to 2 around midday"
+    case (.pitta, true): "10 to 2 around midnight"
+    case (.vata, false): "2 to 6 in the afternoon"
+    case (.vata, true): "2 to 6 before dawn"
+    }
+  }
+
   /// Where the dosha's hours begin on a twelve-hour face.
   var clockStart: Double {
     switch self {
@@ -88,8 +100,16 @@ struct ClockOverlay: View {
     return String(format: "%d:%02d", h, m)
   }
 
+  /// Whether now falls in the night half of the clock, 6 in the evening to 6 in the morning.
+  private var isNight: Bool { hour < 6 || hour >= 18 }
+
   private var layers: [String] {
-    var layers = [
+    var layers: [String] = []
+    // First, that a dosha's time comes round twice a day.
+    if case .dosha(let dosha) = shown {
+      layers.append("\(dosha.name) time comes twice a day: \(dosha.hours(atNight: false)), and again \(dosha.hours(atNight: true)).")
+    }
+    layers += [
       "Each day moves through the doshas twice: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night.",
       "The year follows the same rhythm: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.",
       "Even a life moves through them: Kapha in childhood, Pitta in the active middle years, and Vata in later life.",
@@ -110,7 +130,7 @@ struct ClockOverlay: View {
       VStack(alignment: .leading, spacing: 14) {
         HStack(alignment: .top) {
           VStack(alignment: .leading, spacing: 4) {
-            Text("The Ayurvedic clock")
+            Text("Āyurvedic clock")
               .font(.fraunces(22, .medium, relativeTo: .title2))
               .foregroundStyle(ink)
             // Where you are, plainly: the time and its dosha, the season and its dosha.
@@ -196,7 +216,7 @@ struct ClockOverlay: View {
           Text("\(dosha.name) time")
             .font(.fraunces(19, .medium, relativeTo: .headline))
             .foregroundStyle(dosha.deepColor)
-          Text(dosha == now ? "now · \(dosha.clockHours)" : dosha.clockHours)
+          Text(dosha == now ? "now · \(dosha.hours(atNight: isNight))" : dosha.hours(atNight: isNight))
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.55))
         }
