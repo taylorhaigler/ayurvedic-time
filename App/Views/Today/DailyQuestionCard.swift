@@ -15,7 +15,7 @@ struct DailyQuestionLink: View {
   private var title: String {
     if evaluation.isComplete { return "Your dosha is ready to discover" }
     if daily.isSkippedToday { return "Today's question · set aside" }
-    if daily.answeredToday > 0 { return "Today's question - completed" }
+    if daily.answeredToday > 0 { return "Today's question · completed" }
     return "Today's question"
   }
 
