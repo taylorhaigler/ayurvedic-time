@@ -247,13 +247,20 @@ struct DailyQuestionOverlay: View {
       if !evaluation.isComplete {
         // Keep going one question at a time, or open the whole evaluation.
         HStack(spacing: 16) {
+          // A quiet pill, so the choice to continue never feels like a push.
           Button {
             keepGoing = true
             justAnswered = false
           } label: {
-            Text("Next question")
+            Label("Next question", systemImage: "arrow.right")
+              .labelStyle(TrailingIconLabelStyle())
+              .font(TodayType.detail)
+              .foregroundStyle(ink.opacity(0.85))
+              .padding(.horizontal, 16)
+              .padding(.vertical, 10)
+              .background(Palette.sand.opacity(0.45), in: .capsule)
           }
-          .buttonStyle(SoftButtonStyle(prominent: true))
+          .buttonStyle(.plain)
           Button(action: onFullEvaluation) {
             Label("Full evaluation", systemImage: "arrow.right")
               .labelStyle(TrailingIconLabelStyle())
