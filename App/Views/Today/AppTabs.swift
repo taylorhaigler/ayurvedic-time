@@ -377,74 +377,100 @@ struct ReflectionView: View {
     return sentence.prefix(1).uppercased() + sentence.dropFirst() + "."
   }
 
+  /// One moment in a day: a feeling checked in, or words kept.
+  private enum Moment: Identifiable {
+    case feeling(EnergyEntry)
+    case words(ReflectionNote)
+
+    var id: UUID {
+      switch self {
+      case .feeling(let entry): entry.id
+      case .words(let note): note.id
+      }
+    }
+
+    var date: Date {
+      switch self {
+      case .feeling(let entry): entry.date
+      case .words(let note): note.date
+      }
+    }
+  }
+
+  /// A day as a gentle thread from morning to evening: feelings as small orbs, kept words in
+  /// front, in the order they came. No box, just space and a fine line between days.
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
-    let entries = store.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }
-    let notes = store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }
-    return VStack(alignment: .leading, spacing: 14) {
-      HStack(alignment: .firstTextBaseline) {
+    let moments = (store.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.feeling)
+      + store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.words))
+      .sorted { $0.date < $1.date }
+    return VStack(alignment: .leading, spacing: 16) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
         Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
           .font(.fraunces(19, relativeTo: .headline))
           .foregroundStyle(Palette.ink)
-        Spacer()
-        if let season = entries.first.flatMap({ Season(rawValue: $0.season) }) {
-          Text(season.name)
-            .font(.manrope(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.softInk)
-        }
+        Text(Season.at(day).name)
+          .font(.manrope(13, relativeTo: .footnote))
+          .foregroundStyle(Palette.softInk)
       }
-      // The day's feelings in the order they came.
-      if !entries.isEmpty {
-        HStack(spacing: 14) {
-          ForEach(entries) { entry in
-            VStack(spacing: 4) {
+
+      VStack(alignment: .leading, spacing: 18) {
+        ForEach(moments) { moment in
+          switch moment {
+          case .feeling(let entry):
+            HStack(alignment: .center, spacing: 14) {
               Circle()
                 .fill(entry.energy.color)
-                .frame(width: 34, height: 34)
-                .blur(radius: 4)
-              Text(entry.energy.rawValue)
-                .font(.manrope(12, .medium, relativeTo: .caption))
-                .foregroundStyle(Palette.ink.opacity(0.8))
-              Text(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")
-                .font(.manrope(11, relativeTo: .caption2))
-                .foregroundStyle(Palette.softInk)
+                .frame(width: 16, height: 16)
+                .blur(radius: 2)
+              (Text("Feeling \(entry.energy.rawValue)").foregroundStyle(Palette.ink.opacity(0.75))
+                + Text(" · \(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")").foregroundStyle(Palette.softInk))
+                .font(.manrope(13, .medium, relativeTo: .footnote))
             }
+          case .words(let note):
+            // The words are the heart of the day; tap them to open again.
+            Button { onRevisit(note) } label: {
+              HStack(alignment: .top, spacing: 14) {
+                Circle()
+                  .fill(note.energy?.color ?? Palette.sand)
+                  .frame(width: 8, height: 8)
+                  .frame(width: 16, height: 16)
+                  .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 4) {
+                  Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
+                    .font(.manrope(11, .medium, relativeTo: .caption))
+                    .foregroundStyle(Palette.softInk)
+                  Text(note.text)
+                    .font(.fraunces(18, .italic, relativeTo: .body))
+                    .foregroundStyle(Palette.ink.opacity(0.88))
+                    .lineSpacing(4)
+                    .lineLimit(4)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+              }
+              .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens this reflection")
           }
         }
       }
-      // Each reflection can be opened again, to reread, edit or remove.
-      ForEach(notes) { note in
-        Button { onRevisit(note) } label: {
-          HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-              Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
-                .font(.manrope(11, .medium, relativeTo: .caption))
-                .foregroundStyle(Palette.softInk)
-              Text(note.text)
-                .font(.fraunces(16, .italic, relativeTo: .callout))
-                .foregroundStyle(Palette.ink.opacity(0.85))
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right")
-              .font(.system(size: 11, weight: .medium))
-              .foregroundStyle(Palette.softInk.opacity(0.6))
-          }
-          .padding(.leading, 12)
-          .overlay(alignment: .leading) {
-            Capsule().fill(note.energy?.color ?? Palette.sand).frame(width: 2)
-          }
-          .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens this reflection")
+      // The thread of the day, running behind the orbs.
+      .overlay(alignment: .topLeading) {
+        Capsule()
+          .fill(Palette.ink.opacity(0.12))
+          .frame(width: 1.5)
+          .padding(.leading, 7.25)
+          .padding(.vertical, 8)
       }
     }
-    .padding(18)
+    .padding(.vertical, 22)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.white.opacity(0.55), in: .rect(cornerRadius: 18, style: .continuous))
+    .overlay(alignment: .bottom) {
+      Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.8)
+    }
   }
 
   var body: some View {
@@ -479,7 +505,7 @@ struct ReflectionView: View {
             .lineSpacing(4)
         } else {
           // Days gather into seasons, newest first, each opening with a gentle look back.
-          VStack(spacing: 12) {
+          VStack(spacing: 0) {
             ForEach(seasonGroups, id: \.first) { group in
               seasonSummary(group)
               ForEach(group, id: \.self) { day in
