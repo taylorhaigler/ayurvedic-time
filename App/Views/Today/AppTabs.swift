@@ -442,6 +442,10 @@ struct ReflectionView: View {
     var color: Color
   }
 
+  /// The pattern in view, and the one opened to answer.
+  @State private var insightPage = 0
+  @State private var answeringInsight: String?
+
   /// Keeps an answer to a pattern: true for "Feels true", false for "Not quite", which sets it aside.
   private func respond(to insight: Insight, _ feelsTrue: Bool) {
     withAnimation(.easeInOut(duration: 0.5)) { patternResponses[insight.id] = feelsTrue }
@@ -507,14 +511,44 @@ struct ReflectionView: View {
     }
   }
 
-  /// One pattern: a small glowing orb, the words, and a quiet way to answer it.
-  private func insightRow(_ insight: Insight) -> some View {
+  /// The patterns one at a time, swiped through left to right, with small dots showing how many.
+  private func insightPager(_ insights: [Insight]) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      TabView(selection: $insightPage) {
+        ForEach(Array(insights.enumerated()), id: \.element.id) { index, insight in
+          insightCard(insight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .tag(index)
+        }
+      }
+      .tabViewStyle(.page(indexDisplayMode: .never))
+      .frame(height: 104)
+      .onChange(of: insights.count) { _, count in insightPage = min(insightPage, max(count - 1, 0)) }
+
+      if insights.count > 1 {
+        HStack(spacing: 6) {
+          ForEach(insights.indices, id: \.self) { index in
+            Circle()
+              .fill(Palette.ink.opacity(index == insightPage ? 0.55 : 0.18))
+              .frame(width: 5, height: 5)
+          }
+        }
+        .animation(.easeInOut(duration: 0.3), value: insightPage)
+        .padding(.leading, 28)
+        .accessibilityHidden(true)
+      }
+    }
+  }
+
+  /// One pattern: a small glowing orb and its words. Tap it to answer "Feels true" or "Not quite".
+  private func insightCard(_ insight: Insight) -> some View {
     let answer = patternResponses[insight.id]
+    let isAnswering = answeringInsight == insight.id
     return HStack(alignment: .top, spacing: 12) {
       LivingOrb(color: insight.color, size: 10, isOpen: false, seed: Double(insight.id.count))
         .frame(width: 16, height: 16)
         .padding(.top, 3)
-      VStack(alignment: .leading, spacing: 8) {
+      VStack(alignment: .leading, spacing: 10) {
         Text(insight.text)
           .font(.fraunces(16, relativeTo: .callout))
           .foregroundStyle(Palette.ink.opacity(0.85))
@@ -528,7 +562,7 @@ struct ReflectionView: View {
             // Noticing a pattern can be a moment to reflect.
             Button(action: onReflect) { dottedText("Reflect on this") }
               .buttonStyle(.plain)
-          } else {
+          } else if isAnswering {
             Button { respond(to: insight, true) } label: { dottedText("Feels true") }
               .buttonStyle(.plain)
             Button { respond(to: insight, false) } label: { dottedText("Not quite") }
@@ -537,8 +571,15 @@ struct ReflectionView: View {
         }
         .transition(.opacity)
       }
+      Spacer(minLength: 0)
     }
-    .transition(.opacity.combined(with: .offset(y: 4)))
+    .contentShape(.rect)
+    .onTapGesture {
+      guard answer == nil else { return }
+      withAnimation(.easeInOut(duration: 0.4)) { answeringInsight = isAnswering ? nil : insight.id }
+    }
+    .accessibilityAddTraits(.isButton)
+    .accessibilityHint(answer == nil ? "Tap to answer whether this feels true" : "")
   }
 
   private func dottedText(_ text: String) -> some View {
@@ -638,12 +679,8 @@ struct ReflectionView: View {
         // Patterns that have repeated over time, each one to agree with or set aside.
         let insights = patternInsights().filter { patternResponses[$0.id] != false }
         if !insights.isEmpty {
-          VStack(alignment: .leading, spacing: 14) {
-            ForEach(insights) { insight in
-              insightRow(insight)
-            }
-          }
-          .padding(.top, 4)
+          insightPager(insights)
+            .padding(.top, 4)
         }
       }
       .padding(.top, 18)
