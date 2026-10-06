@@ -344,7 +344,7 @@ struct EnergyCheckIn: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       HStack(alignment: .center) {
-        Text("How are you feeling right now?")
+        Text("How are you feeling?")
           .font(TodayType.question)
           .foregroundStyle(ink.opacity(0.9))
         Spacer()
@@ -474,7 +474,7 @@ struct EnergyCheckIn: View {
     }
     .frame(height: 94)
     .accessibilityElement()
-    .accessibilityLabel("How are you feeling right now?")
+    .accessibilityLabel("How are you feeling?")
     .accessibilityValue(chosen?.rawValue ?? "Not chosen")
     .accessibilityAdjustableAction { direction in
       let step = 1.0 / Double(energies.count - 1)
