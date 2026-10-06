@@ -9,6 +9,8 @@ struct TodayView: View {
   var onSettings: () -> Void = {}
   /// Opens the person's dosha cards.
   var onExplore: () -> Void = {}
+  /// Reveals a constitution reached through the daily questions.
+  var onReveal: (Constitution) -> Void = { _ in }
   /// Opens the person's dosha (its lotus), or the evaluation if they haven't one yet.
 
   @Environment(ReflectionStore.self) private var store
@@ -58,8 +60,19 @@ struct TodayView: View {
                 .skyObstacle()
             } else {
               invitation
-                .padding(.bottom, 44)
-              discover
+                .padding(.bottom, 36)
+              // Before the dosha is known, the evaluation arrives a question or two at a time.
+              DailyQuestionCard(
+                phase: phase,
+                season: season,
+                ink: ink,
+                feeling: store.today.flatMap { Calendar.current.isDateInToday($0.date) ? $0.energy : nil },
+                onReveal: onReveal,
+                onFullEvaluation: onDiscover
+              )
+              .skyObstacle()
+              Spacer(minLength: 48)
+              EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
                 .skyObstacle()
             }
           }

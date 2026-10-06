@@ -51,6 +51,10 @@ struct AppRoot: View {
             tab = .dosha
             path = reflections.constitution.map { [.explore($0)] } ?? []
           },
+          onReveal: { constitution in
+            tab = .dosha
+            path = [.result(constitution)]
+          },
           learning: $learning
         )
       case .dosha:

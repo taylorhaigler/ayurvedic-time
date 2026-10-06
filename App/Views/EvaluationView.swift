@@ -138,21 +138,8 @@ struct EvaluationView: View {
 
   /// The answers in an order that varies by question (but stays the same each visit),
   /// so no position always belongs to the same dosha.
-  private func displayOrder(_ question: QuizQuestion) -> [QuizOption] {
-    // Questions whose answers read as a natural progression keep that order.
-    let progressions: [Int: [Dosha]] = [
-      1: [.vata, .pitta, .kapha],  // Body frame: slim → medium → sturdy
-      4: [.vata, .pitta, .kapha],  // Eyes: lively → intense → soft
-      5: [.kapha, .vata, .pitta],  // Energy: slow → variable → steady
-      6: [.vata, .kapha, .pitta],  // Appetite: irregular → gentle → strong
-    ]
-    if let sequence = progressions[question.id] {
-      return sequence.compactMap { dosha in question.options.first { $0.dosha == dosha } }
-    }
-    let orders = [[0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 1], [2, 1, 0], [1, 0, 2]]
-    let order = orders[question.id * 5 % orders.count]
-    return order.compactMap { question.options.indices.contains($0) ? question.options[$0] : nil }
-  }
+  private func displayOrder(_ question: QuizQuestion) -> [QuizOption] { question.displayOptions }
+
 
   private func optionCards(_ question: QuizQuestion, layout: OptionCard.Layout) -> some View {
     ForEach(displayOrder(question)) { option in
