@@ -1208,8 +1208,14 @@ struct ReflectionView: View {
           .offset(x: 70, y: 20)
           .blur(radius: 46)
       }
-      .frame(width: proxy.size.width + 160, height: proxy.size.height + 160)
-      .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+      .frame(width: proxy.size.width + 160, height: proxy.size.height + 110)
+      // Fades out by the summary's last line, so it never creeps into the days below.
+      .mask {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2),
+                               .init(color: .black, location: 0.62), .init(color: .clear, location: 0.86)],
+                       startPoint: .top, endPoint: .bottom)
+      }
+      .position(x: proxy.size.width / 2, y: proxy.size.height / 2 - 20)
     }
     .allowsHitTesting(false)
   }
