@@ -280,6 +280,8 @@ struct ReflectionView: View {
   @State private var toggled: Set<Date> = []
   /// Reflections opened to their full words.
   @State private var expandedNotes: Set<UUID> = []
+  /// Days whose earlier reflections have been unfolded.
+  @State private var showingAllNotes: Set<Date> = []
 
   /// Whether a day is older than a week, so it starts folded.
   private static func isOlder(_ day: Date) -> Bool {
@@ -488,155 +490,168 @@ struct ReflectionView: View {
     return sentence.prefix(1).uppercased() + sentence.dropFirst() + "."
   }
 
-  /// One moment in a day: a feeling checked in, or words kept.
-  private enum Moment: Identifiable {
-    case feeling(EnergyEntry)
-    case words(ReflectionNote)
-
-    var id: UUID {
-      switch self {
-      case .feeling(let entry): entry.id
-      case .words(let note): note.id
-      }
-    }
-
-    var date: Date {
-      switch self {
-      case .feeling(let entry): entry.date
-      case .words(let note): note.date
-      }
-    }
-  }
-
-  /// A day as a gentle thread from morning to evening: feelings as small orbs, kept words in
-  /// front, in the order they came. No box, just space and a fine line between days.
+  /// A day as its feelings and its words. The feelings sit as a quiet row of orbs beside the day's
+  /// name; the words run down a faint thread, each a single line until tapped. With several, the
+  /// latest shows and the earlier ones wait folded. Tap the day's name to fold the whole day.
   private func dayCard(_ day: Date) -> some View {
     let calendar = Calendar.current
-    let moments = (store.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.feeling)
-      + store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.words))
-      .sorted { $0.date < $1.date }
-    let firstFeeling: UUID? = moments.compactMap { if case .feeling(let entry) = $0 { entry.id } else { nil } }.first
+    let feelings = entries(on: day).sorted { $0.date < $1.date }
+    let notes = store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
     let isFolded = isFolded(day)
-    return VStack(alignment: .leading, spacing: 16) {
-      if isFolded {
-        // A folded day: its name and a quiet row of its feelings. Tap to open.
-        Button { toggle(day) } label: {
-          HStack(spacing: 12) {
-            Text(Self.dayLabel(day))
-              .font(.fraunces(17, relativeTo: .headline))
-              .foregroundStyle(Palette.ink.opacity(0.7))
-            Spacer()
-            HStack(spacing: -4) {
-              ForEach(moments) { moment in
-                if case .feeling(let entry) = moment {
-                  Circle().fill(entry.energy.color).frame(width: 14, height: 14).blur(radius: 2)
-                    .matchedGeometryEffect(id: entry.id == firstFeeling ? AnyHashable(day) : AnyHashable(entry.id), in: timeSpace)
-                } else if case .words(let note) = moment {
-                  Circle().fill(note.energy?.color ?? Palette.sand).frame(width: 6, height: 6).padding(.horizontal, 4)
-                }
-              }
-            }
-          }
-          .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens this day")
-      } else {
-      // Tap the day's name to fold it away.
+    let showsAll = showingAllNotes.contains(day) || notes.count < 2
+    let shown = showsAll ? notes : Array(notes.suffix(1))
+    return VStack(alignment: .leading, spacing: isFolded ? 0 : 18) {
+      // The day's name and, beside it, how it felt.
       Button { toggle(day) } label: {
-        Text(Self.dayLabel(day))
-          .font(.fraunces(19, relativeTo: .headline))
-          .foregroundStyle(Palette.ink)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .accessibilityHint("Folds this day")
-
-      VStack(alignment: .leading, spacing: 18) {
-        ForEach(moments) { moment in
-          switch moment {
-          case .feeling(let entry):
-            HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .center, spacing: 12) {
+          Text(Self.dayLabel(day))
+            .font(.fraunces(isFolded ? 17 : 19, relativeTo: .headline))
+            .foregroundStyle(Palette.ink.opacity(isFolded ? 0.7 : 1))
+          Spacer()
+          HStack(spacing: -3) {
+            ForEach(Array(feelings.enumerated()), id: \.element.id) { index, entry in
               Circle()
                 .fill(entry.energy.color)
-                .frame(width: 16, height: 16)
+                .frame(width: 15, height: 15)
                 .blur(radius: 2)
                 // The day's first feeling travels between levels.
-                .matchedGeometryEffect(id: entry.id == firstFeeling ? AnyHashable(day) : AnyHashable(entry.id), in: timeSpace)
-              (Text("Feeling \(entry.energy.rawValue)").foregroundStyle(Palette.ink.opacity(0.75))
-                + Text(" · \(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")").foregroundStyle(Palette.softInk))
-                .font(.manrope(13, .medium, relativeTo: .footnote))
+                .matchedGeometryEffect(id: index == 0 ? AnyHashable(day) : AnyHashable(entry.id), in: timeSpace)
             }
-          case .words(let note):
-            // The words are the heart of the day: tap to read them in full, tap again to shrink.
-            let isOpen = expandedNotes.contains(note.id)
-            HStack(alignment: .top, spacing: 14) {
-              Circle()
-                .fill(note.energy?.color ?? Palette.sand)
-                .frame(width: isOpen ? 10 : 8, height: isOpen ? 10 : 8)
-                .frame(width: 16, height: 16)
-                .padding(.top, 2)
-              VStack(alignment: .leading, spacing: 6) {
-                Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
-                  .font(.manrope(11, .medium, relativeTo: .caption))
-                  .foregroundStyle(Palette.softInk)
-                Text(note.text)
-                  .font(.fraunces(isOpen ? 20 : 18, .italic, relativeTo: .body))
-                  .foregroundStyle(Palette.ink.opacity(0.88))
-                  .lineSpacing(isOpen ? 6 : 4)
-                  .lineLimit(isOpen ? nil : 2)
-                  .multilineTextAlignment(.leading)
-                  .fixedSize(horizontal: false, vertical: true)
-                if isOpen {
-                  // Once open, the reflection can be edited or let go.
-                  Button { onRevisit(note) } label: {
-                    Text("Edit or remove")
-                      .font(.fraunces(14, .italic, relativeTo: .footnote))
-                      .foregroundStyle(Palette.ink.opacity(0.6))
-                      .overlay(alignment: .bottom) {
-                        Line()
-                          .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                          .frame(height: 1)
-                          .offset(y: 3)
-                          .foregroundStyle(Palette.ink.opacity(0.35))
-                      }
-                  }
-                  .buttonStyle(.plain)
-                  .padding(.top, 2)
-                  .transition(.opacity)
-                }
-              }
-              Spacer(minLength: 0)
+            if isFolded && !notes.isEmpty {
+              Circle().fill(Palette.ink.opacity(0.25)).frame(width: 5, height: 5).padding(.leading, 8)
             }
-            .contentShape(.rect)
-            .onTapGesture {
-              withAnimation(.easeInOut(duration: 0.4)) {
-                if isOpen { expandedNotes.remove(note.id) } else { expandedNotes.insert(note.id) }
-              }
-            }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint(isOpen ? "Shrinks this reflection" : "Opens this reflection in full")
           }
         }
+        .contentShape(.rect)
       }
-      // The thread of the day, running behind the orbs.
-      .overlay(alignment: .topLeading) {
-        Capsule()
-          .fill(Palette.ink.opacity(0.12))
-          .frame(width: 1.5)
-          .padding(.leading, 7.25)
-          .padding(.vertical, 8)
-      }
-      .transition(.opacity)
+      .buttonStyle(.plain)
+      .accessibilityLabel("\(Self.dayLabel(day)), \(feelings.map(\.energy.rawValue).joined(separator: ", "))")
+      .accessibilityHint(isFolded ? "Opens this day" : "Folds this day")
+
+      if !isFolded {
+        if notes.isEmpty {
+          // No words that day: a quiet sentence of how it felt instead.
+          Text(feelings.map { "\($0.energy.rawValue) in the \(DayPhase(rawValue: $0.phase)?.name.lowercased() ?? "day")" }
+            .joined(separator: ", ").prefix(1).uppercased()
+            + feelings.map { "\($0.energy.rawValue) in the \(DayPhase(rawValue: $0.phase)?.name.lowercased() ?? "day")" }
+            .joined(separator: ", ").dropFirst() + ".")
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.softInk)
+            .transition(.opacity)
+        } else {
+          VStack(alignment: .leading, spacing: 22) {
+            // Earlier words wait folded behind a single soft line.
+            if !showsAll {
+              Button {
+                withAnimation(.easeInOut(duration: 0.5)) { _ = showingAllNotes.insert(day) }
+              } label: {
+                HStack(spacing: 14) {
+                  Circle().fill(Palette.ink.opacity(0.2)).frame(width: 6, height: 6).frame(width: 16)
+                  Text(notes.count == 2 ? "1 earlier reflection" : "\(notes.count - 1) earlier reflections")
+                    .font(.fraunces(14, .italic, relativeTo: .footnote))
+                    .foregroundStyle(Palette.softInk)
+                }
+                .contentShape(.rect)
+              }
+              .buttonStyle(.plain)
+            }
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, note in
+              // A caption only when the part of the day changes.
+              let part = DayPhase(rawValue: note.phase)?.name
+              let previous = index > 0 ? DayPhase(rawValue: shown[index - 1].phase)?.name : nil
+              noteRow(note, caption: part != previous ? part?.lowercased() : nil)
+            }
+          }
+          // A faint thread running behind the words.
+          .overlay(alignment: .topLeading) {
+            Capsule()
+              .fill(Palette.ink.opacity(0.07))
+              .frame(width: 1.2)
+              .padding(.leading, 7.4)
+              .padding(.vertical, 6)
+          }
+          .transition(.opacity)
+        }
       }
     }
-    .padding(.vertical, isFolded ? 16 : 22)
+    .padding(.vertical, isFolded ? 16 : 24)
     .id(Self.dayID(day))
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .bottom) {
       Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.8)
     }
+  }
+
+  /// One reflection: a single fading line until tapped, then its full words with a way to edit.
+  private func noteRow(_ note: ReflectionNote, caption: String?) -> some View {
+    let isOpen = expandedNotes.contains(note.id)
+    return HStack(alignment: .top, spacing: 14) {
+      // The dot's colour carries the feeling.
+      Circle()
+        .fill(note.energy?.color ?? Palette.sand)
+        .frame(width: isOpen ? 10 : 8, height: isOpen ? 10 : 8)
+        .frame(width: 16, height: 16)
+        .padding(.top, caption == nil ? 4 : 18)
+      VStack(alignment: .leading, spacing: 6) {
+        if let caption {
+          Text(caption)
+            .font(.manrope(11, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
+        }
+        if isOpen {
+          Text(note.text)
+            .font(.fraunces(20, .italic, relativeTo: .body))
+            .foregroundStyle(Palette.ink.opacity(0.88))
+            .lineSpacing(6)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+          // A single line that runs on and fades away, rather than ending in an ellipsis.
+          // Held in an overlay so its full length never widens the page.
+          Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 26 * LayoutScale.factor)
+            .overlay(alignment: .leading) {
+              Text(note.text)
+                .font(.fraunces(18, .italic, relativeTo: .body))
+                .foregroundStyle(Palette.ink.opacity(0.88))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .clipped()
+            .mask {
+              LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .black.opacity(0), location: 1)],
+                             startPoint: .leading, endPoint: .trailing)
+            }
+        }
+        if isOpen {
+          Button { onRevisit(note) } label: {
+            Text("Edit or remove")
+              .font(.fraunces(14, .italic, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink.opacity(0.6))
+              .overlay(alignment: .bottom) {
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                  .frame(height: 1)
+                  .offset(y: 3)
+                  .foregroundStyle(Palette.ink.opacity(0.35))
+              }
+          }
+          .buttonStyle(.plain)
+          .padding(.top, 2)
+          .transition(.opacity)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+    .contentShape(.rect)
+    .onTapGesture {
+      withAnimation(.easeInOut(duration: 0.4)) {
+        if isOpen { expandedNotes.remove(note.id) } else { expandedNotes.insert(note.id) }
+      }
+    }
+    .accessibilityAddTraits(.isButton)
+    .accessibilityHint(isOpen ? "Shrinks this reflection" : "Opens this reflection in full")
   }
 
   var body: some View {
