@@ -389,16 +389,38 @@ struct EnergyCheckIn: View {
         }
         .transition(.opacity)
       } else if isSettled {
-        Button(action: onReflect) {
-          Label("Reflect", systemImage: "arrow.right")
-            .labelStyle(TrailingIconLabelStyle())
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.8))
+        // Reflect as often as feels right; once some words are kept, the line invites another.
+        HStack(spacing: 10) {
+          Button(action: onReflect) {
+            Label(store.todayNotes.isEmpty ? "Reflect" : "Reflect again", systemImage: "arrow.right")
+              .labelStyle(TrailingIconLabelStyle())
+              .font(TodayType.detail)
+              .foregroundStyle(ink.opacity(0.8))
+          }
+          .buttonStyle(.plain)
+          if !store.todayNotes.isEmpty {
+            Text("\(store.todayNotes.count) kept today")
+              .font(TodayType.detail)
+              .foregroundStyle(ink.opacity(0.45))
+          }
         }
-        .buttonStyle(.plain)
         .transition(.opacity)
       }
     }
+    // Today's feeling is already known: show it resting as the orb.
+    .onAppear { settle(on: store.today?.energy) }
+    // A feeling changed from the reflection pop-up shows here too.
+    .onChange(of: store.today?.energy) { _, energy in
+      guard !isDragging, !isNoting else { return }
+      withAnimation(.easeInOut(duration: 0.5)) { settle(on: energy) }
+    }
+  }
+
+  private func settle(on energy: Energy?) {
+    guard let energy else { return }
+    chosen = energy
+    position = Double(energies.firstIndex(of: energy) ?? 0) / Double(energies.count - 1)
+    isSettled = true
   }
 
   /// The soft gradient track, the orb that rides it, and the five words beneath.

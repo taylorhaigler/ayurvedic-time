@@ -15,10 +15,11 @@ extension DayPhase {
   }
 }
 
-/// Today's reflection as a soft card over the dimmed screen: a question for the hour, a quiet space
-/// for a few words, and the choice to keep them with today's check-in.
+/// Today's reflection as a soft card over the dimmed screen: the feeling, which can be changed, any
+/// words already kept today, a question for the hour, and a fresh space to keep another reflection.
 struct ReflectionOverlay: View {
   var phase: DayPhase
+  var season: Season
   var ink: Color
   var onClose: () -> Void
 
@@ -27,7 +28,10 @@ struct ReflectionOverlay: View {
 
   @State private var text = ""
   @State private var isKept = false
+  @State private var isChangingFeeling = false
   @FocusState private var isWriting: Bool
+
+  private var hasWords: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
   var body: some View {
     ZStack {
@@ -71,20 +75,16 @@ struct ReflectionOverlay: View {
       .accessibilityAddTraits(.isModal)
     }
     .animation(.easeInOut(duration: 0.5), value: isKept)
-    .onAppear {
-      text = store.today?.note ?? ""
-      isWriting = true
-    }
+    .animation(.easeInOut(duration: 0.4), value: isChangingFeeling)
+    .onAppear { isWriting = true }
   }
 
   private var writing: some View {
     VStack(alignment: .leading, spacing: 16) {
-      if let feeling = store.today?.energy {
-        Text("You're feeling \(feeling.rawValue).")
-          .font(.fraunces(16, .italic, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.7))
-      }
-      Text(phase.reflectionPrompt)
+      feeling
+      if !store.todayNotes.isEmpty { earlier }
+
+      Text(store.todayNotes.isEmpty ? phase.reflectionPrompt : "What else is here now?")
         .font(TodayType.question)
         .foregroundStyle(ink.opacity(0.9))
         .fixedSize(horizontal: false, vertical: true)
@@ -113,15 +113,106 @@ struct ReflectionOverlay: View {
             .background(Palette.sand.opacity(0.45), in: .capsule)
         }
         .buttonStyle(.plain)
-        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        .opacity(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+        .disabled(!hasWords)
+        .opacity(hasWords ? 1 : 0.5)
       }
     }
   }
 
-  /// Saves the words with today's check-in, says "Kept", then closes on its own.
+  // MARK: Feeling
+
+  /// "You're feeling mellow · change", which opens five small orbs to choose a new feeling from.
+  @ViewBuilder
+  private var feeling: some View {
+    if let current = store.today?.energy {
+      VStack(alignment: .leading, spacing: 12) {
+        Button {
+          isChangingFeeling.toggle()
+        } label: {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("You're feeling \(current.rawValue).")
+              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .foregroundStyle(ink.opacity(0.7))
+            Text(isChangingFeeling ? "done" : "change")
+              .font(TodayType.detail)
+              .foregroundStyle(ink.opacity(0.45))
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+
+        if isChangingFeeling {
+          HStack(spacing: 0) {
+            ForEach(Energy.allCases) { energy in
+              Button {
+                store.record(energy, phase: phase, season: season)
+                Task {
+                  try? await Task.sleep(for: .milliseconds(500))
+                  isChangingFeeling = false
+                }
+              } label: {
+                VStack(spacing: 6) {
+                  Circle()
+                    .fill(energy.color)
+                    .frame(width: 30, height: 30)
+                    .blur(radius: 3)
+                    .scaleEffect(energy == current ? 1.25 : 1)
+                  Text(energy.rawValue)
+                    .font(.manrope(11, energy == current ? .semibold : .medium, relativeTo: .caption))
+                    .foregroundStyle(ink.opacity(energy == current ? 0.9 : 0.5))
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(.rect)
+              }
+              .buttonStyle(.plain)
+              .accessibilityAddTraits(energy == current ? .isSelected : [])
+            }
+          }
+          .animation(.easeInOut(duration: 0.3), value: current)
+          .transition(.opacity)
+        }
+      }
+    }
+  }
+
+  // MARK: Earlier today
+
+  /// Words already kept today, along a thin thread, each with the hour it was written in.
+  private var earlier: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        ForEach(store.todayNotes) { note in
+          VStack(alignment: .leading, spacing: 3) {
+            Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
+              .font(.manrope(11, .medium, relativeTo: .caption))
+              .foregroundStyle(ink.opacity(0.45))
+            Text(note.text)
+              .font(.fraunces(15, .italic, relativeTo: .callout))
+              .foregroundStyle(ink.opacity(0.8))
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(.rect)
+          .contextMenu {
+            Button("Remove", systemImage: "trash", role: .destructive) {
+              withAnimation(.easeInOut(duration: 0.3)) { store.removeReflection(note) }
+            }
+          }
+        }
+      }
+      .padding(.leading, 14)
+      .overlay(alignment: .leading) {
+        Capsule().fill(Palette.sand).frame(width: 2)
+      }
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .frame(maxHeight: 150)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// Keeps the words as a new reflection, says "Kept", then closes on its own.
   private func keep() {
-    store.keep(reflection: text)
+    store.addReflection(text, phase: phase)
     isWriting = false
     isKept = true
     Task {

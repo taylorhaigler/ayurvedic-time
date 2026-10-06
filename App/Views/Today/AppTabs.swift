@@ -126,6 +126,7 @@ struct AppRoot: View {
       if isReflecting {
         ReflectionOverlay(
           phase: currentPhase,
+          season: currentSeason,
           ink: currentPhase.ink.mix(with: Palette.ink, by: 0.4),
           onClose: { withAnimation(.easeIn(duration: 0.25)) { isReflecting = false } }
         )
@@ -225,9 +226,73 @@ struct FloatingTabBar: View {
   }
 }
 
-/// A gathering of the person's energy check-ins.
+/// A gathering of the person's days: each day's feelings as small orbs through its hours, and the
+/// words they chose to keep.
 struct ReflectionView: View {
   @Environment(ReflectionStore.self) private var store
+
+  /// Every day with a check-in or a reflection, newest first.
+  private var days: [Date] {
+    let calendar = Calendar.current
+    let all = store.entries.map(\.date) + store.notes.map(\.date)
+    return Set(all.map { calendar.startOfDay(for: $0) }).sorted(by: >)
+  }
+
+  private func dayCard(_ day: Date) -> some View {
+    let calendar = Calendar.current
+    let entries = store.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }
+    let notes = store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }
+    return VStack(alignment: .leading, spacing: 14) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(calendar.isDateInToday(day) ? "Today" : day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))
+          .font(.fraunces(19, relativeTo: .headline))
+          .foregroundStyle(Palette.ink)
+        Spacer()
+        if let season = entries.first.flatMap({ Season(rawValue: $0.season) }) {
+          Text(season.name)
+            .font(.manrope(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.softInk)
+        }
+      }
+      // The day's feelings in the order they came.
+      if !entries.isEmpty {
+        HStack(spacing: 14) {
+          ForEach(entries) { entry in
+            VStack(spacing: 4) {
+              Circle()
+                .fill(entry.energy.color)
+                .frame(width: 34, height: 34)
+                .blur(radius: 4)
+              Text(entry.energy.rawValue)
+                .font(.manrope(12, .medium, relativeTo: .caption))
+                .foregroundStyle(Palette.ink.opacity(0.8))
+              Text(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")
+                .font(.manrope(11, relativeTo: .caption2))
+                .foregroundStyle(Palette.softInk)
+            }
+          }
+        }
+      }
+      ForEach(notes) { note in
+        VStack(alignment: .leading, spacing: 3) {
+          Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
+            .font(.manrope(11, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
+          Text(note.text)
+            .font(.fraunces(16, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.ink.opacity(0.85))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.leading, 12)
+        .overlay(alignment: .leading) {
+          Capsule().fill(note.energy?.color ?? Palette.sand).frame(width: 2)
+        }
+      }
+    }
+    .padding(18)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color.white.opacity(0.55), in: .rect(cornerRadius: 18, style: .continuous))
+  }
 
   var body: some View {
     ScrollView {
@@ -243,33 +308,8 @@ struct ReflectionView: View {
             .lineSpacing(4)
         } else {
           VStack(spacing: 12) {
-            ForEach(store.entries.reversed()) { entry in
-              HStack(spacing: 14) {
-                Circle()
-                  .fill(entry.energy.color)
-                  .frame(width: 40, height: 40)
-                  .blur(radius: 4)
-                VStack(alignment: .leading, spacing: 2) {
-                  Text(entry.energy.name)
-                    .font(.fraunces(19, relativeTo: .headline))
-                    .foregroundStyle(Palette.ink)
-                  Text([DayPhase(rawValue: entry.phase)?.name, Season(rawValue: entry.season)?.name].compactMap { $0 }.joined(separator: " · "))
-                    .font(.manrope(13, relativeTo: .footnote))
-                    .foregroundStyle(Palette.softInk)
-                  if let note = entry.note {
-                    Text(note)
-                      .font(.fraunces(15, .italic, relativeTo: .callout))
-                      .foregroundStyle(Palette.ink.opacity(0.8))
-                      .padding(.top, 4)
-                  }
-                }
-                Spacer()
-                Text(entry.date, format: .dateTime.day().month(.abbreviated))
-                  .font(.manrope(13, relativeTo: .footnote))
-                  .foregroundStyle(Palette.softInk)
-              }
-              .padding(16)
-              .background(Color.white.opacity(0.55), in: .rect(cornerRadius: 18, style: .continuous))
+            ForEach(days, id: \.self) { day in
+              dayCard(day)
             }
           }
         }

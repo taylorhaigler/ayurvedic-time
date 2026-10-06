@@ -33,8 +33,17 @@ struct EnergyEntry: Codable, Identifiable, Hashable {
   var energy: Energy
   var phase: Int
   var season: Int
-  /// A few words kept with the check-in, if the person chose to reflect.
+  /// A note kept with the check-in by an earlier version; moved into the reflections on launch.
   var note: String?
+}
+
+/// A few words the person chose to keep, with the feeling and hour they were written in.
+struct ReflectionNote: Codable, Identifiable, Hashable {
+  var id = UUID()
+  var date: Date
+  var text: String
+  var energy: Energy?
+  var phase: Int
 }
 
 /// Remembers the person's dosha and their energy check-ins, on the device only.
@@ -43,10 +52,12 @@ final class ReflectionStore {
   private enum Key {
     static let constitution = "reflection.constitution"
     static let entries = "reflection.entries"
+    static let notes = "reflection.notes"
   }
 
   private(set) var constitution: Constitution?
   private(set) var entries: [EnergyEntry] = []
+  private(set) var notes: [ReflectionNote] = []
 
   init() {
     let defaults = UserDefaults.standard
@@ -55,6 +66,20 @@ final class ReflectionStore {
     }
     if let data = defaults.data(forKey: Key.entries) {
       entries = (try? JSONDecoder().decode([EnergyEntry].self, from: data)) ?? []
+    }
+    if let data = defaults.data(forKey: Key.notes) {
+      notes = (try? JSONDecoder().decode([ReflectionNote].self, from: data)) ?? []
+    }
+    // Notes once kept on a check-in become reflections of their own.
+    if entries.contains(where: { $0.note != nil }) {
+      for index in entries.indices {
+        guard let text = entries[index].note else { continue }
+        notes.append(ReflectionNote(date: entries[index].date, text: text, energy: entries[index].energy, phase: entries[index].phase))
+        entries[index].note = nil
+      }
+      notes.sort { $0.date < $1.date }
+      saveEntries()
+      saveNotes()
     }
   }
 
@@ -78,21 +103,38 @@ final class ReflectionStore {
     UserDefaults.standard.removeObject(forKey: Key.constitution)
   }
 
-  /// Records today's energy, replacing an earlier choice from the same day.
+  /// Today's reflections, earliest first.
+  var todayNotes: [ReflectionNote] {
+    notes.filter { Calendar.current.isDateInToday($0.date) }
+  }
+
+  /// Records how the person feels now. A change within the same part of the day replaces the
+  /// earlier choice; a new part of the day adds to the day's rhythm.
   func record(_ energy: Energy, phase: DayPhase, season: Season) {
-    // A reflection already kept today stays with the new choice.
-    let note = today?.note
-    entries.removeAll { Calendar.current.isDateInToday($0.date) }
-    entries.append(EnergyEntry(date: .now, energy: energy, phase: phase.rawValue, season: season.rawValue, note: note))
+    if let last = entries.last, Calendar.current.isDateInToday(last.date), last.phase == phase.rawValue {
+      entries.removeLast()
+    }
+    entries.append(EnergyEntry(date: .now, energy: energy, phase: phase.rawValue, season: season.rawValue))
     saveEntries()
   }
 
-  /// Keeps a few words with today's check-in; empty words clear it.
-  func keep(reflection: String) {
-    guard let index = entries.lastIndex(where: { Calendar.current.isDateInToday($0.date) }) else { return }
-    let trimmed = reflection.trimmingCharacters(in: .whitespacesAndNewlines)
-    entries[index].note = trimmed.isEmpty ? nil : trimmed
-    saveEntries()
+  /// Keeps a new reflection alongside today's feeling.
+  func addReflection(_ text: String, phase: DayPhase) {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    notes.append(ReflectionNote(date: .now, text: trimmed, energy: today?.energy, phase: phase.rawValue))
+    saveNotes()
+  }
+
+  func removeReflection(_ note: ReflectionNote) {
+    notes.removeAll { $0.id == note.id }
+    saveNotes()
+  }
+
+  private func saveNotes() {
+    if let data = try? JSONEncoder().encode(notes) {
+      UserDefaults.standard.set(data, forKey: Key.notes)
+    }
   }
 
   private func saveEntries() {
