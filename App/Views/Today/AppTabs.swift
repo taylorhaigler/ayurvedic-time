@@ -547,10 +547,15 @@ struct ReflectionView: View {
           Text(Self.dayLabel(day))
             .font(.fraunces(isToday ? 22 : 18, isToday ? .medium : .regular, relativeTo: .headline))
             .foregroundStyle(Palette.ink.opacity(isToday ? 1 : (isFolded ? 0.7 : 0.9)))
-          // The day's feelings as one soft gradient, in the order they came.
-          feelingGradient(feelings.map(\.energy.color) + notes.compactMap { $0.energy?.color })
-          if isFolded && !notes.isEmpty {
-            Circle().fill(Palette.ink.opacity(0.25)).frame(width: 5, height: 5)
+          // Each feeling of the day as its own small orb, so the count shows at a glance.
+          HStack(spacing: 4) {
+            ForEach(Array(dayColors(day).enumerated()), id: \.offset) { _, color in
+              Circle()
+                .fill(color)
+                .frame(width: 12, height: 12)
+                .blur(radius: 1.5)
+                .shadow(color: color.opacity(0.5), radius: 3)
+            }
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -873,23 +878,22 @@ struct ReflectionView: View {
     store.entries.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
   }
 
-  /// A short soft capsule blending the day's feeling colours, left to right.
-  private func feelingGradient(_ colors: [Color]) -> some View {
-    Capsule()
-      .fill(LinearGradient(colors: colors.isEmpty ? [Palette.sand.opacity(0.4)] : (colors.count == 1 ? [colors[0], colors[0].opacity(0.55)] : colors),
-                           startPoint: .leading, endPoint: .trailing))
-      .frame(width: 56, height: 12)
-      .blur(radius: 2)
-      .shadow(color: (colors.first ?? Palette.sand).opacity(0.4), radius: 4)
+  /// Every feeling of a day, from check-ins and reflections, in the order they came.
+  private func dayColors(_ day: Date) -> [Color] {
+    let calendar = Calendar.current
+    let moments: [(Date, Color)] = entries(on: day).map { ($0.date, $0.energy.color) }
+      + store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.compactMap { note in note.energy.map { (note.date, $0.color) } }
+    return moments.sorted { $0.0 < $1.0 }.map(\.1)
   }
 
-  /// A day's feelings as one soft gradient, or a pale wash when nothing was noticed.
+  /// A day's feelings as one soft gradient, the same at every level, or a pale wash when nothing was noticed.
   private func dayWash(_ day: Date) -> some View {
-    let colors = entries(on: day).map(\.energy.color)
-    return RoundedRectangle(cornerRadius: 10, style: .continuous)
+    let colors = dayColors(day)
+    return RoundedRectangle(cornerRadius: 8, style: .continuous)
       .fill(colors.isEmpty
             ? AnyShapeStyle(Palette.sand.opacity(0.25))
-            : AnyShapeStyle(LinearGradient(colors: colors.count == 1 ? [colors[0], colors[0].opacity(0.7)] : colors, startPoint: .top, endPoint: .bottom)))
+            : AnyShapeStyle(LinearGradient(colors: colors.count == 1 ? [colors[0], colors[0].opacity(0.55)] : colors,
+                                           startPoint: .top, endPoint: .bottom)))
       .blur(radius: colors.isEmpty ? 0 : 1.5)
   }
 
@@ -908,7 +912,7 @@ struct ReflectionView: View {
           } else {
             levelHeading(ago == 1 ? "Last week" : "\(ago) weeks ago", Self.weekRange(from: start))
           }
-          HStack(spacing: 6) {
+          HStack(spacing: 0) {
             ForEach(0..<7, id: \.self) { offset in
               let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
               VStack(spacing: 5) {
@@ -916,7 +920,7 @@ struct ReflectionView: View {
                 Button { if !entries(on: day).isEmpty { show(day) } } label: {
                   dayWash(day)
                     .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-w-\(day)") : AnyHashable(day), in: timeSpace)
-                    .frame(height: 54)
+                    .frame(width: 30, height: 30)
                 }
                 .buttonStyle(.plain)
                 .disabled(entries(on: day).isEmpty)
@@ -924,6 +928,7 @@ struct ReflectionView: View {
                   .font(.manrope(10, .medium, relativeTo: .caption2))
                   .foregroundStyle(Palette.softInk)
               }
+              .frame(maxWidth: .infinity)
             }
           }
         }
