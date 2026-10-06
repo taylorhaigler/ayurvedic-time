@@ -137,39 +137,41 @@ struct ClockOverlay: View {
         .onTapGesture(perform: onClose)
         .accessibilityHidden(true)
 
-      VStack(alignment: .leading, spacing: 14) {
-        HStack(alignment: .top) {
-          VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 8) {
+          HStack(alignment: .center) {
             Text("Āyurvedic clock")
               .font(.fraunces(22, .medium, relativeTo: .title2))
               .foregroundStyle(ink)
-            // Where you are, plainly, and the switch between views: the day's part, or the season.
-            HStack(spacing: 6) {
-              modeLink(.day, Text("\(phase.name) · ") + Text("\(now.name) time").foregroundStyle(now.deepColor))
-              Text("·").foregroundStyle(ink.opacity(0.4))
-              modeLink(.year, Text("\(season.name), ") + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
-            }
-            .font(TodayType.detail)
+            Spacer()
+            Button("Close", systemImage: "xmark", action: onClose)
+              .labelStyle(.iconOnly)
+              .font(.system(size: 13, weight: .medium))
+              .foregroundStyle(ink.opacity(0.5))
+              .frame(width: 36, height: 36)
+              .contentShape(.rect)
           }
-          Spacer()
-          Button("Close", systemImage: "xmark", action: onClose)
-            .labelStyle(.iconOnly)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(ink.opacity(0.5))
-            .frame(width: 36, height: 36)
-            .contentShape(.rect)
+          // Where you are, plainly, and the switch between views: the day's part, or the season.
+          HStack(spacing: 6) {
+            modeLink(.day, Text("\(phase.name) · ") + Text("\(now.name) time").foregroundStyle(now.deepColor))
+            Text("·").foregroundStyle(ink.opacity(0.4))
+            modeLink(.year, Text("\(season.name), ") + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
+          }
+          .font(TodayType.detail)
+          .lineLimit(1)
+          .minimumScaleFactor(0.85)
         }
 
         Group {
           if currentMode == .day {
-            ClockFace(hour: hour, now: now, selected: shown, ink: ink) { part in
+            ClockFace(hour: hour, now: now, yours: constitution?.dominant ?? [], selected: shown, ink: ink) { part in
               withAnimation(.easeInOut(duration: 0.4)) {
                 selected = part
                 isShowingPersonal = false
               }
             }
           } else {
-            YearFace(yearPosition: yearPosition, season: season, selected: shown, ink: ink) { part in
+            YearFace(yearPosition: yearPosition, season: season, yours: constitution?.dominant ?? [], selected: shown, ink: ink) { part in
               withAnimation(.easeInOut(duration: 0.4)) {
                 selected = part
                 isShowingPersonal = false
@@ -184,7 +186,7 @@ struct ClockOverlay: View {
         // Everything about the tapped part scrolls within the card, so it never outgrows the screen.
         ScrollViewReader { reader in
         ScrollView {
-          VStack(alignment: .leading, spacing: 14) {
+          VStack(alignment: .leading, spacing: 20) {
             detail
               .id(shown)
               .transition(.opacity)
@@ -192,12 +194,12 @@ struct ClockOverlay: View {
             personal
 
             if depth > 0 {
-              VStack(alignment: .leading, spacing: 12) {
+              VStack(alignment: .leading, spacing: 16) {
                 ForEach(0..<min(depth, layers.count), id: \.self) { index in
                   Text(layers[index])
                     .font(.manrope(14, relativeTo: .subheadline))
                     .foregroundStyle(ink)
-                    .lineSpacing(4)
+                    .lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true)
                     .id("layer-\(index)")
                     .transition(.opacity.combined(with: .offset(y: 6)))
@@ -215,7 +217,7 @@ struct ClockOverlay: View {
           .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: 230)
+        .frame(maxHeight: 220)
         .fixedSize(horizontal: false, vertical: true)
         // Each new layer scrolls into view as it appears.
         .onChange(of: depth) { _, newDepth in
@@ -239,7 +241,8 @@ struct ClockOverlay: View {
           .transition(.opacity.combined(with: .offset(y: 4)))
         }
       }
-      .padding(22)
+      .padding(.horizontal, 24)
+      .padding(.vertical, 26)
       .frame(maxWidth: 370)
       .background(Palette.cream, in: .rect(cornerRadius: 28, style: .continuous))
       .shadow(color: Palette.ink.opacity(0.16), radius: 28, y: 12)
@@ -284,7 +287,7 @@ struct ClockOverlay: View {
     let around: Dosha = { if case .dosha(let d) = shown { return d } else if case .season(let item) = shown { return item.dosha } else { return now } }()
     let when: String = { if case .season = shown { return "this season" } else { return "these hours" } }()
     if let doshas = constitution?.dominant, !doshas.isEmpty {
-      VStack(alignment: .leading, spacing: 10) {
+      VStack(alignment: .leading, spacing: 14) {
         Button {
           withAnimation(.easeInOut(duration: 0.4)) { isShowingPersonal.toggle() }
         } label: {
@@ -316,7 +319,7 @@ struct ClockOverlay: View {
           Text(doshas.map { LearnTopic.meeting(around, with: $0, during: when) }.joined(separator: "\n\n"))
             .font(.manrope(14, relativeTo: .subheadline))
             .foregroundStyle(ink)
-            .lineSpacing(4)
+            .lineSpacing(6)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.leading, 14)
             .overlay(alignment: .leading) {
@@ -338,7 +341,7 @@ struct ClockOverlay: View {
   private var detail: some View {
     switch shown {
     case .dosha(let dosha):
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 8) {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text("\(dosha.name) time")
             .font(.fraunces(19, .medium, relativeTo: .headline))
@@ -353,7 +356,7 @@ struct ClockOverlay: View {
           .fixedSize(horizontal: false, vertical: true)
       }
     case .season(let item):
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 8) {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(item.name)
             .font(.fraunces(19, .medium, relativeTo: .headline))
@@ -378,6 +381,8 @@ struct ClockOverlay: View {
 struct ClockFace: View {
   var hour: Double
   var now: Dosha
+  /// The person's own doshas, shown at the centre: you, within the day.
+  var yours: [Dosha] = []
   var selected: ClockPart
   var ink: Color
   var onSelect: (ClockPart) -> Void
@@ -498,9 +503,7 @@ struct ClockFace: View {
           .fill(RadialGradient(colors: [Color.white.opacity(0.9), now.color.opacity(0.25)], center: .center, startRadius: 0, endRadius: inner))
           .frame(width: inner * 2, height: inner * 2)
           .position(center)
-        Image(systemName: isNight ? "moon" : "sun.max")
-          .font(.system(size: 16, weight: .light))
-          .foregroundStyle(ink.opacity(0.5))
+        YourOrbs(doshas: yours, fallback: isNight ? "moon" : "sun.max", ink: ink)
           .position(center)
 
         // Now: a small sun or moon on the band, gliding into place as the clock opens.
@@ -541,6 +544,8 @@ struct YearFace: View {
   /// Where today falls around the year, in months from January.
   var yearPosition: Double
   var season: Season
+  /// The person's own doshas, shown at the centre: you, within the year.
+  var yours: [Dosha] = []
   var selected: ClockPart
   var ink: Color
   var onSelect: (ClockPart) -> Void
@@ -643,9 +648,7 @@ struct YearFace: View {
           .fill(RadialGradient(colors: [Color.white.opacity(0.9), season.dosha.color.opacity(0.25)], center: .center, startRadius: 0, endRadius: inner))
           .frame(width: inner * 2, height: inner * 2)
           .position(center)
-        Image(systemName: Self.sign(for: season))
-          .font(.system(size: 16, weight: .light))
-          .foregroundStyle(ink.opacity(0.5))
+        YourOrbs(doshas: yours, fallback: Self.sign(for: season), ink: ink)
           .position(center)
 
         // Today: a small sun on the band, gliding into place as the clock opens.
@@ -712,6 +715,30 @@ struct CurvedText: View {
     }
     .accessibilityElement()
     .accessibilityLabel(text)
+  }
+}
+
+/// The person's dosha (or doshas) as soft orbs at the centre of the clock, breathing gently, so the
+/// clock reads as you, at the centre of time. Before the evaluation, a quiet sign instead.
+private struct YourOrbs: View {
+  var doshas: [Dosha]
+  var fallback: String
+  var ink: Color
+
+  var body: some View {
+    if doshas.isEmpty {
+      Image(systemName: fallback)
+        .font(.system(size: 16, weight: .light))
+        .foregroundStyle(ink.opacity(0.5))
+    } else {
+      HStack(spacing: -12) {
+        ForEach(Array(doshas.enumerated()), id: \.offset) { index, dosha in
+          BreathingOrb(color: dosha.color.opacity(0.85), seed: Double(index))
+            .frame(width: 26, height: 26)
+        }
+      }
+      .accessibilityLabel("You: \(doshas.map(\.name).joined(separator: " and "))")
+    }
   }
 }
 
