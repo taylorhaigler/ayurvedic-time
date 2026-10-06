@@ -294,6 +294,15 @@ struct SunPath: View {
       let end = CGPoint(x: w + 70, y: h * 0.9)
       let point = Self.curve(progress, start, control, end)
       ZStack {
+        // The Ayurvedic clock as soft washes along the arc: each dosha's hours in its own colour,
+        // the hours we're in a little stronger.
+        ForEach(Array(windows.enumerated()), id: \.offset) { _, window in
+          let isNow = progress >= window.from && progress <= window.to
+          Self.segment(window.from, window.to, start, control, end)
+            .stroke(window.dosha.color.opacity(isNow ? 0.8 : 0.5), style: StrokeStyle(lineWidth: 22, lineCap: .round))
+            .blur(radius: 9)
+        }
+
         Path { path in
           path.move(to: start)
           path.addQuadCurve(to: end, control: control)
@@ -306,6 +315,29 @@ struct SunPath: View {
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  /// The dosha windows along today's arc, as fractions of it. The sun's arc runs 5:30 to 19:30;
+  /// the moon's runs 19:30 to 5:30. Kapha holds 6–10, Pitta 10–2 and Vata 2–6, by day and by night.
+  private var windows: [(dosha: Dosha, from: Double, to: Double)] {
+    if phase.isMoon {
+      let at: (Double) -> Double = { hour in (hour >= 19.5 ? hour - 19.5 : hour + 4.5) / 10 }
+      return [(.kapha, 0, at(22)), (.pitta, at(22), at(2)), (.vata, at(2), 1)]
+    }
+    let at: (Double) -> Double = { hour in (hour - 5.5) / 14 }
+    return [(.vata, 0, at(6)), (.kapha, at(6), at(10)), (.pitta, at(10), at(14)), (.vata, at(14), at(18)), (.kapha, at(18), 1)]
+  }
+
+  /// The stretch of the curve between two points along it, traced finely so it follows the arc.
+  private static func segment(_ from: Double, _ to: Double, _ a: CGPoint, _ c: CGPoint, _ b: CGPoint) -> Path {
+    Path { path in
+      let steps = 40
+      for step in 0...steps {
+        let t = from + (to - from) * Double(step) / Double(steps)
+        let point = curve(t, a, c, b)
+        if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+      }
+    }
   }
 
   /// A point along a quadratic curve.
