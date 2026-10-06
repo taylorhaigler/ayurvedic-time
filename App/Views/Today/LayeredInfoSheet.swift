@@ -3,33 +3,34 @@ import SwiftUI
 /// Something on Today that can be opened to learn more: the season's dosha or the hour's.
 enum LearnTopic: Identifiable, Equatable {
   case season(Season)
-  case time(DayPhase)
+  /// A part of the day, with the dosha of its exact hour.
+  case time(DayPhase, Dosha)
 
   var id: String {
     switch self {
     case .season(let season): "season-\(season.rawValue)"
-    case .time(let phase): "time-\(phase.rawValue)"
+    case .time(let phase, let dosha): "time-\(phase.rawValue)-\(dosha.rawValue)"
     }
   }
 
   var dosha: Dosha {
     switch self {
     case .season(let season): season.dosha
-    case .time(let phase): phase.dosha
+    case .time(_, let dosha): dosha
     }
   }
 
   var title: String {
     switch self {
     case .season(let season): "\(season.dosha.name) season"
-    case .time(let phase): "\(phase.dosha.name) time"
+    case .time(_, let dosha): "\(dosha.name) time"
     }
   }
 
   var intro: String {
     switch self {
     case .season(let season): "\(season.name) carries the qualities of \(season.dosha.name)."
-    case .time(let phase): "\(phase.name) carries the qualities of \(phase.dosha.name)."
+    case .time(_, let dosha): "These hours carry the qualities of \(dosha.name)."
     }
   }
 
@@ -47,12 +48,12 @@ enum LearnTopic: Identifiable, Equatable {
       }
       layers.append("Ayurveda follows the doshas through the year: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.")
       return layers
-    case .time(let phase):
-      var layers = [phase.feel]
+    case .time(_, let dosha):
+      var layers = [dosha.hoursFeel]
       if doshas.isEmpty {
         layers.append("Once you know your dosha, you can notice how these hours meet your own nature.")
       } else {
-        layers.append(doshas.map { Self.meeting(phase.dosha, with: $0, during: "these hours") }.joined(separator: "\n\n"))
+        layers.append(doshas.map { Self.meeting(dosha, with: $0, during: "these hours") }.joined(separator: "\n\n"))
       }
       layers.append("Each day moves through the doshas twice: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night.")
       return layers

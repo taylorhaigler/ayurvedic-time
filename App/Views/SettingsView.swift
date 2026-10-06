@@ -19,7 +19,7 @@ struct SettingsView: View {
         Section {
           Picker("Time of day", selection: $settings.phaseOverride) {
             Text("Follow the clock").tag(-1)
-            ForEach(DayPhase.allCases) { Text($0.name).tag($0.rawValue) }
+            ForEach(DayPhase.allCases) { Text($0.lightName).tag($0.rawValue) }
           }
           Picker("Season", selection: $settings.seasonOverride) {
             Text("Follow the calendar").tag(-1)

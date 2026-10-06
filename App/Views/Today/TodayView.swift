@@ -168,7 +168,7 @@ struct TodayView: View {
         .accessibilityLabel("Your dosha: \(constitution.title)")
       }
       Text("A")
-      doshaWord(phase.dosha, topic: .time(phase))
+      doshaWord(Dosha.at(hour: hour), topic: .time(phase, Dosha.at(hour: hour)))
       Text("\(phase.name.lowercased()) in")
       doshaWord(season.dosha, topic: .season(season))
       Text("season")

@@ -10,8 +10,8 @@ enum DayPhase: Int, CaseIterable, Identifiable {
     switch Calendar.current.component(.hour, from: date) {
     case 3..<6: .dawn
     case 6..<8: .sunrise
-    case 8..<11: .morning
-    case 11..<14: .midday
+    case 8..<12: .morning
+    case 12..<14: .midday
     case 14..<17: .afternoon
     case 17..<19: .sunset
     case 19..<22: .evening
@@ -19,7 +19,17 @@ enum DayPhase: Int, CaseIterable, Identifiable {
     }
   }
 
+  /// The part of the day as people see it: morning, afternoon or evening.
   var name: String {
+    switch self {
+    case .dawn, .sunrise, .morning: "Morning"
+    case .midday, .afternoon: "Afternoon"
+    case .sunset, .evening, .night: "Evening"
+    }
+  }
+
+  /// The finer stretch of light behind the sky's colours, for previewing in Settings.
+  var lightName: String {
     switch self {
     case .dawn: "Dawn"
     case .sunrise: "Sunrise"
