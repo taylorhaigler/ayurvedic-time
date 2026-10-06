@@ -283,6 +283,36 @@ struct ReflectionView: View {
   /// How far back the page is looking: days, weeks, months, seasons or the year.
   @State private var zoom: Zoom = .days
   @State private var lastZoom = Date.distantPast
+  /// The live pinch, for a gentle sense of stepping back or in.
+  @GestureState private var pinch: CGFloat = 1
+  /// Where to scroll after moving closer: a day or a week.
+  @State private var scrollTarget: String?
+  /// Shared by every level, so a day's orb glides to its place in the next.
+  @Namespace private var timeSpace
+
+  private static func dayID(_ day: Date) -> String { "day-\(Int(day.timeIntervalSince1970))" }
+  private static func weekID(_ start: Date) -> String { "week-\(Int(start.timeIntervalSince1970))" }
+
+  /// Moves closer to a day: opens the Day level there, unfolding it if it was folded.
+  private func goCloser(to day: Date) {
+    let day = Calendar.current.startOfDay(for: day)
+    unfolded.insert(day)
+    withAnimation(.easeInOut(duration: 0.6)) { zoom = .days }
+    Task {
+      try? await Task.sleep(for: .milliseconds(700))
+      scrollTarget = Self.dayID(day)
+    }
+  }
+
+  /// Moves closer to the week a day fell in.
+  private func goCloser(toWeekOf day: Date) {
+    guard let start = Calendar.current.dateInterval(of: .weekOfYear, for: day)?.start else { return }
+    withAnimation(.easeInOut(duration: 0.6)) { zoom = .weeks }
+    Task {
+      try? await Task.sleep(for: .milliseconds(700))
+      scrollTarget = Self.weekID(start)
+    }
+  }
 
   /// The page's levels of time, from close to far.
   enum Zoom: Int, CaseIterable {
@@ -430,7 +460,9 @@ struct ReflectionView: View {
       let inPart = entries.filter { names.contains(DayPhase(rawValue: $0.phase)?.name ?? "") }
       guard !inPart.isEmpty else { continue }
       let counts = Dictionary(grouping: inPart, by: \.energy).mapValues(\.count)
-      guard let top = counts.max(by: { $0.value < $1.value }) else { continue }
+      // The most frequent feeling; on a tie, the most recent of them, so the sentence holds steady.
+      let latest = inPart.sorted { $0.date < $1.date }.map(\.energy)
+      guard let top = counts.max(by: { $0.value != $1.value ? $0.value < $1.value : (latest.lastIndex(of: $0.key) ?? 0) < (latest.lastIndex(of: $1.key) ?? 0) }) else { continue }
       phrases.append("\(top.key.rawValue) in the \(label)")
     }
     guard !phrases.isEmpty else { return "A season of noticing has begun." }
@@ -466,6 +498,7 @@ struct ReflectionView: View {
     let moments = (store.entries.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.feeling)
       + store.notes.filter { calendar.isDate($0.date, inSameDayAs: day) }.map(Moment.words))
       .sorted { $0.date < $1.date }
+    let firstFeeling: UUID? = moments.compactMap { if case .feeling(let entry) = $0 { entry.id } else { nil } }.first
     let isOlder = (calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: .now)).day ?? 0) >= 7
     let isFolded = isOlder && !unfolded.contains(day)
     return VStack(alignment: .leading, spacing: 16) {
@@ -483,6 +516,7 @@ struct ReflectionView: View {
               ForEach(moments) { moment in
                 if case .feeling(let entry) = moment {
                   Circle().fill(entry.energy.color).frame(width: 14, height: 14).blur(radius: 2)
+                    .matchedGeometryEffect(id: entry.id == firstFeeling ? AnyHashable(day) : AnyHashable(entry.id), in: timeSpace)
                 } else if case .words(let note) = moment {
                   Circle().fill(note.energy?.color ?? Palette.sand).frame(width: 6, height: 6).padding(.horizontal, 4)
                 }
@@ -514,6 +548,8 @@ struct ReflectionView: View {
                 .fill(entry.energy.color)
                 .frame(width: 16, height: 16)
                 .blur(radius: 2)
+                // The day's first feeling travels between levels.
+                .matchedGeometryEffect(id: entry.id == firstFeeling ? AnyHashable(day) : AnyHashable(entry.id), in: timeSpace)
               (Text("Feeling \(entry.energy.rawValue)").foregroundStyle(Palette.ink.opacity(0.75))
                 + Text(" · \(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")").foregroundStyle(Palette.softInk))
                 .font(.manrope(13, .medium, relativeTo: .footnote))
@@ -560,6 +596,7 @@ struct ReflectionView: View {
       }
     }
     .padding(.vertical, isFolded ? 16 : 22)
+    .id(Self.dayID(day))
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .bottom) {
       Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.8)
@@ -567,6 +604,7 @@ struct ReflectionView: View {
   }
 
   var body: some View {
+    ScrollViewReader { reader in
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
         Eyebrow("Reflection")
@@ -628,15 +666,26 @@ struct ReflectionView: View {
             }
           }
           .id(zoom)
-          .transition(.opacity)
+          // Levels soften in and out, like stepping back from a painting.
+          .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
+          // While pinching, the page leans gently towards the next level.
+          .scaleEffect(1 + max(min((pinch - 1) * 0.08, 0.04), -0.04))
+          .blur(radius: min(abs(pinch - 1) * 6, 3))
+          .opacity(1 - min(abs(pinch - 1) * 0.6, 0.25))
         }
       }
       .padding(24)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
+    .onChange(of: scrollTarget) { _, target in
+      guard let target else { return }
+      withAnimation(.easeInOut(duration: 0.6)) { reader.scrollTo(target, anchor: .top) }
+      scrollTarget = nil
+    }
     // Pinch to step back through time, from days to the year, or in again.
     .simultaneousGesture(
       MagnifyGesture()
+        .updating($pinch) { value, state, _ in state = value.magnification }
         .onEnded { value in
           let next: Zoom?
           if value.magnification < 0.85 { next = Zoom(rawValue: zoom.rawValue + 1) }
@@ -648,27 +697,36 @@ struct ReflectionView: View {
           withAnimation(.easeInOut(duration: 0.6)) { zoom = next }
         }
     )
+    }
     .background(Palette.cream.ignoresSafeArea())
   }
 
   // MARK: Levels of time
 
-  /// Day · Week · Month · Season · Year, the level in view underlined. Pinch moves between them too.
+  /// Day · Week · Month · Season · Year in light type, a small glowing dot beneath the level in view.
+  /// Pinch moves between them too.
   private var zoomPicker: some View {
-    HStack(spacing: 14) {
+    HStack(spacing: 18) {
       ForEach(Zoom.allCases, id: \.self) { level in
         Button {
           withAnimation(.easeInOut(duration: 0.6)) { zoom = level }
         } label: {
-          Text(level.name)
-            .font(.manrope(13, level == zoom ? .semibold : .medium, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.85 : 0.45))
-            .overlay(alignment: .bottom) {
+          VStack(spacing: 6) {
+            Text(level.name)
+              .font(.fraunces(15, level == zoom ? .medium : .regular, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink.opacity(level == zoom ? 0.8 : 0.4))
+            ZStack {
               if level == zoom {
-                Capsule().fill(Palette.ink.opacity(0.5)).frame(height: 1).offset(y: 4)
+                Circle()
+                  .fill(Palette.accent.opacity(0.7))
+                  .frame(width: 5, height: 5)
+                  .shadow(color: Palette.accent.opacity(0.6), radius: 4)
+                  .matchedGeometryEffect(id: "level-dot", in: timeSpace)
               }
             }
-            .contentShape(.rect)
+            .frame(height: 6)
+          }
+          .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(level == zoom ? .isSelected : [])
@@ -706,7 +764,13 @@ struct ReflectionView: View {
             ForEach(0..<7, id: \.self) { offset in
               let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
               VStack(spacing: 5) {
-                dayWash(day).frame(height: 54)
+                Button { if !entries(on: day).isEmpty { goCloser(to: day) } } label: {
+                  dayWash(day)
+                    .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-w-\(day)") : AnyHashable(day), in: timeSpace)
+                    .frame(height: 54)
+                }
+                .buttonStyle(.plain)
+                .disabled(entries(on: day).isEmpty)
                 Text(day.formatted(.dateTime.weekday(.narrow)))
                   .font(.manrope(10, .medium, relativeTo: .caption2))
                   .foregroundStyle(Palette.softInk)
@@ -714,6 +778,7 @@ struct ReflectionView: View {
             }
           }
         }
+        .id(Self.weekID(start))
       }
     }
     .padding(.top, 8)
@@ -733,9 +798,15 @@ struct ReflectionView: View {
           HStack(spacing: 2) {
             ForEach(0..<count, id: \.self) { offset in
               let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
-              dayWash(day)
-                .frame(height: 70)
-                .clipShape(Capsule())
+              Button { if !entries(on: day).isEmpty { goCloser(to: day) } } label: {
+                dayWash(day)
+                  .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-m-\(day)") : AnyHashable(day), in: timeSpace)
+                  .frame(height: 70)
+                  .clipShape(Capsule())
+                  .contentShape(.rect)
+              }
+              .buttonStyle(.plain)
+              .disabled(entries(on: day).isEmpty)
             }
           }
         }
@@ -755,11 +826,11 @@ struct ReflectionView: View {
       ZStack {
         YearFace(yearPosition: Self.yearPosition(.now), season: season, yours: store.constitution?.dominant ?? [],
                  selected: .season(season), ink: Palette.ink) { _ in }
-        YearFeelings(entries: store.entries)
+        YearFeelings(entries: store.entries, space: timeSpace) { day in goCloser(toWeekOf: day) }
       }
       .frame(height: 300)
       .frame(maxWidth: .infinity)
-      Text("Each orb is a day you noticed, placed where it fell in the year.")
+      Text("Each orb is a day you noticed, placed where it fell in the year. Tap one to see its week.")
         .font(.fraunces(15, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.softInk)
     }
@@ -780,6 +851,8 @@ struct ReflectionView: View {
 /// in the year it was made, stacking gently inward when days are close together.
 struct YearFeelings: View {
   var entries: [EnergyEntry]
+  var space: Namespace.ID
+  var onTap: (Date) -> Void = { _ in }
 
   var body: some View {
     GeometryReader { proxy in
@@ -787,24 +860,44 @@ struct YearFeelings: View {
       let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
       let face = size * 0.48
       let band = face * 0.84
+      let calendar = Calendar.current
       // Group check-ins by the week they fell in, so each week stacks inward.
       let weeks = Dictionary(grouping: entries) { Int(ReflectionView.yearPosition($0.date) * 4.3) }
+      // Only each day's first check-in travels between levels.
+      let firsts = Set(Dictionary(grouping: entries) { calendar.startOfDay(for: $0.date) }.values.compactMap { $0.min(by: { $0.date < $1.date })?.id })
       ZStack {
         ForEach(Array(weeks.keys), id: \.self) { week in
           ForEach(Array((weeks[week] ?? []).enumerated()), id: \.offset) { index, entry in
             let angle = (ReflectionView.yearPosition(entry.date) - 6.5) / 12 * 2 * .pi - .pi / 2
             let radius = band * 0.86 - CGFloat(index) * 13
-            Circle()
-              .fill(entry.energy.color)
-              .frame(width: 13, height: 13)
-              .blur(radius: 1.5)
-              .position(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+            Button { onTap(entry.date) } label: {
+              Circle()
+                .fill(entry.energy.color)
+                .frame(width: 13, height: 13)
+                .blur(radius: 1.5)
+                .matchedGeometryEffect(id: firsts.contains(entry.id) ? AnyHashable(calendar.startOfDay(for: entry.date)) : AnyHashable(entry.id), in: space)
+                .frame(width: 26, height: 26)
+                .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .position(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
           }
         }
       }
     }
-    .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+}
+
+/// A level of time softening as it arrives or leaves: a little blur, a little scale, fading.
+struct TimeSoftening: ViewModifier {
+  var amount: Double
+
+  func body(content: Content) -> some View {
+    content
+      .blur(radius: 8 * amount)
+      .scaleEffect(1 - 0.03 * amount)
+      .opacity(1 - amount)
   }
 }
 
