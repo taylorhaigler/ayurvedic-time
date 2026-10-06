@@ -440,8 +440,6 @@ struct ReflectionView: View {
     var id: String
     var text: String
     var color: Color
-    /// The same idea folded into the summary sentence: "like many Kapha mornings lately".
-    var woven: String
     /// The check-ins that make up the pattern, newest first.
     var evidence: [EnergyEntry]
   }
@@ -449,7 +447,6 @@ struct ReflectionView: View {
   /// The pattern in view.
   @State private var insightPage = 0
   @State private var insightDirection = 1
-  @State private var showsMorePatterns = false
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
 
@@ -459,11 +456,16 @@ struct ReflectionView: View {
     UserDefaults.standard.set(patternResponses, forKey: "reflection.patternResponses")
   }
 
-  /// Check-ins the patterns look across: the last month for Day and Week, otherwise the time in view.
+  /// Check-ins the patterns look across, suited to the level: the last month for Day, the last two
+  /// weeks for Week, and the month, season or year in view beyond that.
   private var patternEntries: [EnergyEntry] {
+    let calendar = Calendar.current
     switch zoom {
-    case .days, .weeks:
-      let start = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
+    case .days:
+      let start = calendar.date(byAdding: .day, value: -30, to: .now) ?? .now
+      return store.entries.filter { $0.date >= start }
+    case .weeks:
+      let start = calendar.date(byAdding: .day, value: -14, to: .now) ?? .now
       return store.entries.filter { $0.date >= start }
     default:
       let span = summarySpan()
@@ -489,13 +491,19 @@ struct ReflectionView: View {
         : ($0.value.map(\.date).max() ?? .distantPast) > ($1.value.map(\.date).max() ?? .distantPast)
     }
     var insights: [Insight] = []
-    if let top = repeated.first, let sample = top.value.first {
+    // In Day, the part of the day we're in comes first.
+    let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name.lowercased()
+    let ordered = zoom == .days
+      ? repeated.filter { $0.key.hasSuffix("|\(nowPart)") } + repeated.filter { !$0.key.hasSuffix("|\(nowPart)") }
+      : repeated
+    for group in ordered.prefix(3) {
+      guard let sample = group.value.first else { continue }
+      let when = zoom == .days ? "Lately" : zoom == .weeks ? "These past two weeks" : "This \(zoom.name.lowercased())"
       insights.append(Insight(
-        id: "time-\(top.key)",
-        text: "You often feel \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
+        id: "time-\(group.key)",
+        text: "\(when) you've often felt \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
         color: sample.energy.color,
-        woven: "Lately you've often felt \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
-        evidence: top.value.sorted { $0.date > $1.date }))
+        evidence: group.value.sorted { $0.date > $1.date }))
     }
     // Your dosha as the lens: the hours you've felt most at ease, and why they might suit you.
     let calm: Set<Energy> = [.balanced, .grounded, .mellow]
@@ -511,7 +519,6 @@ struct ReflectionView: View {
         id: "dosha-\(constitution.title)-\(around.rawValue)",
         text: "As \(constitution.title), you've felt most at ease in \(around.name) hours, \(meeting).",
         color: around.color,
-        woven: "As \(constitution.title), you've often felt most at ease in \(around.name) hours.",
         evidence: best.value.sorted { $0.date > $1.date }))
     }
     return insights
@@ -531,31 +538,6 @@ struct ReflectionView: View {
     patternInsights().filter { patternResponses[$0.id] != false }
   }
 
-  /// Any further patterns wait behind a quiet "More patterns" link beneath the summary.
-  @ViewBuilder
-  private var patternsSection: some View {
-    let more = Array(visibleInsights.dropFirst())
-    if !more.isEmpty {
-      VStack(alignment: .leading, spacing: 12) {
-        Button {
-          withAnimation(.easeInOut(duration: 0.4)) { showsMorePatterns.toggle() }
-        } label: {
-          HStack(spacing: 6) {
-            dottedText(showsMorePatterns ? "Fewer patterns" : (more.count == 1 ? "1 more pattern" : "\(more.count) more patterns"))
-            Image(systemName: showsMorePatterns ? "chevron.up" : "chevron.down")
-              .font(.system(size: 10, weight: .medium))
-              .foregroundStyle(Palette.ink.opacity(0.4))
-          }
-        }
-        .buttonStyle(.plain)
-        if showsMorePatterns {
-          insightPager(more)
-            .transition(.opacity)
-        }
-      }
-    }
-  }
-
   /// The patterns one at a time: swipe left or right to move between them. Small dots at the
   /// bottom right show how many there are.
   private func insightPager(_ insights: [Insight]) -> some View {
@@ -564,6 +546,7 @@ struct ReflectionView: View {
       withAnimation(.easeInOut(duration: 0.4)) {
         insightDirection = step
         insightPage = (index + step + insights.count) % insights.count
+        openEvidence = nil
       }
     }
     return VStack(alignment: .trailing, spacing: 6) {
@@ -589,7 +572,8 @@ struct ReflectionView: View {
     }
     .clipped()
     .contentShape(.rect)
-    .gesture(
+    // The swipe wins over a pattern's tap, so a sideways drag always moves to the next pattern.
+    .highPriorityGesture(
       DragGesture(minimumDistance: 20)
         .onEnded { value in
           guard insights.count > 1, abs(value.translation.width) > abs(value.translation.height) else { return }
@@ -601,7 +585,7 @@ struct ReflectionView: View {
 
   /// One pattern in the pager.
   private func insightCard(_ insight: Insight) -> some View {
-    insightBlock(insight, text: insight.text, isLead: false)
+    insightBlock(insight, text: insight.text, isLead: true)
   }
 
   /// A pattern's words with its answers always in view. Tap the words to see the days behind it.
@@ -741,11 +725,9 @@ struct ReflectionView: View {
   /// feelings and words themselves live in the view below.
   @ViewBuilder
   private var levelSummary: some View {
-    let calendar = Calendar.current
     let season = Season.at(.now)
     let span = summarySpan()
-    let entries = store.entries.filter { span.contains($0.date) }.sorted { $0.date < $1.date }
-    let notes = store.notes.filter { span.contains($0.date) }
+    let entries = store.entries.filter { span.contains($0.date) }
     let (title, subtitle) = summaryTitles()
     VStack(alignment: .leading, spacing: 14) {
         // The page's gentle lead: the time in view, with its dosha or dates beside it.
@@ -768,20 +750,15 @@ struct ReflectionView: View {
             }
           }
         }
-        if entries.isEmpty {
-          Text(zoom == .days ? "Nothing noticed yet today." : "Nothing noticed yet.")
+        // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
+        let insights = visibleInsights
+        if insights.isEmpty {
+          Text(entries.isEmpty ? (zoom == .days ? "Nothing noticed yet today." : "Nothing noticed yet.")
+                               : "Patterns will appear here as your check-ins gather.")
             .font(.fraunces(16, .italic, relativeTo: .callout))
             .foregroundStyle(Palette.softInk)
         } else {
-        Text(Self.observation(entries, singleDay: zoom == .days))
-          .font(.fraunces(16, .italic, relativeTo: .callout))
-          .foregroundStyle(Palette.ink.opacity(0.85))
-          .lineSpacing(4)
-          .fixedSize(horizontal: false, vertical: true)
-        }
-        // The strongest pattern, woven into the summary as its second thought.
-        if let lead = visibleInsights.first {
-          insightBlock(lead, text: lead.woven, isLead: true)
+          insightPager(insights)
         }
       }
       .padding(.top, 18)
@@ -1029,7 +1006,6 @@ struct ReflectionView: View {
           // What you've noticed: the summary and its patterns, held in one soft wash.
           VStack(alignment: .leading, spacing: 14) {
             levelSummary
-            patternsSection
           }
           .padding(.bottom, 10)
           .background { seasonGlow }
