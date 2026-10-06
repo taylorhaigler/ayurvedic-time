@@ -88,8 +88,8 @@ struct TodayView: View {
           .offset(y: hasArrived ? 0 : 8)
         }
         .padding(.horizontal, 26)
-        // The check-in rests just above the menu bar.
-        .padding(.bottom, 4)
+        // The check-in rests a little above the menu bar.
+        .padding(.bottom, 28)
         // At least a screen tall, so the check-in can sit at the bottom.
         .frame(minHeight: screen.size.height, alignment: .top)
       }
