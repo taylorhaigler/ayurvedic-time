@@ -23,6 +23,7 @@ struct AppRoot: View {
   @State private var skyObstacles: [CGRect] = []
   @State private var learning: LearnTopic?
   @State private var isAskingQuestion = false
+  @State private var isReflecting = false
 
   @Environment(TuningSettings.self) private var settings
 
@@ -48,7 +49,7 @@ struct AppRoot: View {
       case .today:
         TodayView(
           onDiscover: { tab = .dosha },
-          onReflect: { tab = .reflection },
+          onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } },
           onSettings: { isShowingSettings = true },
           onExplore: {
             tab = .dosha
@@ -118,6 +119,15 @@ struct AppRoot: View {
             path = [.evaluation(resuming: evaluationStore.saved)]
           },
           onClose: { withAnimation(.easeIn(duration: 0.25)) { isAskingQuestion = false } }
+        )
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+      }
+      // And today's reflection.
+      if isReflecting {
+        ReflectionOverlay(
+          phase: currentPhase,
+          ink: currentPhase.ink.mix(with: Palette.ink, by: 0.4),
+          onClose: { withAnimation(.easeIn(duration: 0.25)) { isReflecting = false } }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
       }
@@ -246,6 +256,12 @@ struct ReflectionView: View {
                   Text([DayPhase(rawValue: entry.phase)?.name, Season(rawValue: entry.season)?.name].compactMap { $0 }.joined(separator: " · "))
                     .font(.manrope(13, relativeTo: .footnote))
                     .foregroundStyle(Palette.softInk)
+                  if let note = entry.note {
+                    Text(note)
+                      .font(.fraunces(15, .italic, relativeTo: .callout))
+                      .foregroundStyle(Palette.ink.opacity(0.8))
+                      .padding(.top, 4)
+                  }
                 }
                 Spacer()
                 Text(entry.date, format: .dateTime.day().month(.abbreviated))

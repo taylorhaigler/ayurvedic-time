@@ -349,18 +349,20 @@ struct EnergyCheckIn: View {
           .foregroundStyle(ink.opacity(0.9))
         Spacer()
         if isSettled, let chosen {
+          // The chosen feeling rests as a small glowing orb, its word at the centre.
           Button {
             withAnimation(.easeInOut(duration: 0.5)) { isSettled = false }
           } label: {
-            HStack(spacing: 6) {
-              Circle().fill(chosen.color).frame(width: 12, height: 12).blur(radius: 1.5)
+            ZStack {
+              BreathingOrb(color: chosen.color, seed: 1)
+                .frame(width: 72, height: 72)
               Text(chosen.rawValue)
+                .font(TodayType.detail)
+                .foregroundStyle(ink)
+                .fixedSize()
             }
-            .font(TodayType.detail)
-            .foregroundStyle(ink)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(chosen.color.opacity(0.35), in: .capsule)
+            .frame(width: 72, height: 72)
+            .contentShape(.circle)
           }
           .buttonStyle(.plain)
           .accessibilityLabel("Feeling \(chosen.rawValue). Change")

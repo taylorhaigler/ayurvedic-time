@@ -33,6 +33,8 @@ struct EnergyEntry: Codable, Identifiable, Hashable {
   var energy: Energy
   var phase: Int
   var season: Int
+  /// A few words kept with the check-in, if the person chose to reflect.
+  var note: String?
 }
 
 /// Remembers the person's dosha and their energy check-ins, on the device only.
@@ -78,8 +80,22 @@ final class ReflectionStore {
 
   /// Records today's energy, replacing an earlier choice from the same day.
   func record(_ energy: Energy, phase: DayPhase, season: Season) {
+    // A reflection already kept today stays with the new choice.
+    let note = today?.note
     entries.removeAll { Calendar.current.isDateInToday($0.date) }
-    entries.append(EnergyEntry(date: .now, energy: energy, phase: phase.rawValue, season: season.rawValue))
+    entries.append(EnergyEntry(date: .now, energy: energy, phase: phase.rawValue, season: season.rawValue, note: note))
+    saveEntries()
+  }
+
+  /// Keeps a few words with today's check-in; empty words clear it.
+  func keep(reflection: String) {
+    guard let index = entries.lastIndex(where: { Calendar.current.isDateInToday($0.date) }) else { return }
+    let trimmed = reflection.trimmingCharacters(in: .whitespacesAndNewlines)
+    entries[index].note = trimmed.isEmpty ? nil : trimmed
+    saveEntries()
+  }
+
+  private func saveEntries() {
     if let data = try? JSONEncoder().encode(entries) {
       UserDefaults.standard.set(data, forKey: Key.entries)
     }
