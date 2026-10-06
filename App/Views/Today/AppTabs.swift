@@ -25,6 +25,7 @@ struct AppRoot: View {
   @State private var isAskingQuestion = false
   @State private var isReflecting = false
   @State private var isShowingClock = false
+  @State private var clockMode: ClockMode = .day
 
   @Environment(TuningSettings.self) private var settings
 
@@ -68,7 +69,10 @@ struct AppRoot: View {
           },
           learning: $learning,
           onOpenQuestion: { withAnimation(.easeOut(duration: 0.3)) { isAskingQuestion = true } },
-          onOpenClock: { withAnimation(.easeOut(duration: 0.3)) { isShowingClock = true } }
+          onOpenClock: {
+            clockMode = .day
+            withAnimation(.easeOut(duration: 0.3)) { isShowingClock = true }
+          }
         )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
@@ -104,6 +108,13 @@ struct AppRoot: View {
             tab = .dosha
             path = reflections.constitution.map { [.explore($0)] } ?? []
           }),
+          onOpenClock: {
+            if case .season = topic { clockMode = .year } else { clockMode = .day }
+            withAnimation(.easeInOut(duration: 0.3)) {
+              learning = nil
+              isShowingClock = true
+            }
+          },
           onClose: { withAnimation(.easeIn(duration: 0.25)) { learning = nil } }
         )
         .id(topic.id)
@@ -137,6 +148,7 @@ struct AppRoot: View {
           season: currentSeason,
           hour: currentHour,
           constitution: reflections.constitution,
+          startingMode: clockMode,
           onClose: { withAnimation(.easeIn(duration: 0.25)) { isShowingClock = false } }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))

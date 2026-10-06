@@ -51,6 +51,11 @@ extension Dosha {
   }
 }
 
+/// The clock's two views: the day's hours, or the year's seasons.
+enum ClockMode {
+  case day, year
+}
+
 /// A part of the clock that can be tapped to learn about it.
 enum ClockPart: Hashable {
   case dosha(Dosha)
@@ -65,14 +70,19 @@ struct ClockOverlay: View {
   var season: Season
   var hour: Double
   var constitution: Constitution?
+  /// Which view opens first: the day from a time pop-up, the year from a season pop-up.
+  var startingMode: ClockMode = .day
   var onClose: () -> Void
 
+  @State private var mode: ClockMode?
   @State private var selected: ClockPart?
   @State private var depth = 0
 
+  private var currentMode: ClockMode { mode ?? startingMode }
+
   /// The dosha of this exact hour, as the clock's hands show it.
   private var now: Dosha { Dosha.at(hour: hour) }
-  private var shown: ClockPart { selected ?? .dosha(now) }
+  private var shown: ClockPart { selected ?? (currentMode == .day ? .dosha(now) : .season(season)) }
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.45) }
 
   /// Where today falls around the year, in months from January (0) to December (12). When a season
@@ -100,8 +110,11 @@ struct ClockOverlay: View {
   private var layers: [String] {
     var layers: [String] = []
     // First, that a dosha's time comes round twice a day.
-    if case .dosha(let dosha) = shown {
+    switch shown {
+    case .dosha(let dosha):
       layers.append("\(dosha.name) time comes twice a day: \(dosha.hours(atNight: false)), and again \(dosha.hours(atNight: true)).")
+    case .season(let item):
+      layers.append(item.inYou)
     }
     layers += [
       "Each day moves through the doshas twice: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night.",
@@ -127,13 +140,13 @@ struct ClockOverlay: View {
             Text("Āyurvedic clock")
               .font(.fraunces(22, .medium, relativeTo: .title2))
               .foregroundStyle(ink)
-            // Where you are, plainly: the time and its dosha, the season and its dosha.
-            (Text("\(phase.name) · ")
-              + Text("\(now.name) time").foregroundStyle(now.deepColor)
-              + Text(" · \(season.name), ")
-              + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
-              .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.65))
+            // Where you are, plainly, and the switch between views: the day's part, or the season.
+            HStack(spacing: 6) {
+              modeLink(.day, Text("\(phase.name) · ") + Text("\(now.name) time").foregroundStyle(now.deepColor))
+              Text("·").foregroundStyle(ink.opacity(0.4))
+              modeLink(.year, Text("\(season.name), ") + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
+            }
+            .font(TodayType.detail)
           }
           Spacer()
           Button("Close", systemImage: "xmark", action: onClose)
@@ -144,10 +157,19 @@ struct ClockOverlay: View {
             .contentShape(.rect)
         }
 
-        ClockFace(hour: hour, yearPosition: yearPosition, season: season, now: now, selected: shown, ink: ink) { part in
-          withAnimation(.easeInOut(duration: 0.4)) { selected = part }
+        Group {
+          if currentMode == .day {
+            ClockFace(hour: hour, now: now, selected: shown, ink: ink) { part in
+              withAnimation(.easeInOut(duration: 0.4)) { selected = part }
+            }
+          } else {
+            YearFace(yearPosition: yearPosition, season: season, selected: shown, ink: ink) { part in
+              withAnimation(.easeInOut(duration: 0.4)) { selected = part }
+            }
+          }
         }
-        .frame(height: 280)
+        .transition(.opacity)
+        .frame(height: 270)
         .frame(maxWidth: .infinity)
 
         detail
@@ -200,6 +222,34 @@ struct ClockOverlay: View {
     }
   }
 
+  /// One half of the summary line, which also switches the clock's view. The view in use is
+  /// underlined; the other is softer, with a dotted line inviting a tap.
+  private func modeLink(_ target: ClockMode, _ label: Text) -> some View {
+    let isOn = currentMode == target
+    return Button {
+      withAnimation(.easeInOut(duration: 0.5)) {
+        mode = target
+        selected = nil
+        depth = 0
+      }
+    } label: {
+      label
+        .foregroundStyle(ink.opacity(isOn ? 0.75 : 0.5))
+        .opacity(isOn ? 1 : 0.75)
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(ink.opacity(isOn ? 0.55 : 0.35))
+        }
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(target == .day ? "Day" : "Year")
+    .accessibilityAddTraits(isOn ? .isSelected : [])
+  }
+
   /// About the tapped part: a dosha's hours and how they feel, or why a season carries its dosha.
   @ViewBuilder
   private var detail: some View {
@@ -244,9 +294,6 @@ struct ClockOverlay: View {
 /// a ring of the seasons. A small sun or moon marks now, with a mark for today on the season ring.
 struct ClockFace: View {
   var hour: Double
-  /// Where today falls around the year, in months from January.
-  var yearPosition: Double
-  var season: Season
   var now: Dosha
   var selected: ClockPart
   var ink: Color
@@ -255,11 +302,6 @@ struct ClockFace: View {
   /// An hour of the day as an angle on screen: noon at the top, midnight at the bottom.
   private static func angle(hour: Double) -> Angle {
     .degrees(hour / 24 * 360 + 90)
-  }
-
-  /// The season ring puts midsummer at the top and midwinter at the bottom.
-  private static func angle(month: Double) -> Angle {
-    .degrees((month - 6.5) / 12 * 360 - 90)
   }
 
   private static func point(_ angle: Angle, _ radius: CGFloat, _ center: CGPoint) -> CGPoint {
@@ -271,11 +313,6 @@ struct ClockFace: View {
     let degrees = (angle.degrees.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
     return angle + .degrees(degrees > 0 && degrees < 180 ? -90 : 90)
   }
-
-  /// Each season's span on the ring, in months from January.
-  private static let seasons: [(Season, Double, Double)] = [
-    (.spring, 2, 5), (.summer, 5, 8), (.autumn, 8, 11), (.winter, 11, 14),
-  ]
 
   /// The parts of the day, in hours: morning from 4, afternoon from noon, evening from 5.
   private static let parts: [(String, Double, Double)] = [
@@ -293,15 +330,11 @@ struct ClockFace: View {
     GeometryReader { proxy in
       let size = min(proxy.size.width, proxy.size.height)
       let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-      let seasonRadius = size * 0.455
-      let seasonWidth = size * 0.075
-      let face = size * 0.39
+      let face = size * 0.48
       let band = face * 0.8
       let inner = face * 0.26
 
       ZStack {
-        seasonRing(center: center, radius: seasonRadius, width: seasonWidth)
-
         // The dial.
         Circle()
           .fill(Color.white.opacity(0.55))
@@ -367,13 +400,7 @@ struct ClockFace: View {
         var degrees = atan2(dy, dx) * 180 / .pi
         if degrees < 0 { degrees += 360 }
         if distance > face + 2 {
-          // The season ring: midsummer at the top. Clockwise from the top, as months.
-          var fromTop = degrees + 90
-          if fromTop >= 360 { fromTop -= 360 }
-          var month = fromTop / 30 + 6.5
-          if month >= 12 { month -= 12 }
-          let item = Self.seasons.first { month >= $0.1 && month < $0.2 || month + 12 >= $0.1 && month + 12 < $0.2 }?.0 ?? .winter
-          onSelect(.season(item))
+          return
         } else if distance > inner * 0.5 {
           // Back to an hour of the day, then its dosha.
           var tapped = (degrees - 90) / 360 * 24
@@ -383,41 +410,117 @@ struct ClockFace: View {
       }
     }
     .accessibilityElement()
-    .accessibilityLabel("The Ayurvedic day. Now is \(now.name) time, in \(season.name), \(season.dosha.name) season.")
+    .accessibilityLabel("The Ayurvedic day. Now is \(now.name) time.")
+  }
+}
+
+/// The year as a dial: midsummer at the top and midwinter at the bottom, each season washed in its
+/// dosha's colour, the months around the edge, and a small sun marking today. Tap a season to learn
+/// about it.
+struct YearFace: View {
+  /// Where today falls around the year, in months from January.
+  var yearPosition: Double
+  var season: Season
+  var selected: ClockPart
+  var ink: Color
+  var onSelect: (ClockPart) -> Void
+
+  private static func angle(month: Double) -> Angle {
+    .degrees((month - 6.5) / 12 * 360 - 90)
   }
 
-  /// The four seasons as arcs around the dial, each in its dosha's colour, with today's marked.
-  private func seasonRing(center: CGPoint, radius: CGFloat, width: CGFloat) -> some View {
-    ZStack {
-      ForEach(Self.seasons, id: \.0) { item, from, to in
-        let isNow = item == season
-        let isSelected = selected == .season(item)
-        Path { path in
-          path.addArc(center: center, radius: radius, startAngle: Self.angle(month: from) + .degrees(1.5),
-                      endAngle: Self.angle(month: to) - .degrees(1.5), clockwise: false)
+  private static func point(_ angle: Angle, _ radius: CGFloat, _ center: CGPoint) -> CGPoint {
+    CGPoint(x: center.x + radius * cos(angle.radians), y: center.y + radius * sin(angle.radians))
+  }
+
+  private static let seasons: [(Season, Double, Double)] = [
+    (.spring, 2, 5), (.summer, 5, 8), (.autumn, 8, 11), (.winter, 11, 14),
+  ]
+
+  private static let months = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = min(proxy.size.width, proxy.size.height)
+      let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
+      let face = size * 0.48
+      let band = face * 0.8
+      let inner = face * 0.22
+
+      ZStack {
+        Circle()
+          .fill(Color.white.opacity(0.55))
+          .frame(width: face * 2, height: face * 2)
+          .position(center)
+        Circle()
+          .stroke(ink.opacity(0.3), lineWidth: 1)
+          .frame(width: face * 2, height: face * 2)
+          .position(center)
+
+        // Each season, washed in its dosha's colour: today's stronger, the tapped one strongest.
+        ForEach(Self.seasons, id: \.0) { item, from, to in
+          let isNow = item == season
+          let isSelected = selected == .season(item)
+          Wedge(start: Self.angle(month: from), sweep: .degrees(90), inner: inner, outer: band)
+            .fill(item.dosha.color.opacity(isSelected ? 0.75 : isNow ? 0.6 : 0.25))
+          let middle = Self.angle(month: (from + to) / 2)
+          VStack(spacing: 1) {
+            Text(item.name)
+              .font(.fraunces(14, isNow || isSelected ? .medium : .regular, relativeTo: .footnote))
+              .foregroundStyle(ink.opacity(isNow || isSelected ? 0.9 : 0.6))
+            Text(item.dosha.name)
+              .font(.fraunces(11, .italic, relativeTo: .caption2))
+              .foregroundStyle(item.dosha.deepColor.opacity(isNow || isSelected ? 0.95 : 0.6))
+          }
+          .position(Self.point(middle, (inner + band) / 2 + 4, center))
+          Path { path in
+            path.move(to: Self.point(Self.angle(month: from), inner, center))
+            path.addLine(to: Self.point(Self.angle(month: from), face, center))
+          }
+          .stroke(ink.opacity(0.2), lineWidth: 0.8)
         }
-        .stroke(item.dosha.color.opacity(isSelected ? 0.85 : isNow ? 0.6 : 0.25), style: StrokeStyle(lineWidth: width, lineCap: .butt))
 
-        // The name follows the curve, stepping aside for today's mark.
-        let centre = (from + to) / 2
-        let nudge = isNow && abs(yearPosition - centre) < 0.9 ? (yearPosition < centre ? 0.75 : -0.75) : 0
-        let middle = Self.angle(month: centre + nudge)
-        Text(item.name)
-          .font(.manrope(10, isNow || isSelected ? .bold : .medium, relativeTo: .caption2))
-          .tracking(0.8)
-          .foregroundStyle(ink.opacity(isNow || isSelected ? 0.85 : 0.5))
-          .rotationEffect(Self.upright(middle))
-          .position(Self.point(middle, radius, center))
+        // The months around the edge.
+        ForEach(0..<12, id: \.self) { index in
+          Text(Self.months[index])
+            .font(.manrope(10, .medium, relativeTo: .caption2))
+            .foregroundStyle(ink.opacity(0.5))
+            .position(Self.point(Self.angle(month: Double(index) + 0.5), (band + face) / 2, center))
+        }
+        Circle()
+          .stroke(ink.opacity(0.15), lineWidth: 0.6)
+          .frame(width: band * 2, height: band * 2)
+          .position(center)
+
+        // Today: a faint hand out to a small sun on the edge of the seasons.
+        Path { path in
+          path.move(to: center)
+          path.addLine(to: Self.point(Self.angle(month: yearPosition), band, center))
+        }
+        .stroke(ink.opacity(0.45), lineWidth: 1.2)
+        Circle().fill(ink.opacity(0.6)).frame(width: 5, height: 5).position(center)
+        Circle()
+          .fill(Color(red: 0.98, green: 0.86, blue: 0.55))
+          .frame(width: 14, height: 14)
+          .overlay(Circle().stroke(Color.white, lineWidth: 1.2))
+          .shadow(color: Color.orange.opacity(0.6), radius: 5)
+          .position(Self.point(Self.angle(month: yearPosition), band, center))
       }
-
-      // Today: a small glowing mark on the season ring.
-      Circle()
-        .fill(Color(red: 0.98, green: 0.86, blue: 0.55))
-        .frame(width: width * 0.7, height: width * 0.7)
-        .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
-        .shadow(color: Color.orange.opacity(0.5), radius: 4)
-        .position(Self.point(Self.angle(month: yearPosition), radius, center))
+      .contentShape(.rect)
+      .onTapGesture { location in
+        let dx = location.x - center.x
+        let dy = location.y - center.y
+        guard hypot(dx, dy) > inner * 0.5, hypot(dx, dy) < face + 4 else { return }
+        var fromTop = atan2(dy, dx) * 180 / .pi + 90
+        if fromTop < 0 { fromTop += 360 }
+        var month = fromTop / 30 + 6.5
+        if month >= 12 { month -= 12 }
+        let item = Self.seasons.first { month >= $0.1 && month < $0.2 || month + 12 >= $0.1 && month + 12 < $0.2 }?.0 ?? .winter
+        onSelect(.season(item))
+      }
     }
+    .accessibilityElement()
+    .accessibilityLabel("The Ayurvedic year. Now is \(season.name), \(season.dosha.name) season.")
   }
 }
 

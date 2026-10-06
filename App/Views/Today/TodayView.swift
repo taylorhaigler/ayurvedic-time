@@ -154,7 +154,7 @@ struct TodayView: View {
   // MARK: With a dosha
 
   /// One small line tying you to the hour, then the single invitation.
-  /// One quiet sentence beneath the hour: "A Kapha sunset in Vata season". The two dosha words
+  /// One quiet sentence beneath the hour: "Kapha morning in Vata season". The two dosha words
   /// are softly tinted in their own colours and open their pop-ups. Your own dosha shows as a small orb.
   private var momentLine: some View {
     HStack(spacing: 4) {
@@ -167,7 +167,6 @@ struct TodayView: View {
         .padding(.trailing, 2)
         .accessibilityLabel("Your dosha: \(constitution.title)")
       }
-      Text("A")
       doshaWord(Dosha.at(hour: hour), topic: .time(phase, Dosha.at(hour: hour)))
       Text("\(phase.name.lowercased()) in")
       doshaWord(season.dosha, topic: .season(season))

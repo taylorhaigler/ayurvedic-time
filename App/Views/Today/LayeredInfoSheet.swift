@@ -117,6 +117,8 @@ struct LearnOverlay: View {
   var topic: LearnTopic
   var constitution: Constitution?
   var link: (title: String, action: () -> Void)
+  /// Opens the Āyurvedic clock, on the day for a time or the year for a season.
+  var onOpenClock: () -> Void = {}
   var onClose: () -> Void
 
   @State private var depth = 0
@@ -198,6 +200,27 @@ struct LearnOverlay: View {
           .buttonStyle(.plain)
           .transition(.opacity)
         }
+
+        // Always within reach: the whole cycle on the Āyurvedic clock.
+        Button(action: onOpenClock) {
+          HStack(spacing: 8) {
+            Image(systemName: "circle.dotted")
+              .font(.system(size: 13, weight: .light))
+            Text("See it on the Āyurvedic clock")
+              .font(.fraunces(15, .italic, relativeTo: .callout))
+              .overlay(alignment: .bottom) {
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                  .frame(height: 1)
+                  .offset(y: 3)
+                  .opacity(0.6)
+              }
+          }
+          .foregroundStyle(ink.opacity(0.7))
+          .frame(minHeight: 32)
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
       }
       .padding(24)
       .frame(maxWidth: 360)
