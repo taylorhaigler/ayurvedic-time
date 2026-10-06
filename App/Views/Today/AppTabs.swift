@@ -290,10 +290,10 @@ struct ReflectionView: View {
 
     var name: String {
       switch self {
-      case .days: "Days"
-      case .weeks: "Weeks"
-      case .months: "Months"
-      case .seasons: "Seasons"
+      case .days: "Day"
+      case .weeks: "Week"
+      case .months: "Month"
+      case .seasons: "Season"
       case .year: "Year"
       }
     }
@@ -387,11 +387,6 @@ struct ReflectionView: View {
             Text("Feeling \(entry.energy.rawValue) · \(Self.dayLabel(day)), \(DayPhase(rawValue: entry.phase)?.name.lowercased() ?? "")")
               .font(.manrope(13, .medium, relativeTo: .footnote))
               .foregroundStyle(Palette.ink.opacity(0.7))
-            if words.isEmpty {
-              Text("No words kept that day.")
-                .font(.fraunces(15, .italic, relativeTo: .callout))
-                .foregroundStyle(Palette.softInk)
-            }
             ForEach(words) { note in
               Button { onRevisit(note) } label: {
                 Text("“\(note.text)”")
@@ -602,14 +597,16 @@ struct ReflectionView: View {
             .foregroundStyle(Palette.softInk)
             .lineSpacing(4)
         } else {
+          // The season we're in leads the page, above the levels of time.
+          if let current = seasonGroups.first { seasonSummary(current) }
           zoomPicker
           Group {
             switch zoom {
             case .days:
-              // Days gather into seasons, newest first, each opening with a gentle look back.
+              // Days gather into seasons, newest first; earlier seasons open with their own look back.
               VStack(spacing: 0) {
-                ForEach(seasonGroups, id: \.first) { group in
-                  seasonSummary(group)
+                ForEach(Array(seasonGroups.enumerated()), id: \.element.first) { index, group in
+                  if index > 0 { seasonSummary(group) }
                   ForEach(group, id: \.self) { day in
                     dayCard(day)
                   }
@@ -619,7 +616,13 @@ struct ReflectionView: View {
             case .months: monthsView
             case .seasons:
               VStack(spacing: 8) {
-                ForEach(seasonGroups, id: \.first) { group in seasonSummary(group) }
+                if seasonGroups.count < 2 {
+                  Text("Earlier seasons will gather here as the year turns.")
+                    .font(.fraunces(15, .italic, relativeTo: .callout))
+                    .foregroundStyle(Palette.softInk)
+                    .padding(.top, 8)
+                }
+                ForEach(seasonGroups.dropFirst(), id: \.first) { group in seasonSummary(group) }
               }
             case .year: yearView
             }
@@ -650,7 +653,7 @@ struct ReflectionView: View {
 
   // MARK: Levels of time
 
-  /// Days · Weeks · Months · Seasons · Year, the level in view underlined. Pinch moves between them too.
+  /// Day · Week · Month · Season · Year, the level in view underlined. Pinch moves between them too.
   private var zoomPicker: some View {
     HStack(spacing: 14) {
       ForEach(Zoom.allCases, id: \.self) { level in
