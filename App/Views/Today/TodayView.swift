@@ -88,11 +88,14 @@ struct TodayView: View {
           .offset(y: hasArrived ? 0 : 8)
         }
         .padding(.horizontal, 26)
-        .padding(.bottom, 28)
+        // The check-in rests just above the menu bar.
+        .padding(.bottom, 4)
         // At least a screen tall, so the check-in can sit at the bottom.
         .frame(minHeight: screen.size.height, alignment: .top)
       }
       .scrollBounceBehavior(.basedOnSize)
+      // Let soft glows spill past the scroll edge rather than being cut off.
+      .scrollClipDisabled()
     }
     .overlay(alignment: .topTrailing) {
       // Testing tools: preview any dosha, time of day or season.
@@ -342,7 +345,8 @@ struct EnergyCheckIn: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    // Once settled, the Reflect line sits close beneath the question.
+    VStack(alignment: .leading, spacing: isSettled && !isNoting ? 2 : 18) {
       HStack(alignment: .center) {
         Text("How are you feeling?")
           .font(TodayType.question)
@@ -367,8 +371,9 @@ struct EnergyCheckIn: View {
                 .foregroundStyle(ink)
                 .fixedSize()
             }
-            .frame(width: 72, height: 72)
-            .contentShape(.circle)
+            // The glow spills beyond a slim row, so Reflect can sit close beneath.
+            .frame(width: 72, height: 34)
+            .contentShape(.rect)
           }
           .buttonStyle(.plain)
           .accessibilityLabel("Feeling \(chosen.rawValue). Change")

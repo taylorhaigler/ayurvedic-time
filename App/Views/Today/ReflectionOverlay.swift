@@ -17,14 +17,9 @@ extension DayPhase {
   /// The question for reflecting again, once some words are already kept today.
   var followUpPrompt: String {
     switch self {
-    case .dawn: "How is the day beginning to open?"
-    case .sunrise: "How is the light finding you now?"
-    case .morning: "How is the morning unfolding?"
-    case .midday: "How has the day moved since?"
-    case .afternoon: "How has the day moved since?"
-    case .sunset: "What's shifting as the light fades?"
-    case .evening: "What's settling as the day ends?"
-    case .night: "What's still with you tonight?"
+    case .dawn, .sunrise, .morning: "How is the morning unfolding?"
+    case .midday, .afternoon: "How has the day moved since?"
+    case .sunset, .evening, .night: "What's settling as the day ends?"
     }
   }
 }
