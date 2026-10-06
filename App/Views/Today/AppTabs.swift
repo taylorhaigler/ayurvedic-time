@@ -559,13 +559,14 @@ struct ReflectionView: View {
     let answer = patternResponses[insight.id]
     let isAnswering = answeringInsight == insight.id
     return HStack(alignment: .top, spacing: 12) {
-      LivingOrb(color: insight.color, size: 10, isOpen: false, seed: Double(insight.id.count))
-        .frame(width: 16, height: 16)
-        .padding(.top, 3)
+      LivingOrb(color: insight.color, size: 9, isOpen: false, seed: Double(insight.id.count))
+        .frame(width: 14, height: 14)
+        .padding(.top, 2)
       VStack(alignment: .leading, spacing: 10) {
+        // Quieter than the summary's italic voice: a small sans note.
         Text(insight.text)
-          .font(.fraunces(16, relativeTo: .callout))
-          .foregroundStyle(Palette.ink.opacity(0.85))
+          .font(.manrope(14, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink.opacity(0.7))
           .lineSpacing(4)
           .fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 16) {
@@ -693,8 +694,15 @@ struct ReflectionView: View {
         // Patterns that have repeated over time, each one to agree with or set aside.
         let insights = patternInsights().filter { patternResponses[$0.id] != false }
         if !insights.isEmpty {
-          insightPager(insights)
-            .padding(.top, 4)
+          // A different kind of noticing from the sentence above: the longer view.
+          VStack(alignment: .leading, spacing: 8) {
+            Text("Patterns noticed over time")
+              .font(.manrope(11, .semibold, relativeTo: .caption))
+              .tracking(0.6)
+              .foregroundStyle(Palette.ink.opacity(0.45))
+            insightPager(insights)
+          }
+          .padding(.top, 6)
         }
       }
       .padding(.top, 18)
