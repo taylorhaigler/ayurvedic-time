@@ -77,6 +77,8 @@ struct ClockOverlay: View {
   @State private var mode: ClockMode?
   @State private var selected: ClockPart?
   @State private var depth = 0
+  /// Whether "How this meets you" is open beneath the tapped part.
+  @State private var isShowingPersonal = false
 
   private var currentMode: ClockMode { mode ?? startingMode }
 
@@ -160,45 +162,58 @@ struct ClockOverlay: View {
         Group {
           if currentMode == .day {
             ClockFace(hour: hour, now: now, selected: shown, ink: ink) { part in
-              withAnimation(.easeInOut(duration: 0.4)) { selected = part }
+              withAnimation(.easeInOut(duration: 0.4)) {
+                selected = part
+                isShowingPersonal = false
+              }
             }
           } else {
             YearFace(yearPosition: yearPosition, season: season, selected: shown, ink: ink) { part in
-              withAnimation(.easeInOut(duration: 0.4)) { selected = part }
+              withAnimation(.easeInOut(duration: 0.4)) {
+                selected = part
+                isShowingPersonal = false
+              }
             }
           }
         }
         .transition(.opacity)
-        .frame(height: 270)
+        .frame(height: 250)
         .frame(maxWidth: .infinity)
 
-        detail
-          .id(shown)
-          .transition(.opacity)
+        // Everything about the tapped part scrolls within the card, so it never outgrows the screen.
+        ScrollView {
+          VStack(alignment: .leading, spacing: 14) {
+            detail
+              .id(shown)
+              .transition(.opacity)
 
-        if depth > 0 {
-          ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-              ForEach(0..<min(depth, layers.count), id: \.self) { index in
-                Text(layers[index])
-                  .font(.manrope(14, relativeTo: .subheadline))
-                  .foregroundStyle(ink)
-                  .lineSpacing(4)
-                  .fixedSize(horizontal: false, vertical: true)
-                  .transition(.opacity.combined(with: .offset(y: 6)))
+            personal
+
+            if depth > 0 {
+              VStack(alignment: .leading, spacing: 12) {
+                ForEach(0..<min(depth, layers.count), id: \.self) { index in
+                  Text(layers[index])
+                    .font(.manrope(14, relativeTo: .subheadline))
+                    .foregroundStyle(ink)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity.combined(with: .offset(y: 6)))
+                }
               }
+              .padding(.leading, 14)
+              .overlay(alignment: .leading) {
+                Capsule().fill(Palette.sand).frame(width: 2)
+              }
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .transition(.opacity)
             }
-            .padding(.leading, 14)
-            .overlay(alignment: .leading) {
-              Capsule().fill(Palette.sand).frame(width: 2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
           }
-          .scrollBounceBehavior(.basedOnSize)
-          .frame(maxHeight: 150)
-          .fixedSize(horizontal: false, vertical: true)
-          .transition(.opacity)
+          .padding(.bottom, 6)
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 230)
+        .fixedSize(horizontal: false, vertical: true)
 
         if depth < layers.count {
           Button {
@@ -231,6 +246,7 @@ struct ClockOverlay: View {
         mode = target
         selected = nil
         depth = 0
+        isShowingPersonal = false
       }
     } label: {
       label
@@ -248,6 +264,62 @@ struct ClockOverlay: View {
     .buttonStyle(.plain)
     .accessibilityLabel(target == .day ? "Day" : "Year")
     .accessibilityAddTraits(isOn ? .isSelected : [])
+  }
+
+  /// How the tapped hours or season meet the person's own dosha (or doshas), opened on request.
+  /// Before the evaluation, a quiet note that this becomes personal once the dosha is known.
+  @ViewBuilder
+  private var personal: some View {
+    let around: Dosha = { if case .dosha(let d) = shown { return d } else if case .season(let item) = shown { return item.dosha } else { return now } }()
+    let when: String = { if case .season = shown { return "this season" } else { return "these hours" } }()
+    if let doshas = constitution?.dominant, !doshas.isEmpty {
+      VStack(alignment: .leading, spacing: 10) {
+        Button {
+          withAnimation(.easeInOut(duration: 0.4)) { isShowingPersonal.toggle() }
+        } label: {
+          HStack(spacing: 8) {
+            HStack(spacing: -5) {
+              ForEach(doshas) { dosha in
+                Circle().fill(dosha.color).frame(width: 13, height: 13).blur(radius: 2)
+              }
+            }
+            Text(doshas.count > 1 ? "How this meets your doshas" : "How this meets your \(doshas[0].name)")
+              .font(.fraunces(15, .italic, relativeTo: .callout))
+              .foregroundStyle(ink.opacity(0.75))
+              .overlay(alignment: .bottom) {
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                  .frame(height: 1)
+                  .offset(y: 3)
+                  .foregroundStyle(ink.opacity(0.4))
+              }
+            Image(systemName: isShowingPersonal ? "chevron.up" : "chevron.down")
+              .font(.system(size: 10, weight: .medium))
+              .foregroundStyle(ink.opacity(0.45))
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+
+        if isShowingPersonal {
+          Text(doshas.map { LearnTopic.meeting(around, with: $0, during: when) }.joined(separator: "\n\n"))
+            .font(.manrope(14, relativeTo: .subheadline))
+            .foregroundStyle(ink)
+            .lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 14)
+            .overlay(alignment: .leading) {
+              Capsule().fill(doshas[0].color.opacity(0.8)).frame(width: 2)
+            }
+            .transition(.opacity.combined(with: .offset(y: 6)))
+        }
+      }
+    } else {
+      Text("Once you know your dosha, you can see how \(when == "this season" ? "this season meets" : "these hours meet") your own nature.")
+        .font(.fraunces(14, .italic, relativeTo: .footnote))
+        .foregroundStyle(ink.opacity(0.55))
+        .fixedSize(horizontal: false, vertical: true)
+    }
   }
 
   /// About the tapped part: a dosha's hours and how they feel, or why a season carries its dosha.
@@ -323,11 +395,14 @@ struct ClockFace: View {
   private static let skyStops: [Gradient.Stop] = [
     .init(color: Color(red: 0.55, green: 0.57, blue: 0.74), location: 0),
     .init(color: Color(red: 0.70, green: 0.66, blue: 0.80), location: 4 / 24),
-    .init(color: Color(red: 0.98, green: 0.78, blue: 0.70), location: 6 / 24),
-    .init(color: Color(red: 0.99, green: 0.88, blue: 0.66), location: 9 / 24),
-    .init(color: Color(red: 1.00, green: 0.94, blue: 0.78), location: 12 / 24),
-    .init(color: Color(red: 0.99, green: 0.85, blue: 0.64), location: 15 / 24),
-    .init(color: Color(red: 0.96, green: 0.70, blue: 0.62), location: 18 / 24),
+    // Morning: soft rose and blush.
+    .init(color: Color(red: 0.97, green: 0.72, blue: 0.74), location: 6 / 24),
+    .init(color: Color(red: 0.99, green: 0.82, blue: 0.80), location: 9 / 24),
+    // Midday: bright, pale light.
+    .init(color: Color(red: 1.00, green: 0.93, blue: 0.70), location: 12 / 24),
+    // Afternoon: deep, warm amber.
+    .init(color: Color(red: 0.98, green: 0.76, blue: 0.42), location: 15 / 24),
+    .init(color: Color(red: 0.95, green: 0.62, blue: 0.48), location: 17.5 / 24),
     .init(color: Color(red: 0.76, green: 0.66, blue: 0.82), location: 20 / 24),
     .init(color: Color(red: 0.55, green: 0.57, blue: 0.74), location: 1),
   ]
