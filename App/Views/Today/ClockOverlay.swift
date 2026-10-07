@@ -188,10 +188,26 @@ struct ClockOverlay: View {
           .lineLimit(1)
           .minimumScaleFactor(0.85)
           .padding(.top, isInline ? 12 : 0)
+
+          // How this meets your dosha, close to the time or season it's about.
+          if isInline {
+            personal
+              .padding(.top, 18)
+              .padding(.bottom, 4)
+          }
         }
 
         Group {
-          if currentMode == .day {
+          if isInline {
+            // On Today, the clock is an abstract arc of light rather than a dial.
+            RhythmArc(cycle: currentMode == .day ? .day : .year,
+                      position: currentMode == .day ? hour : yearPosition, ink: ink) { part in
+              withAnimation(.easeInOut(duration: 0.4)) {
+                selected = part
+                isShowingPersonal = false
+              }
+            }
+          } else if currentMode == .day {
             ClockFace(hour: hour, now: now, yours: constitution?.dominant ?? [], dialOpacity: isInline ? 0.28 : 0.55, selected: shown, ink: ink) { part in
               withAnimation(.easeInOut(duration: 0.4)) {
                 selected = part
@@ -219,7 +235,7 @@ struct ClockOverlay: View {
               .id(shown)
               .transition(.opacity)
 
-            personal
+            if !isInline { personal }
 
             if depth > 0 {
               VStack(alignment: .leading, spacing: 16) {
@@ -898,6 +914,104 @@ private struct Wedge: Shape {
     path.addArc(center: center, radius: outer, startAngle: start, endAngle: start + sweep, clockwise: false)
     path.addArc(center: center, radius: inner, startAngle: start + sweep, endAngle: start, clockwise: true)
     path.closeSubpath()
+    return path
+  }
+}
+
+/// The day (or the year) as one soft arc of light, echoing the sun's path on Today: the dosha colours
+/// flow along it as a single blurred band, its glow fading inward as one form, the night continuing
+/// as a faint dotted line, and now marked only by a brighter bloom. Tap the arc to read about that part.
+struct RhythmArc: View {
+  enum Cycle { case day, year }
+  var cycle: Cycle
+  /// Hours from midnight for the day; months from January for the year.
+  var position: Double
+  var ink: Color
+  var onSelect: (ClockPart) -> Void
+
+  /// Noon (or midsummer) at the top, sunrise on the left and sunset on the right, as in the sky.
+  private func angle(_ value: Double) -> Angle {
+    cycle == .day ? .degrees(value / 24 * 360 + 90) : .degrees((value - 6.5) / 12 * 360 - 90)
+  }
+
+  /// The doshas round the day, each blending into the next: Kapha, Pitta, then Vata, twice over.
+  private static let doshaStops: [Gradient.Stop] = [
+    .init(color: Dosha.pitta.color, location: 0),
+    .init(color: Dosha.vata.color, location: 4 / 24),
+    .init(color: Dosha.kapha.color, location: 8 / 24),
+    .init(color: Dosha.pitta.color, location: 12 / 24),
+    .init(color: Dosha.vata.color, location: 16 / 24),
+    .init(color: Dosha.kapha.color, location: 20 / 24),
+    .init(color: Dosha.pitta.color, location: 1),
+  ]
+
+  private var stops: [Gradient.Stop] { cycle == .day ? Self.doshaStops : YearFace.seasonStops }
+  private var length: Double { cycle == .day ? 24 : 12 }
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = proxy.size
+      let radius = min(size.width, size.height) / 2 - 28
+      let center = CGPoint(x: size.width / 2, y: size.height / 2)
+      let gradient = AngularGradient(stops: stops, center: .center,
+                                     startAngle: angle(0), endAngle: angle(0) + .degrees(360))
+      // The day's light runs sunrise to sunset; the year's runs all the way round.
+      let lit = cycle == .day ? ArcShape(start: angle(6), end: angle(18), radius: radius)
+                              : ArcShape(start: angle(0), end: angle(12), radius: radius)
+      let nowAngle = angle(position)
+      let nowColor = ringColor(stops, at: position / length)
+      ZStack {
+        // One soft form: a wide, faint glow reaching inward, a blurred band, and a fine line of light.
+        lit.stroke(gradient, style: StrokeStyle(lineWidth: 70, lineCap: .round))
+          .opacity(0.18).blur(radius: 26)
+        lit.stroke(gradient, style: StrokeStyle(lineWidth: 22, lineCap: .round))
+          .opacity(0.7).blur(radius: 10)
+        lit.stroke(gradient, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+          .opacity(0.55).blur(radius: 1)
+        // The night carries on as a faint dotted line.
+        if cycle == .day {
+          ArcShape(start: angle(18), end: angle(30), radius: radius)
+            .stroke(ink.opacity(0.18), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 5]))
+        }
+        // Now: only a brighter bloom of light on the arc.
+        let point = CGPoint(x: center.x + radius * cos(nowAngle.radians), y: center.y + radius * sin(nowAngle.radians))
+        Circle().fill(nowColor).frame(width: 34, height: 34).blur(radius: 10).position(point)
+        Circle().fill(Color.white.opacity(0.7)).frame(width: 7, height: 7).blur(radius: 1.5).position(point)
+      }
+      .contentShape(.rect)
+      .onTapGesture { location in
+        let degrees = atan2(location.y - center.y, location.x - center.x) * 180 / .pi
+        if cycle == .day {
+          let hour = ((degrees - 90) / 360 * 24).truncatingRemainder(dividingBy: 24)
+          onSelect(.dosha(Dosha.at(hour: hour < 0 ? hour + 24 : hour)))
+        } else {
+          var month = (degrees + 90) / 360 * 12 + 6.5
+          month = month.truncatingRemainder(dividingBy: 12)
+          if month < 0 { month += 12 }
+          let season: Season = switch month {
+          case 2..<5: .spring
+          case 5..<8: .summer
+          case 8..<11: .autumn
+          default: .winter
+          }
+          onSelect(.season(season))
+        }
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(cycle == .day ? "The day's rhythm" : "The year's rhythm")
+  }
+}
+
+/// An open arc around the centre of its frame.
+private struct ArcShape: Shape {
+  var start: Angle
+  var end: Angle
+  var radius: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    path.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: radius, startAngle: start, endAngle: end, clockwise: false)
     return path
   }
 }
