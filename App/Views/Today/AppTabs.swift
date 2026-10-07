@@ -378,6 +378,37 @@ struct ReflectionView: View {
     }
   }
 
+  /// A small, faint arrow for moving between things: patterns, weeks or seasons.
+  private func faintArrow(_ symbol: String, label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 13, weight: .light))
+        .foregroundStyle(Palette.ink.opacity(enabled ? 0.35 : 0.12))
+        .frame(width: 32, height: 32)
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(!enabled)
+    .accessibilityLabel(label)
+  }
+
+  /// Faint arrows at either side for stepping to an earlier or later week or season.
+  @ViewBuilder
+  private var periodArrows: some View {
+    if zoom == .weeks || zoom == .seasons {
+      let isNow = zoom == .weeks
+        ? Self.weekCalendar.isDate(focus, equalTo: .now, toGranularity: .weekOfYear)
+        : Season.at(focus) == Season.at(.now) && abs(focus.timeIntervalSinceNow) < 86_400 * 100
+      HStack {
+        faintArrow("chevron.left", label: zoom == .weeks ? "Earlier week" : "Earlier season") { step(-1) }
+        Spacer()
+        faintArrow("chevron.right", label: zoom == .weeks ? "Later week" : "Later season", enabled: !isNow) { step(1) }
+      }
+      .padding(.horizontal, -8)
+      .padding(.bottom, -14)
+    }
+  }
+
   /// The levels shown: Day, Week and Season. Earlier weeks and seasons are a swipe away, so Month
   /// and Year fold into them.
   static let levels: [Zoom] = [.days, .weeks, .seasons]
@@ -672,22 +703,24 @@ struct ReflectionView: View {
     let count = visibleInsights.count
     if count > 1 {
       let index = min(insightPage, count - 1)
-      // A soft chevron to the next pattern, wrapping round after the last.
-      Button {
-        withAnimation(.easeInOut(duration: 0.5)) {
-          insightDirection = 1
-          insightPage = (index + 1) % count
-          openEvidence = nil
+      // Faint arrows to the previous and next pattern, wrapping round at either end.
+      HStack(spacing: 4) {
+        faintArrow("chevron.left", label: "Previous pattern") {
+          withAnimation(.easeInOut(duration: 0.5)) {
+            insightDirection = -1
+            insightPage = (index - 1 + count) % count
+            openEvidence = nil
+          }
         }
-      } label: {
-        Image(systemName: "chevron.right")
-          .font(.system(size: 13, weight: .regular))
-          .foregroundStyle(Palette.accent.opacity(0.75))
-          .frame(width: 32, height: 32)
-          .contentShape(.rect)
+        faintArrow("chevron.right", label: "Next pattern") {
+          withAnimation(.easeInOut(duration: 0.5)) {
+            insightDirection = 1
+            insightPage = (index + 1) % count
+            openEvidence = nil
+          }
+        }
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Next pattern")
+      .accessibilityElement(children: .contain)
       .accessibilityValue("Pattern \(index + 1) of \(count)")
     }
   }
@@ -1159,6 +1192,7 @@ struct ReflectionView: View {
           .padding(.bottom, 10)
           .id(zoom)
           .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
+          periodArrows
           Group {
             switch zoom {
             case .days:
@@ -1506,7 +1540,7 @@ struct ReflectionView: View {
           if let energy {
             (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.7))
               + Text(energy.rawValue).foregroundStyle(energy.textColor)
-              + Text(isWeek ? "" : "  ·  \(moment.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
+              )
               .font(.manrope(14, .medium, relativeTo: .footnote))
           }
           if let note = moment.note {
@@ -1623,7 +1657,7 @@ struct ReflectionView: View {
         ForEach(weekDays.filter { calendar.isDateInToday($0) || ($0 < .now && !(entries(on: $0).isEmpty && notesOn($0).isEmpty)) }, id: \.self) { day in
           // Only the chosen day opens its feelings and words; the rest show just their names.
           let isChosen = calendar.isDate(day, inSameDayAs: focus)
-          timelinePart(day.formatted(.dateTime.weekday(.wide).month(.wide).day()),
+          timelinePart(day.formatted(.dateTime.weekday(.wide)),
                        feelings: isChosen ? entries(on: day).sorted { $0.date < $1.date } : [],
                        notes: isChosen ? notesOn(day) : [],
                        isNow: calendar.isDate(day, inSameDayAs: focus), isAhead: false, isWeek: true)
