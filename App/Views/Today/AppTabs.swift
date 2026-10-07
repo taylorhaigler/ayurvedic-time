@@ -579,7 +579,7 @@ struct ReflectionView: View {
 
   /// The patterns still in play: not set aside with "Not quite".
   private var visibleInsights: [Insight] {
-    patternInsights().filter { patternResponses[$0.id] != false }
+    patternInsights()
   }
 
   /// The patterns one at a time: swipe left or right to move between them. Small dots at the
@@ -677,21 +677,9 @@ struct ReflectionView: View {
       }
 
       HStack(spacing: 16) {
-        if answer == true {
-          answerMark("checkmark", filled: true)
-            .accessibilityLabel("Feels true")
-          // Noticing a pattern can be a moment to reflect.
-          Button(action: onReflect) { dottedText("Reflect on this") }
-            .buttonStyle(.plain)
-        } else {
-          // A soft check for "feels true" and a gentle tilde for "not quite", in muted tones.
-          Button { respond(to: insight, true) } label: { answerMark("checkmark", filled: false) }
-            .buttonStyle(AnswerHintStyle(hint: "Feels true"))
-            .accessibilityLabel("Feels true")
-          Button { respond(to: insight, false) } label: { answerMark("tilde", filled: false) }
-            .buttonStyle(AnswerHintStyle(hint: "Not quite"))
-            .accessibilityLabel("Not quite")
-        }
+        // Tap the check or the tilde; the one chosen fills softly and names itself beside it.
+        answerButton(insight, feelsTrue: true, answer: answer)
+        answerButton(insight, feelsTrue: false, answer: answer)
         Spacer()
         // The dots showing which pattern this is sit on the same line.
         pagerDots
@@ -759,6 +747,25 @@ struct ReflectionView: View {
     .overlay(alignment: .leading) {
       Capsule().fill(insight.color.opacity(0.6)).frame(width: 1.5)
     }
+  }
+
+  private func answerButton(_ insight: Insight, feelsTrue: Bool, answer: Bool?) -> some View {
+    let isChosen = answer == feelsTrue
+    return Button { respond(to: insight, feelsTrue) } label: {
+      HStack(spacing: 6) {
+        answerMark(feelsTrue ? "checkmark" : "tilde", filled: isChosen)
+        if isChosen {
+          Text(feelsTrue ? "Feels true" : "Not quite")
+            .font(.manrope(12, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
+            .transition(.opacity.combined(with: .offset(x: -4)))
+        }
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(feelsTrue ? "Feels true" : "Not quite")
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 
   /// A soft mark for answering a pattern: a check or a tilde, thin and muted, with only a faint
@@ -1841,29 +1848,6 @@ struct ReflectionView: View {
     return month + day / days
   }
 
-}
-
-/// A pattern's answer mark that quietly names itself while a finger rests on it, or a pointer
-/// hovers over it: "Feels true" or "Not quite", in small grey type just above.
-private struct AnswerHintStyle: ButtonStyle {
-  var hint: String
-  @State private var isHovering = false
-
-  func makeBody(configuration: Configuration) -> some View {
-    let shows = configuration.isPressed || isHovering
-    configuration.label
-      .overlay(alignment: .top) {
-        Text(hint)
-          .font(.manrope(11, .medium, relativeTo: .caption2))
-          .foregroundStyle(Palette.softInk)
-          .fixedSize()
-          .offset(y: -18)
-          .opacity(shows ? 1 : 0)
-          .animation(.easeInOut(duration: 0.2), value: shows)
-          .allowsHitTesting(false)
-      }
-      .onHover { isHovering = $0 }
-  }
 }
 
 /// A small feeling orb that breathes slowly, with a soft halo, like the feeling orb on Today.
