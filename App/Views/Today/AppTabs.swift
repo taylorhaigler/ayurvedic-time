@@ -694,7 +694,7 @@ struct ReflectionView: View {
       } label: {
         // Tap the pattern to see the reflections behind it.
         sentence
-          .font(.fraunces(19, relativeTo: .body))
+          .font(.fraunces(17, relativeTo: .body))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
           .multilineTextAlignment(.leading)
@@ -1066,17 +1066,17 @@ struct ReflectionView: View {
 
   /// One reflection, the words first and aligned with their dot, the feeling and time softly beneath.
   /// A single fading line until tapped; then the full words, with Edit to the right.
-  private func noteRow(_ note: ReflectionNote, caption: String?) -> some View {
+  private func noteRow(_ note: ReflectionNote, caption: String?, size: CGFloat = 19) -> some View {
     let isOpen = expandedNotes.contains(note.id)
     return HStack(alignment: .top, spacing: 14) {
       // A small glowing orb carries the feeling, level with the first line of words.
       LivingOrb(color: note.energy?.color ?? Palette.sand, size: isOpen ? 12 : 10, isOpen: false, seed: note.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
         .frame(width: 16, height: 16)
-        .padding(.top, 7 * LayoutScale.factor)
+        .padding(.top, (size - 12) * LayoutScale.factor)
       VStack(alignment: .leading, spacing: 4) {
         if isOpen {
           Text(note.text)
-            .font(.fraunces(21, .italic, relativeTo: .body))
+            .font(.fraunces(size + 2, .italic, relativeTo: .body))
             .foregroundStyle(Palette.ink.opacity(0.9))
             .lineSpacing(7)
             .multilineTextAlignment(.leading)
@@ -1086,10 +1086,10 @@ struct ReflectionView: View {
           // Held in an overlay so its full length never widens the page.
           Color.clear
             .frame(maxWidth: .infinity)
-            .frame(height: 28 * LayoutScale.factor)
+            .frame(height: (size + 9) * LayoutScale.factor)
             .overlay(alignment: .leading) {
               Text(note.text)
-                .font(.fraunces(19, .italic, relativeTo: .body))
+                .font(.fraunces(size, .italic, relativeTo: .body))
                 .foregroundStyle(Palette.ink.opacity(0.9))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -1185,7 +1185,7 @@ struct ReflectionView: View {
       }
       // The same margins as the dosha page, so the eyebrow stays put when switching tabs.
       .padding(.horizontal, 28)
-      .padding(.top, isCompact ? 0 : 12)
+      .padding(.top, isCompact ? 14 : 24)
       .padding(.bottom, 24)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1425,7 +1425,8 @@ struct ReflectionView: View {
     }
   }
 
-  private func timelinePart(_ part: String, feelings: [EnergyEntry], notes: [ReflectionNote], isNow: Bool, isAhead: Bool) -> some View {
+  /// `isWeek` keeps the words smaller and leaves out the times, so a whole week sits calmly.
+  private func timelinePart(_ part: String, feelings: [EnergyEntry], notes: [ReflectionNote], isNow: Bool, isAhead: Bool, isWeek: Bool = false) -> some View {
     VStack(alignment: .leading, spacing: 16) {
       // The part of the day, marked on the thread.
       HStack(spacing: 14) {
@@ -1450,7 +1451,7 @@ struct ReflectionView: View {
             .frame(width: 16, height: 16)
           (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.6))
             + Text(entry.energy.rawValue).foregroundStyle(entry.energy.textColor)
-            + Text("  ·  \(entry.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
+            + Text(isWeek ? "" : "  ·  \(entry.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
             .font(.manrope(13, .medium, relativeTo: .footnote))
           Spacer(minLength: 0)
         }
@@ -1460,7 +1461,7 @@ struct ReflectionView: View {
         .disabled(note(for: entry) == nil)
       }
       ForEach(notes) { note in
-        noteRow(note, caption: note.date.formatted(date: .omitted, time: .shortened))
+        noteRow(note, caption: isWeek ? nil : note.date.formatted(date: .omitted, time: .shortened), size: isWeek ? 16 : 19)
       }
       if isAhead && feelings.isEmpty && notes.isEmpty {
         HStack(spacing: 14) {
@@ -1491,8 +1492,8 @@ struct ReflectionView: View {
           ForEach(parts, id: \.self) { part in
             Group {
               switch part {
-              case "Morning": SunMark().stroke(style: StrokeStyle(lineWidth: 1, lineCap: .round)).frame(width: 18, height: 18)
-              case "Evening": MoonMark().stroke(style: StrokeStyle(lineWidth: 1, lineJoin: .round)).frame(width: 13, height: 13)
+              case "Morning": SunMark().stroke(style: StrokeStyle(lineWidth: 0.9, lineCap: .round)).frame(width: 14, height: 14)
+              case "Evening": MoonMark().stroke(style: StrokeStyle(lineWidth: 0.9, lineJoin: .round)).frame(width: 10, height: 10)
               default: Color.clear.frame(width: 18, height: 18)
               }
             }
@@ -1548,7 +1549,7 @@ struct ReflectionView: View {
           timelinePart(day.formatted(.dateTime.weekday(.wide).day()),
                        feelings: entries(on: day).sorted { $0.date < $1.date },
                        notes: notesOn(day),
-                       isNow: calendar.isDateInToday(day), isAhead: false)
+                       isNow: calendar.isDateInToday(day), isAhead: false, isWeek: true)
             .id(Self.dayID(calendar.startOfDay(for: day)))
         }
       }

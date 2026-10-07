@@ -55,7 +55,7 @@ struct HomeView: View {
 
       }
       .padding(.horizontal, 28)
-      .padding(.top, isCompact ? 0 : 12)
+      .padding(.top, isCompact ? 14 : 24)
       .padding(.bottom, 24)
       .frame(maxWidth: .infinity, alignment: .leading)
       .opacity(hasAppeared ? 1 : 0)
