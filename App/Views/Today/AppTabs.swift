@@ -1407,17 +1407,12 @@ struct ReflectionView: View {
             let partNotes = notes.filter { DayPhase(rawValue: $0.phase)?.name == part }
             if !(partFeelings.isEmpty && partNotes.isEmpty) {
               VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 14) {
-                  Image(systemName: part == "Morning" ? "sunrise" : part == "Afternoon" ? "sun.max" : "moon")
-                    .font(.system(size: 10, weight: .light))
-                    .foregroundStyle(Palette.softInk.opacity(0.7))
-                    .frame(width: 16, height: 14)
-                    .background(Circle().fill(Palette.cream).frame(width: 16, height: 16))
-                  Text(part.uppercased())
-                    .font(.manrope(9, .semibold, relativeTo: .caption2))
-                    .tracking(1.1)
-                    .foregroundStyle(Palette.softInk.opacity(0.6))
-                }
+                // The part of the day as a small icon resting on the thread, on the page's own sky.
+                Image(systemName: part == "Morning" ? "sunrise" : part == "Afternoon" ? "sun.max" : "moon")
+                  .font(.system(size: 10, weight: .light))
+                  .foregroundStyle(Palette.softInk.opacity(0.7))
+                  .frame(width: 16, height: 14)
+                  .accessibilityLabel(part)
                 ForEach(moments(partFeelings, partNotes)) { momentRow($0, isWeek: true) }
               }
             }
