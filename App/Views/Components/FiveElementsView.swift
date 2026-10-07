@@ -42,7 +42,7 @@ struct FiveElementsView: View {
       .frame(width: 320, height: 310)
 
       Text(isFormed ? "…weave together into three doshas." : "Five elements: ether, air, fire, water, earth…")
-        .font(.fraunces(15, .italic, relativeTo: .subheadline))
+        .font(.fraunces(17, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.accent)
         .contentTransition(.opacity)
       .frame(minHeight: 32)

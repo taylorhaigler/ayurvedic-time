@@ -18,7 +18,7 @@ struct HomeView: View {
       VStack(alignment: .leading, spacing: isCompact ? 10 : 20) {
         Eyebrow("What is my Dosha?")
         Text("Discover your Dosha")
-          .font(TodayType.phase)
+          .font(.fraunces(34, relativeTo: .title))
           .headlineInk()
         Text("Evaluate patterns in your body, mind and daily rhythms to identify your unique constitution.")
           .font(.manrope(19, relativeTo: .title3))
@@ -55,7 +55,7 @@ struct HomeView: View {
           .frame(height: 348 * LayoutScale.factor, alignment: .top)
           .frame(maxWidth: .infinity)
           // A little breathing room below the "What is a dosha?" button.
-          .padding(.top, isCompact ? 2 : 16)
+          .padding(.top, isCompact ? 30 : 44)
           .padding(.bottom, isCompact ? -6 : 4)
 
 

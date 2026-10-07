@@ -26,5 +26,5 @@ extension Font {
   }
 
   /// Small, widely tracked uppercase labels like "DOSHA EVALUATION".
-  static let eyebrow = Font.manrope(12, .bold, relativeTo: .caption)
+  static let eyebrow = Font.manrope(13, .bold, relativeTo: .caption)
 }
