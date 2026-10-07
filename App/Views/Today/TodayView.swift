@@ -715,8 +715,8 @@ extension Dosha {
 }
 
 /// The app's one way of naming a moment: "Kapha morning" or "Vata autumn", the dosha in its
-/// softened colour and the moment in ink. `style` sets how it invites
-/// a tap: a dotted line for a link, a soft wash for the chosen side of a switch, or nothing.
+/// softened colour and the moment in ink. `style` sets its line: dotted for a link or the other side
+/// of a switch, solid for the side shown, or none.
 struct DoshaToken: View {
   enum Style { case link, chosen, unchosen, plain }
   var dosha: Dosha
@@ -730,22 +730,16 @@ struct DoshaToken: View {
     HStack(spacing: 7) {
       (Text(dosha.name).foregroundStyle(dosha.softInk) + Text(" \(moment)").foregroundStyle(ink.opacity(0.7)))
         .font(.manrope(size, .medium, relativeTo: .subheadline))
+        // Dotted for a link or the side of a switch you can move to; a fine solid line for the side shown.
         .overlay(alignment: .bottom) {
-          if style == .link {
+          if style != .plain {
             Line()
-              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+              .stroke(style: StrokeStyle(lineWidth: style == .chosen ? 1 : 0.8, dash: style == .chosen ? [] : [1.5, 2.5]))
               .frame(height: 1)
               .offset(y: 3)
-              .foregroundStyle(dosha.softInk.opacity(0.5))
+              .foregroundStyle(dosha.softInk.opacity(style == .chosen ? 0.6 : 0.5))
           }
         }
-    }
-    .padding(.horizontal, style == .chosen || style == .unchosen ? 10 : 0)
-    .padding(.vertical, style == .chosen || style == .unchosen ? 5 : 0)
-    .background {
-      if style == .chosen {
-        Capsule().fill(dosha.color.opacity(0.22))
-      }
     }
     .opacity(style == .unchosen ? 0.55 : 1)
     .contentShape(.rect)

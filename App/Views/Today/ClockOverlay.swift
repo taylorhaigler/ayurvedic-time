@@ -188,6 +188,7 @@ struct ClockOverlay: View {
             if isInline {
               // The same tokens as Today, as a quiet switch: the chosen side rests on a soft wash.
               tokenSwitch(.day, now, phase.name.lowercased())
+              Text("·").foregroundStyle(ink.opacity(0.35)).padding(.horizontal, 4)
               tokenSwitch(.year, season.dosha, season.name.lowercased())
             } else {
             modeLink(.day, Text("\(phase.name) · ") + Text("\(now.name) time").foregroundStyle(now.deepColor))
