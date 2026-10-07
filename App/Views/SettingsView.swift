@@ -115,9 +115,10 @@ struct SettingsView: View {
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done", systemImage: "checkmark") { dismiss() }
+        ToolbarItem(placement: .topBarTrailing) {
+          SoftDoneButton { dismiss() }
         }
+        .sharedBackgroundVisibility(.hidden)
       }
     }
   }

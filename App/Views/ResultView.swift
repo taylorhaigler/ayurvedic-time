@@ -30,9 +30,10 @@ struct ResultView: View {
     .navigationBarBackButtonHidden()
     .toolbar {
       if isRevealed {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done", systemImage: "checkmark", action: onDone)
+        ToolbarItem(placement: .topBarTrailing) {
+          SoftDoneButton(action: onDone)
         }
+        .sharedBackgroundVisibility(.hidden)
       }
     }
     .toolbarBackground(Palette.cream, for: .navigationBar)

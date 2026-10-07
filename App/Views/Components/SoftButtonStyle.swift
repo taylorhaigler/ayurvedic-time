@@ -25,3 +25,23 @@ struct SoftButtonStyle: ButtonStyle {
       .animation(.snappy, value: configuration.isPressed)
   }
 }
+
+/// A small, quiet check for closing a sheet: thin, muted and on a faint veil, so it sits within
+/// the page rather than standing out from it.
+struct SoftDoneButton: View {
+  var action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: "checkmark")
+        .font(.system(size: 13, weight: .regular))
+        .foregroundStyle(Palette.softInk.opacity(0.75))
+        .frame(width: 32, height: 32)
+        .background(Circle().fill(Color.white.opacity(0.3)))
+        .overlay(Circle().stroke(Palette.ink.opacity(0.08), lineWidth: 0.6))
+        .contentShape(.circle)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Done")
+  }
+}

@@ -7,6 +7,8 @@ struct DoshaDetailView: View {
   var showsDone = true
 
   @Environment(\.dismiss) private var dismiss
+  /// The deeper sections the reader has unfolded; the page opens on the essence alone.
+  @State private var openSections: Set<String> = []
 
   var body: some View {
     ScrollView {
@@ -20,9 +22,10 @@ struct DoshaDetailView: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       if showsDone {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done", systemImage: "checkmark") { dismiss() }
+        ToolbarItem(placement: .topBarTrailing) {
+          SoftDoneButton { dismiss() }
         }
+        .sharedBackgroundVisibility(.hidden)
       }
     }
   }
@@ -49,7 +52,7 @@ struct DoshaDetailView: View {
         .foregroundStyle(Palette.ink.opacity(0.85))
         .lineSpacing(4)
 
-      section("Qualities", subtitle: "Gunas") {
+      section("Qualities") {
         VStack(alignment: .leading, spacing: 8) {
           FlowLayout(spacing: 8) {
             ForEach(profile.qualities, id: \.self) { quality in
@@ -58,43 +61,75 @@ struct DoshaDetailView: View {
           }
         }
       }
-      section("In the body") {
-        bullets(profile.body)
-      }
-      section("In the mind") {
-        bullets(profile.mind)
-      }
-      section("Gifts") {
-        FlowLayout(spacing: 8) {
-          ForEach(profile.gifts, id: \.self) { gift in
-            QualityChip(quality: gift, dosha: dosha)
+      // The rest waits beneath as quiet invitations, each unfolding in place when tapped.
+      VStack(alignment: .leading, spacing: 22) {
+        unfolding("In the body") { bullets(profile.body) }
+        unfolding("In the mind") { bullets(profile.mind) }
+        unfolding("Gifts") {
+          FlowLayout(spacing: 8) {
+            ForEach(profile.gifts, id: \.self) { gift in
+              QualityChip(quality: gift, dosha: dosha)
+            }
+          }
+        }
+        unfolding("When out of balance") { bullets(profile.imbalance) }
+        unfolding("Balance") {
+          VStack(alignment: .leading, spacing: 8) {
+            Text(profile.balanceWith)
+              .font(.fraunces(20, .italic, relativeTo: .title3))
+              .foregroundStyle(Palette.ink)
+            Text(profile.season)
+              .font(.manrope(14, relativeTo: .subheadline))
+              .foregroundStyle(Palette.softInk)
+              .lineSpacing(3)
+          }
+          .padding(20)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(dosha.tint(0.14), in: .rect(cornerRadius: 20, style: .continuous))
+        }
+        unfolding("Rituals for balance") {
+          VStack(alignment: .leading, spacing: 18) {
+            ForEach(profile.rituals) { ritual in
+              RitualRow(ritual: ritual, dosha: dosha)
+            }
           }
         }
       }
-      section("When out of balance") {
-        bullets(profile.imbalance)
-      }
+      .padding(.top, 4)
+    }
+  }
 
-      VStack(alignment: .leading, spacing: 8) {
-        Eyebrow("Balance With", color: dosha.deepColor)
-        Text(profile.balanceWith)
-          .font(.fraunces(20, .italic, relativeTo: .title3))
-          .foregroundStyle(Palette.ink)
-        Text(profile.season)
-          .font(.manrope(14, relativeTo: .subheadline))
-          .foregroundStyle(Palette.softInk)
-          .lineSpacing(3)
-      }
-      .padding(20)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(dosha.tint(0.14), in: .rect(cornerRadius: 20, style: .continuous))
-
-      section("Rituals for balance", subtitle: "Daily practices") {
-        VStack(alignment: .leading, spacing: 18) {
-          ForEach(profile.rituals) { ritual in
-            RitualRow(ritual: ritual, dosha: dosha)
-          }
+  /// A section folded behind an italic label on a dotted line, like "Today's discovery".
+  private func unfolding(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    let isOpen = openSections.contains(title)
+    return VStack(alignment: .leading, spacing: 14) {
+      Button {
+        withAnimation(.easeInOut(duration: 0.45)) {
+          if isOpen { openSections.remove(title) } else { openSections.insert(title) }
         }
+      } label: {
+        Text(title)
+          .font(.fraunces(isOpen ? 20 : 18, isOpen ? .medium : .regular, relativeTo: .title3))
+          .italic(!isOpen)
+          .foregroundStyle(isOpen ? Palette.accent : Palette.ink.opacity(0.7))
+          .overlay(alignment: .bottom) {
+            if !isOpen {
+              Line()
+                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                .frame(height: 1)
+                .offset(y: 3)
+                .foregroundStyle(Palette.ink.opacity(0.35))
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(.rect)
+      }
+      .buttonStyle(.plain)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityHint(isOpen ? "Folds this section" : "Unfolds this section")
+      if isOpen {
+        content()
+          .transition(.opacity.combined(with: .offset(y: -6)))
       }
     }
   }

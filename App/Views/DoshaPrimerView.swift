@@ -44,9 +44,10 @@ struct DoshaPrimerView: View {
       }
       .toolbar {
         if showsDone {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Done", systemImage: "checkmark") { dismiss() }
+          ToolbarItem(placement: .topBarTrailing) {
+            SoftDoneButton { dismiss() }
           }
+          .sharedBackgroundVisibility(.hidden)
         }
       }
     }
