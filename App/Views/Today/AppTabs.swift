@@ -510,14 +510,14 @@ struct ReflectionView: View {
       }
       insights.append(Insight(
         id: "time-\(group.key)",
-        text: "\(lead)\(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
+        text: "\(lead)\(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s" + doshaClause(for: hourDosha(sample)).map(\.0).joined(),
         color: sample.energy.color,
         evidence: group.value.sorted { $0.date > $1.date },
         parts: [(lead, nil),
                 (sample.energy.rawValue, sample.energy.textColor),
                 (" in ", nil),
                 (hourDosha(sample).name, hourDosha(sample).deepColor),
-                (" \(part(sample))s.", nil)]))
+                (" \(part(sample))s", nil)] + doshaClause(for: hourDosha(sample))))
     }
     // Your dosha as the lens: the hours you've felt most at ease, and why they might suit you.
     let calm: Set<Energy> = [.balanced, .grounded, .mellow]
@@ -539,6 +539,17 @@ struct ReflectionView: View {
                 (" hours, \(meeting).", nil)]))
     }
     return insights
+  }
+
+  /// How the hours' dosha meets your own, to close a pattern: ", when Kapha's steadiness meets
+  /// your Vata movement." With no dosha yet, just a full stop.
+  private func doshaClause(for around: Dosha) -> [(String, Color?)] {
+    guard let own = store.constitution?.dominant.first else { return [(".", nil)] }
+    if around == own {
+      return [(", when your own ", nil), (own.name, own.deepColor), (" qualities are at their strongest.", nil)]
+    }
+    return [(", when \(around.name)'s \(Self.essence(around)) meets your ", nil),
+            (own.name, own.deepColor), (" \(Self.essence(own)).", nil)]
   }
 
   /// A single word for what each dosha brings.
@@ -793,6 +804,13 @@ struct ReflectionView: View {
             .foregroundStyle(Palette.softInk)
         } else {
           insightPager(insights)
+        }
+        // In the year, each season's chapter joins the patterns, above the year's ribbon.
+        if zoom == .year {
+          let year = Calendar.current.component(.year, from: .now)
+          ForEach(yearChapters.reversed(), id: \.self) { season in
+            yearChapter(season, year: year)
+          }
         }
       }
       .padding(.top, 18)
@@ -1154,14 +1172,36 @@ struct ReflectionView: View {
 
   /// Every level lays out the same way under the summary: a quiet heading, then that level's picture
   /// of time, with the same spacing throughout.
-  private func levelSection<Content: View>(_ heading: String, _ detail: String? = nil, @ViewBuilder content: () -> Content) -> some View {
+  private func levelSection<Content: View>(_ heading: String, _ detail: String? = nil, trailing: AnyView? = nil,
+                                         @ViewBuilder content: () -> Content) -> some View {
     VStack(alignment: .leading, spacing: 14) {
-      levelHeading(heading, detail)
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .firstTextBaseline) {
+          levelHeading(heading, detail)
+          Spacer()
+          if let trailing { trailing }
+        }
+        // A quiet caption naming what this level asks of you.
+        Text(levelCaption)
+          .font(.fraunces(13, .italic, relativeTo: .footnote))
+          .foregroundStyle(Palette.softInk.opacity(0.8))
+      }
       content()
       openEvidenceList
     }
     .padding(.top, 6)
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  /// What each level of reflection invites, from experiencing a day to seeing a larger story.
+  private var levelCaption: String {
+    switch zoom {
+    case .days: "I experienced this."
+    case .weeks: "I notice this rhythm."
+    case .months: "I notice this pattern."
+    case .seasons: "I notice how I change with my environment."
+    case .year: "I see my larger story."
+    }
   }
 
   /// A level's heading, kept quiet beneath the summary: a small lead, then the dates it covers.
@@ -1231,7 +1271,7 @@ struct ReflectionView: View {
     let parts = ["Morning", "Afternoon", "Evening"]
     let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
     let nowIndex = parts.firstIndex(of: nowPart) ?? 0
-    return levelSection("Today") {
+    return levelSection("Today", trailing: AnyView(addReflectionLink)) {
       VStack(alignment: .leading, spacing: 18) {
         ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
           let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
@@ -1277,22 +1317,7 @@ struct ReflectionView: View {
       ForEach(notes) { note in
         noteRow(note, caption: note.date.formatted(date: .omitted, time: .shortened))
       }
-      if isNow {
-        // The open step for whatever comes next.
-        Button(action: onReflect) {
-          HStack(spacing: 14) {
-            Circle()
-              .stroke(Palette.ink.opacity(0.3), lineWidth: 1)
-              .frame(width: 9, height: 9)
-              .frame(width: 16, height: 16)
-            Text("Add a reflection")
-              .font(.fraunces(16, .italic, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.5))
-          }
-          .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-      } else if isAhead {
+      if isAhead && feelings.isEmpty && notes.isEmpty {
         HStack(spacing: 14) {
           Color.clear.frame(width: 16, height: 4)
           Text("Still to come")
@@ -1572,9 +1597,6 @@ struct ReflectionView: View {
       let top = Dictionary(grouping: felt, by: \.energy).max { $0.value.count < $1.value.count }?.key
       return top?.color ?? Palette.sand.opacity(0.35)
     }
-    let chapters: [Season] = [.winter, .spring, .summer, .autumn].filter { season in
-      store.entries.contains { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
-    }
     return levelSection(String(year)) {
       HStack(spacing: 16) {
         ForEach([false, true], id: \.self) { clock in
@@ -1617,18 +1639,18 @@ struct ReflectionView: View {
               }
             }
           }
-          // A chapter for each season lived so far.
-          ForEach(chapters.reversed(), id: \.self) { season in
-            yearChapter(season, year: year)
-          }
-          if chapters.count < 2 {
-            Text("More chapters will gather as the year unfolds.")
-              .font(.fraunces(14, .italic, relativeTo: .footnote))
-              .foregroundStyle(Palette.softInk)
-          }
         }
         .transition(.opacity)
       }
+    }
+  }
+
+  /// The seasons lived so far this year, each with a chapter.
+  private var yearChapters: [Season] {
+    let calendar = Calendar.current
+    let year = calendar.component(.year, from: .now)
+    return [.winter, .spring, .summer, .autumn].filter { season in
+      store.entries.contains { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
     }
   }
 
