@@ -684,11 +684,11 @@ struct ReflectionView: View {
           Button(action: onReflect) { dottedText("Reflect on this") }
             .buttonStyle(.plain)
         } else {
-          // A soft check for "feels true" and a soft cross for "not quite", in muted tones.
+          // A soft check for "feels true" and a gentle tilde for "not quite", in muted tones.
           Button { respond(to: insight, true) } label: { answerMark("checkmark", filled: false) }
             .buttonStyle(.plain)
             .accessibilityLabel("Feels true")
-          Button { respond(to: insight, false) } label: { answerMark("xmark", filled: false) }
+          Button { respond(to: insight, false) } label: { answerMark("tilde", filled: false) }
             .buttonStyle(.plain)
             .accessibilityLabel("Not quite")
         }
@@ -761,14 +761,20 @@ struct ReflectionView: View {
     }
   }
 
-  /// A soft round mark for answering a pattern: a check or a cross, thin and muted.
+  /// A soft mark for answering a pattern: a check or a tilde, thin and muted, with only a faint
+  /// wash behind it so it blends into the page.
   private func answerMark(_ symbol: String, filled: Bool) -> some View {
-    Image(systemName: symbol)
-      .font(.system(size: 11, weight: .light))
-      .foregroundStyle(Palette.ink.opacity(filled ? 0.6 : 0.45))
-      .frame(width: 30, height: 30)
-      .background(Circle().fill(Palette.sand.opacity(filled ? 0.55 : 0.28)))
-      .contentShape(.circle)
+    Group {
+      if symbol == "tilde" {
+        Text("∼").font(.system(size: 17, weight: .light))
+      } else {
+        Image(systemName: symbol).font(.system(size: 12, weight: .light))
+      }
+    }
+    .foregroundStyle(Palette.ink.opacity(filled ? 0.5 : 0.35))
+    .frame(width: 30, height: 30)
+    .background(Circle().fill(Palette.ink.opacity(filled ? 0.05 : 0.015)))
+    .contentShape(.circle)
   }
 
   private func dottedText(_ text: String) -> some View {
