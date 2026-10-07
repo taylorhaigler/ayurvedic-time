@@ -378,6 +378,23 @@ struct ReflectionView: View {
     }
   }
 
+  /// The levels shown: Day, Week and Season. Earlier weeks and seasons are a swipe away, so Month
+  /// and Year fold into them.
+  static let levels: [Zoom] = [.days, .weeks, .seasons]
+
+  /// Moves the week or season in view one step later (1) or earlier (-1), never past now.
+  private func step(_ direction: Int) {
+    let calendar = Calendar.current
+    let amount = zoom == .weeks ? DateComponents(day: 7 * direction) : DateComponents(month: 3 * direction)
+    guard let next = calendar.date(byAdding: amount, to: focus) else { return }
+    let target = next > .now ? Date.now : next
+    guard !calendar.isDate(target, inSameDayAs: focus) || direction < 0 else { return }
+    withAnimation(.easeInOut(duration: 0.5)) {
+      focus = target
+      openEvidence = nil
+    }
+  }
+
   /// The page's levels of time, from close to far.
   enum Zoom: Int, CaseIterable {
     case days, weeks, months, seasons, year
@@ -881,23 +898,9 @@ struct ReflectionView: View {
   /// feelings and words themselves live in the view below.
   @ViewBuilder
   private var levelSummary: some View {
-    let season = Season.at(focus)
     let span = summarySpan()
     let entries = store.entries.filter { span.contains($0.date) }
-    let (_, subtitle) = summaryTitles()
     VStack(alignment: .leading, spacing: 14) {
-        // A small label for the time in view; the pattern beneath is the page's headline.
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-          // The hour's or the season's dosha in its own colour; plain dates in grey.
-          if zoom == .days || zoom == .seasons {
-            clockLink(zoom == .days ? currentHourDosha : season.dosha,
-                      moment: String(subtitle.split(separator: " ", maxSplits: 1).last ?? ""))
-          } else {
-            Text(subtitle)
-              .font(.manrope(16, .semibold, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.7))
-          }
-        }
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
         let insights = visibleInsights
         if insights.isEmpty {
@@ -1167,6 +1170,16 @@ struct ReflectionView: View {
             case .year: yearView
             }
           }
+          // Swipe sideways through earlier weeks or seasons, and back towards now.
+          .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+              .onEnded { value in
+                guard zoom == .weeks || zoom == .seasons,
+                      abs(value.translation.width) > abs(value.translation.height) * 1.5,
+                      abs(value.translation.width) > 60 else { return }
+                step(value.translation.width < 0 ? 1 : -1)
+              }
+          )
           .id(zoom)
           // Levels soften in and out, like stepping back from a painting.
           .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
@@ -1199,8 +1212,9 @@ struct ReflectionView: View {
         .updating($pinch) { value, state, _ in state = value.magnification }
         .onEnded { value in
           let next: Zoom?
-          if value.magnification < 0.85 { next = Zoom(rawValue: zoom.rawValue + 1) }
-          else if value.magnification > 1.15 { next = Zoom(rawValue: zoom.rawValue - 1) }
+          let index = Self.levels.firstIndex(of: zoom) ?? 0
+          if value.magnification < 0.85, index + 1 < Self.levels.count { next = Self.levels[index + 1] }
+          else if value.magnification > 1.15, index > 0 { next = Self.levels[index - 1] }
           else { next = nil }
           // One pinch, one step.
           guard let next, Date.now.timeIntervalSince(lastZoom) > 0.8 else { return }
@@ -1222,7 +1236,7 @@ struct ReflectionView: View {
   /// Pinch moves between them too.
   private var zoomPicker: some View {
     HStack(spacing: 18) {
-      ForEach(Zoom.allCases, id: \.self) { level in
+      ForEach(Self.levels, id: \.self) { level in
         Button {
           withAnimation(.easeInOut(duration: 0.5)) {
             focus = .now
