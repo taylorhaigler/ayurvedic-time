@@ -744,12 +744,12 @@ struct ReflectionView: View {
         // A short noticing, large, its feeling and dosha words in their colours.
         VStack(alignment: .leading, spacing: 8) {
           headline
-            .font(.fraunces(28, relativeTo: .largeTitle))
+            .font(.fraunces(22, relativeTo: .title2))
             .foregroundStyle(Palette.ink.opacity(0.9))
             .lineSpacing(2)
           if let explanation {
             Text(explanation)
-              .font(.fraunces(18, relativeTo: .body))
+              .font(.fraunces(16, relativeTo: .callout))
               .foregroundStyle(Palette.ink.opacity(0.55))
               .lineSpacing(3)
           }
@@ -768,7 +768,7 @@ struct ReflectionView: View {
           .transition(.opacity.combined(with: .offset(y: 4)))
       }
 
-      HStack(alignment: .top, spacing: 14) {
+      HStack(alignment: .center, spacing: 10) {
         // Faint arrows through the patterns, quietly at the left.
         if visibleInsights.count > 1 {
           patternArrow(-1)
@@ -778,6 +778,7 @@ struct ReflectionView: View {
         answerButton(insight, feelsTrue: true, answer: answer)
         answerButton(insight, feelsTrue: false, answer: answer)
       }
+      .padding(.bottom, 4)
     }
   }
 
@@ -865,25 +866,25 @@ struct ReflectionView: View {
   private func answerButton(_ insight: Insight, feelsTrue: Bool, answer: Bool?) -> some View {
     let isChosen = answer == feelsTrue
     return Button { respond(to: insight, feelsTrue) } label: {
-      VStack(spacing: 6) {
-        Group {
-          if feelsTrue {
-            Image(systemName: "checkmark").font(.system(size: 13, weight: .light))
-          } else {
-            Text("∼").font(.system(size: 18, weight: .light))
-          }
+      Group {
+        if feelsTrue {
+          Image(systemName: "checkmark").font(.system(size: 14, weight: .light))
+        } else {
+          Text("∼").font(.system(size: 19, weight: .light))
         }
-        .foregroundStyle(Palette.accent.opacity(isChosen ? 0.95 : 0.6))
-        .frame(width: 36, height: 36)
-        .overlay(Circle().stroke(Palette.ink.opacity(isChosen ? 0.2 : 0.1), lineWidth: 0.8))
-        // Its name shows beneath only once it's been tapped.
+      }
+      .foregroundStyle(Palette.accent.opacity(isChosen ? 0.95 : 0.55))
+      .frame(width: 32, height: 32)
+      .contentShape(.rect)
+      // Its name shows just beneath for a moment after the tap, without moving the row.
+      .overlay(alignment: .bottom) {
         Text(feelsTrue ? "Feels right" : "Not quite")
-          .font(.manrope(12, relativeTo: .caption))
+          .font(.manrope(11, relativeTo: .caption2))
           .foregroundStyle(Palette.softInk)
-          // Shows for a moment after the tap, then fades.
+          .fixedSize()
+          .offset(y: 16)
           .opacity(isChosen && namedAnswer == insight.id ? 1 : 0)
       }
-      .contentShape(.rect)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(feelsTrue ? "Feels right" : "Not quite")
@@ -2329,69 +2330,88 @@ extension ReflectionView {
   // MARK: Day
 
   var dayPage: some View {
+    VStack(alignment: .leading, spacing: 22) {
+      reflectionHeader("Your day")
+      dayThread(Calendar.current.startOfDay(for: .now), allowsAdding: true)
+    }
+  }
+
+  /// A day as one thread: morning, afternoon and evening, each with its moments hanging from it.
+  func dayThread(_ day: Date, allowsAdding: Bool) -> some View {
     let calendar = Calendar.current
-    let feelings = entries(on: calendar.startOfDay(for: .now))
-    let notes = notesOn(calendar.startOfDay(for: .now))
+    let isToday = calendar.isDateInToday(day)
+    let feelings = entries(on: day)
+    let notes = notesOn(day)
     let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
-    let nowIndex = Self.dayParts.firstIndex { $0.name == nowPart } ?? 0
+    let nowIndex = isToday ? (Self.dayParts.firstIndex { $0.name == nowPart } ?? 0) : (day < .now ? 3 : -1)
     return VStack(alignment: .leading, spacing: 22) {
-      reflectionHeader("Your day", note: "Today")
-      VStack(alignment: .leading, spacing: 26) {
-        ForEach(Array(Self.dayParts.enumerated()), id: \.offset) { index, part in
-          let partMoments = moments(feelings.filter { DayPhase(rawValue: $0.phase)?.name == part.name },
-                                    notes.filter { DayPhase(rawValue: $0.phase)?.name == part.name })
-          dayPartBlock(part, moments: partMoments, isNow: index == nowIndex, isAhead: index > nowIndex)
-        }
+      ForEach(Array(Self.dayParts.enumerated()), id: \.offset) { index, part in
+        let partMoments = moments(feelings.filter { DayPhase(rawValue: $0.phase)?.name == part.name },
+                                  notes.filter { DayPhase(rawValue: $0.phase)?.name == part.name })
+        dayPartBlock(part, moments: partMoments, isNow: index == nowIndex,
+                     isAhead: index > nowIndex, allowsAdding: allowsAdding && index == nowIndex)
       }
-      .overlay(alignment: .topLeading) {
-        Capsule()
-          .fill(Palette.ink.opacity(0.08))
-          .frame(width: 1)
-          .padding(.leading, 11.5)
-          .padding(.vertical, 26)
-      }
+    }
+    .overlay(alignment: .topLeading) {
+      Capsule()
+        .fill(Palette.ink.opacity(0.1))
+        .frame(width: 1)
+        .padding(.leading, 11.5)
+        .padding(.top, 20)
+        .padding(.bottom, 10)
     }
   }
 
   func dayPartBlock(_ part: (name: String, symbol: String, phase: DayPhase), moments: [Moment],
-                    isNow: Bool, isAhead: Bool) -> some View {
+                    isNow: Bool, isAhead: Bool, allowsAdding: Bool) -> some View {
     let dosha = Dosha.at(hour: part.phase.representativeHour)
-    return VStack(alignment: .leading, spacing: 12) {
-      HStack(spacing: 14) {
+    return VStack(alignment: .leading, spacing: 10) {
+      // The part of the day and its dosha on one line: "MORNING · Kapha time".
+      HStack(spacing: 12) {
         Image(systemName: part.symbol)
           .font(.system(size: 15, weight: .light))
           .foregroundStyle(isNow ? dosha.softInk : Palette.ink.opacity(0.45))
           .frame(width: 24, height: 24)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(part.name.uppercased())
-            .font(.manrope(11, .semibold, relativeTo: .caption2))
-            .tracking(1.4)
-            .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
-          Text("\(dosha.name) time")
-            .font(.manrope(12, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
-        }
+        (Text(part.name.uppercased()).font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
+          .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
+          + Text("  ·  ").foregroundStyle(Palette.ink.opacity(0.35))
+          + Text("\(dosha.name) time").font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk))
       }
       .opacity(isAhead ? 0.5 : 1)
-      VStack(alignment: .leading, spacing: 10) {
-        ForEach(moments) { feelingCard($0) }
-        // The one place to add a reflection: in the part of the day you're in.
-        if isNow {
-          Button(action: onReflect) {
-            HStack(spacing: 14) {
-              Circle().stroke(Palette.ink.opacity(0.3), lineWidth: 1).frame(width: 12, height: 12)
-                .frame(width: 26)
-              Text("Add a reflection")
-                .font(.fraunces(17, .italic, relativeTo: .callout))
-                .foregroundStyle(Palette.ink.opacity(0.6))
-            }
-            .padding(.horizontal, 14)
-            .contentShape(.rect)
-          }
-          .buttonStyle(.plain)
+      // Each moment hangs from the thread by a short line, indented beside it.
+      ForEach(moments) { moment in
+        HStack(spacing: 0) {
+          Circle()
+            .fill((moment.entry?.energy ?? moment.note?.energy)?.color ?? Palette.sand)
+            .frame(width: 6, height: 6)
+            .frame(width: 24)
+          Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 14, height: 1)
+          feelingCard(moment)
         }
       }
-      .padding(.leading, 38)
+      // The one place to add a reflection, on the thread itself in the part of the day you're in.
+      if allowsAdding {
+        Button(action: onReflect) {
+          HStack(spacing: 12) {
+            Circle()
+              .stroke(Palette.ink.opacity(0.3), lineWidth: 1)
+              .frame(width: 10, height: 10)
+              .frame(width: 24)
+            Text("Add a reflection")
+              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .foregroundStyle(Palette.ink.opacity(0.6))
+              .overlay(alignment: .bottom) {
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                  .frame(height: 1)
+                  .offset(y: 3)
+                  .foregroundStyle(Palette.ink.opacity(0.35))
+              }
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+      }
     }
   }
 
@@ -2409,29 +2429,7 @@ extension ReflectionView {
       weekGrid(days, chosen: chosen)
       VStack(alignment: .leading, spacing: 14) {
         Eyebrow(chosen.formatted(.dateTime.weekday(.wide)))
-        let dayMoments = Self.dayParts.compactMap { part -> (String, String, [Moment])? in
-          let m = moments(entries(on: chosen).filter { DayPhase(rawValue: $0.phase)?.name == part.name },
-                          notesOn(chosen).filter { DayPhase(rawValue: $0.phase)?.name == part.name })
-          return m.isEmpty ? nil : (part.name, part.symbol, m)
-        }
-        if dayMoments.isEmpty {
-          Text("Nothing kept this day.")
-            .font(.fraunces(15, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.softInk)
-        }
-        ForEach(dayMoments, id: \.0) { name, symbol, items in
-          ForEach(items) { moment in
-            HStack(alignment: .center, spacing: 10) {
-              HStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .light))
-                  .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
-                Text(name).font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk)
-              }
-              .frame(width: 96, alignment: .leading)
-              feelingCard(moment, card: false)
-            }
-          }
-        }
+        dayThread(chosen, allowsAdding: false)
       }
     }
   }
