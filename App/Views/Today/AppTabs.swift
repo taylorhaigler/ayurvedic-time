@@ -409,6 +409,58 @@ struct ReflectionView: View {
     }
   }
 
+  /// One shape for every level: a soft band with each check-in as an orb in time order, and quiet
+  /// labels beneath, one per slice (the parts of a day, the days of a week, the months of a season).
+  /// `items` pairs each check-in with its place along the band, from 0 to 1.
+  private func timeBand(_ items: [(EnergyEntry, Double)], labels: [String], selected: Int? = nil,
+                        onLabel: ((Int) -> Void)? = nil) -> some View {
+    let highlight = highlightedDays
+    return VStack(spacing: 10) {
+      GeometryReader { proxy in
+        let width = proxy.size.width
+        let height = proxy.size.height
+        ZStack(alignment: .topLeading) {
+          Capsule()
+            .fill(LinearGradient(colors: [Palette.sand.opacity(0.32), Palette.sand.opacity(0.14)],
+                                 startPoint: .leading, endPoint: .trailing))
+            .frame(height: 46)
+            .position(x: width / 2, y: height / 2)
+          ForEach(items, id: \.0.id) { entry, place in
+            let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) - 2
+            let isLit = highlight?.contains(Calendar.current.startOfDay(for: entry.date)) ?? true
+            Button { open(entry) } label: {
+              // Never the travelling "today" orb, which lives on the thread beneath.
+              feelingOrb(entry.energy.color, size: 15, seed: place * 9)
+                .frame(width: 26, height: 26)
+                .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .opacity(isLit ? 1 : 0.4)
+            .animation(.easeInOut(duration: 0.5), value: isLit)
+            // Calmer feelings sit a little low in the band, livelier ones a little high.
+            .position(x: 18 + (width - 36) * place, y: height / 2 - level * 5)
+          }
+        }
+      }
+      .frame(height: 56)
+      HStack(spacing: 0) {
+        ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+          Text(label)
+            .font(.manrope(12, index == selected ? .bold : .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.ink.opacity(index == selected ? 0.8 : 0.5))
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+            .onTapGesture { onLabel?(index) }
+        }
+      }
+    }
+  }
+
+  /// Where a moment falls along a band of `slices`, given its slice and how far through it.
+  private static func place(slice: Int, of slices: Int, through: Double) -> Double {
+    (Double(slice) + min(max(through, 0.05), 0.95)) / Double(slices)
+  }
+
   /// The levels shown: Day, Week and Season. Earlier weeks and seasons are a swipe away, so Month
   /// and Year fold into them.
   static let levels: [Zoom] = [.days, .weeks, .seasons]
@@ -773,10 +825,10 @@ struct ReflectionView: View {
       }
 
       HStack(spacing: 16) {
-        // Tap the check or the tilde; the one chosen fills softly and names itself beside it.
+        Spacer()
+        // Tap the check or the tilde; the one chosen deepens and names itself beside it.
         answerButton(insight, feelsTrue: true, answer: answer)
         answerButton(insight, feelsTrue: false, answer: answer)
-        Spacer()
       }
       // Room for the dotted underlines within the pager's edge.
       .padding(.bottom, 6)
@@ -874,8 +926,7 @@ struct ReflectionView: View {
     }
     .foregroundStyle(Palette.accent.opacity(filled ? 0.9 : 0.55))
     .frame(width: 30, height: 30)
-    // Only the chosen one keeps a whisper of a wash; otherwise they rest on the sky like the arrows.
-    .background(Circle().fill(Palette.accent.opacity(filled ? 0.06 : 0)))
+    // No wash at all: they rest on the sky like the arrows, the chosen one simply deeper.
     .contentShape(.circle)
   }
 
@@ -1412,7 +1463,17 @@ struct ReflectionView: View {
     let parts = ["Morning", "Afternoon", "Evening"]
     let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
     let nowIndex = parts.firstIndex(of: nowPart) ?? 0
+    // Today's check-ins along the band: morning, afternoon and evening.
+    let spans: [(Double, Double)] = [(4, 12), (12, 17), (17, 24)]
+    let dayItems: [(EnergyEntry, Double)] = feelings.map { entry in
+      let part = parts.firstIndex(of: DayPhase(rawValue: entry.phase)?.name ?? "Morning") ?? 0
+      let hour = Double(calendar.component(.hour, from: entry.date)) + Double(calendar.component(.minute, from: entry.date)) / 60
+      let span = spans[part]
+      return (entry, Self.place(slice: part, of: 3, through: (hour - span.0) / (span.1 - span.0)))
+    }
     return levelSection("") {
+      timeBand(dayItems, labels: parts.map { $0.lowercased() }, selected: nowIndex)
+        .padding(.bottom, 10)
       VStack(alignment: .leading, spacing: 26) {
         // Only the part of the day you're in, and earlier parts that hold reflections.
         ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
@@ -1597,66 +1658,17 @@ struct ReflectionView: View {
     let parts = ["Morning", "Afternoon", "Evening"]
     let highlight = highlightedDays
     return levelSection("") {
-      HStack(alignment: .top, spacing: 0) {
-        // The parts of the day, quietly down the side.
-        VStack(alignment: .leading, spacing: 0) {
-          // A small sun for morning and moon for evening; afternoon sits quietly between.
-          ForEach(parts, id: \.self) { part in
-            Group {
-              switch part {
-              case "Morning": SunMark().stroke(style: StrokeStyle(lineWidth: 0.9, lineCap: .round)).frame(width: 14, height: 14)
-              case "Evening": MoonMark().stroke(style: StrokeStyle(lineWidth: 0.9, lineJoin: .round)).frame(width: 10, height: 10)
-              default: Color.clear.frame(width: 18, height: 18)
-              }
-            }
-            .foregroundStyle(Palette.softInk.opacity(0.75))
-            .frame(height: 40)
-          }
-        }
-        .frame(width: 34, alignment: .leading)
-        ForEach(weekDays, id: \.self) { day in
-          let isSelected = calendar.isDate(day, inSameDayAs: focus)
-          let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
-            VStack(spacing: 0) {
-              ForEach(parts, id: \.self) { part in
-                let colors = entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part }.map(\.energy.color)
-                ZStack {
-                  if colors.isEmpty {
-                    Circle().fill(Palette.ink.opacity(day > .now ? 0.05 : 0.1)).frame(width: 4, height: 4)
-                  } else {
-                    ForEach(Array(entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part }.enumerated()), id: \.offset) { index, entry in
-                      // Each orb opens its reflection.
-                      Button { open(entry) } label: {
-                        feelingOrb(entry.energy.color, size: 15, isTodayLead: entry.id == todayLeadID, seed: Double(index))
-                          .contentShape(.circle)
-                      }
-                      .buttonStyle(.plain)
-                      .offset(x: CGFloat(index) * 5, y: CGFloat(index) * -3)
-                    }
-                  }
-                }
-                .frame(height: 40)
-              }
-              Text(day.formatted(.dateTime.weekday(.narrow)))
-                .font(.manrope(11, isSelected ? .bold : .medium, relativeTo: .caption2))
-                .foregroundStyle(Palette.ink.opacity(isSelected ? 0.85 : 0.55))
-                .frame(width: 22, height: 22)
-                .padding(.top, 4)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(.rect)
-            // Tap a day to bring it forward on the thread below.
-            .onTapGesture { select(day) }
-            // The chosen day (today, unless another is tapped) holds a faint glow of the season.
-            .background {
-              if isSelected {
-                Capsule().fill(Season.at(.now).dosha.color.opacity(0.18)).padding(.horizontal, 4)
-              }
-            }
-            .opacity(isLit ? 1 : 0.45)
-            .animation(.easeInOut(duration: 0.5), value: isLit)
-        }
-      }
+      // The week along the band: each day a seventh, its check-ins in the order they came.
+      timeBand(weekDays.flatMap { day in
+                 let index = weekDays.firstIndex(of: day) ?? 0
+                 return entries(on: day).map { entry -> (EnergyEntry, Double) in
+                   let hour = Double(calendar.component(.hour, from: entry.date))
+                   return (entry, Self.place(slice: index, of: 7, through: hour / 24))
+                 }
+               },
+               labels: weekDays.map { $0.formatted(.dateTime.weekday(.narrow)) },
+               selected: weekDays.firstIndex { calendar.isDate($0, inSameDayAs: focus) },
+               onLabel: { select(weekDays[$0]) })
       // The week's days on one faint thread, like the Day view: today, and earlier days that hold
       // reflections, each with its feelings and words.
       VStack(alignment: .leading, spacing: 18) {
@@ -1842,61 +1854,23 @@ struct ReflectionView: View {
   /// to restless high.
   private var seasonsView: some View {
     let calendar = Calendar.current
-    let season = Season.at(focus)
     let months = Self.seasonMonths(of: focus)
     let start = months.first ?? .now
     let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? .now) ?? .now
-    let length = end.timeIntervalSince(start)
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
-    let highlight = highlightedDays
+    // The season along the band: each month a third, its check-ins by day of the month.
+    let items: [(EnergyEntry, Double)] = inSeason.map { entry in
+      let month = months.firstIndex { calendar.isDate($0, equalTo: entry.date, toGranularity: .month) } ?? 0
+      let day = Double(calendar.component(.day, from: entry.date) - 1)
+      let length = Double(calendar.range(of: .day, in: .month, for: entry.date)?.count ?? 30)
+      return (entry, Self.place(slice: month, of: 3, through: day / length))
+    }
     return levelSection("") {
-      ZStack(alignment: .topLeading) {
-      GeometryReader { proxy in
-        let width = proxy.size.width
-        let height = proxy.size.height
-        ZStack(alignment: .topLeading) {
-          // The season's air, with a whisper of the season before fading in from the left and the
-          // season after fading out to the right, so it reads as one turn of the cycle.
-          RoundedRectangle(cornerRadius: 40, style: .continuous)
-            .fill(LinearGradient(stops: [
-              .init(color: Self.neighbour(of: season, by: -1).dosha.color.opacity(0.3), location: 0),
-              .init(color: season.dosha.color.opacity(0.3), location: 0.2),
-              .init(color: season.dosha.color.opacity(0.3), location: 0.8),
-              .init(color: Self.neighbour(of: season, by: 1).dosha.color.opacity(0.3), location: 1),
-            ], startPoint: .leading, endPoint: .trailing))
-            .mask(LinearGradient(colors: [.black, .black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom))
-            .blur(radius: 18)
-          ForEach(inSeason) { entry in
-            let x = width * entry.date.timeIntervalSince(start) / length
-            let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
-            let y = (height - 40) * (1 - level) + 12
-            let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
-            Button { open(entry) } label: {
-              feelingOrb(entry.energy.color, size: 12, isTodayLead: entry.id == todayLeadID, seed: x / 40)
-                .frame(width: 28, height: 28)
-                .contentShape(.circle)
-            }
-            .buttonStyle(.plain)
-              .opacity(isLit ? 1 : 0.4)
-              .animation(.easeInOut(duration: 0.5), value: isLit)
-              .position(x: x, y: y)
-          }
-        }
-      }
-      .frame(height: 190)
-      }
-      // The three months, each centred in its own third of the season.
-      HStack(spacing: 0) {
-        ForEach(months, id: \.self) { month in
-          Text(month.formatted(.dateTime.month(.wide)))
-            .font(.manrope(13, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
-            .foregroundStyle(Palette.ink.opacity(calendar.isDate(month, equalTo: .now, toGranularity: .month) ? 0.8 : 0.55))
-            .frame(maxWidth: .infinity)
-        }
-      }
-
+      timeBand(items, labels: months.map { $0.formatted(.dateTime.month(.wide)) },
+               selected: months.firstIndex { calendar.isDate($0, equalTo: .now, toGranularity: .month) })
     }
   }
+
 
   /// The first day of each of the three months in the season a date falls in.
   private static func seasonMonths(of date: Date) -> [Date] {
