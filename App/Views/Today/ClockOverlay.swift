@@ -173,9 +173,16 @@ struct ClockOverlay: View {
           }
           // Where you are, plainly, and the switch between views: the day's part, or the season.
           HStack(spacing: 6) {
+            if isInline {
+              // Like Today's line beneath the hour: the dosha words tinted and a touch bolder.
+              modeLink(.day, Text(now.name).fontWeight(.semibold).foregroundStyle(now.deepColor.mix(with: now.color, by: 0.25)) + Text(" time"))
+              Text("·").foregroundStyle(ink.opacity(0.4))
+              modeLink(.year, Text(season.dosha.name).fontWeight(.semibold).foregroundStyle(season.dosha.deepColor.mix(with: season.dosha.color, by: 0.25)) + Text(" season"))
+            } else {
             modeLink(.day, Text("\(phase.name) · ") + Text("\(now.name) time").foregroundStyle(now.deepColor))
             Text("·").foregroundStyle(ink.opacity(0.4))
             modeLink(.year, Text("\(season.name), ") + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
+            }
           }
           .font(TodayType.detail)
           .lineLimit(1)
@@ -184,14 +191,14 @@ struct ClockOverlay: View {
 
         Group {
           if currentMode == .day {
-            ClockFace(hour: hour, now: now, yours: constitution?.dominant ?? [], selected: shown, ink: ink) { part in
+            ClockFace(hour: hour, now: now, yours: constitution?.dominant ?? [], dialOpacity: isInline ? 0.28 : 0.55, selected: shown, ink: ink) { part in
               withAnimation(.easeInOut(duration: 0.4)) {
                 selected = part
                 isShowingPersonal = false
               }
             }
           } else {
-            YearFace(yearPosition: yearPosition, season: season, yours: constitution?.dominant ?? [], selected: shown, ink: ink) { part in
+            YearFace(yearPosition: yearPosition, season: season, yours: constitution?.dominant ?? [], dialOpacity: isInline ? 0.28 : 0.55, selected: shown, ink: ink) { part in
               withAnimation(.easeInOut(duration: 0.4)) {
                 selected = part
                 isShowingPersonal = false
@@ -252,11 +259,27 @@ struct ClockOverlay: View {
           Button {
             withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
           } label: {
-            Label("Go deeper", systemImage: "chevron.down")
-              .font(.manrope(15, .semibold, relativeTo: .subheadline))
-              .foregroundStyle(ink.opacity(0.8))
-              .frame(minHeight: 32, alignment: .leading)
-              .contentShape(.rect)
+            Group {
+              if isInline {
+                // Like "Today's discovery": a quiet italic invitation on a dotted line.
+                Text("Go deeper")
+                  .font(.fraunces(16, .italic, relativeTo: .callout))
+                  .foregroundStyle(ink.opacity(0.75))
+                  .overlay(alignment: .bottom) {
+                    Line()
+                      .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                      .frame(height: 1)
+                      .offset(y: 3)
+                      .foregroundStyle(ink.opacity(0.4))
+                  }
+              } else {
+                Label("Go deeper", systemImage: "chevron.down")
+                  .font(.manrope(15, .semibold, relativeTo: .subheadline))
+                  .foregroundStyle(ink.opacity(0.8))
+              }
+            }
+            .frame(minHeight: 32, alignment: .leading)
+            .contentShape(.rect)
           }
           .buttonStyle(.plain)
           .transition(.opacity.combined(with: .offset(y: 4)))
@@ -277,14 +300,16 @@ struct ClockOverlay: View {
       }
     } label: {
       label
-        .foregroundStyle(ink.opacity(isOn ? 0.75 : 0.5))
-        .opacity(isOn ? 1 : 0.75)
+        .foregroundStyle(ink.opacity(isOn ? (isInline ? 0.65 : 0.75) : 0.5))
+        .opacity(isOn ? 1 : (isInline ? 0.6 : 0.75))
         .overlay(alignment: .bottom) {
-          Line()
-            .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))
-            .frame(height: 1)
-            .offset(y: 3)
-            .foregroundStyle(ink.opacity(isOn ? 0.55 : 0.35))
+          if !(isInline && isOn) {
+            Line()
+              .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))
+              .frame(height: 1)
+              .offset(y: 3)
+              .foregroundStyle(ink.opacity(isOn ? 0.55 : 0.35))
+          }
         }
         .contentShape(.rect)
     }
@@ -311,7 +336,7 @@ struct ClockOverlay: View {
               }
             }
             Text("How this \(when == "this season" ? "season" : "time of day") impacts your \(doshas.count > 1 ? "doshas" : doshas[0].name)")
-              .font(.fraunces(15, .italic, relativeTo: .callout))
+              .font(.fraunces(isInline ? 16 : 15, .italic, relativeTo: .callout))
               .foregroundStyle(ink.opacity(0.75))
               .overlay(alignment: .bottom) {
                 Line()
@@ -320,9 +345,11 @@ struct ClockOverlay: View {
                   .offset(y: 3)
                   .foregroundStyle(ink.opacity(0.4))
               }
-            Image(systemName: isShowingPersonal ? "chevron.up" : "chevron.down")
-              .font(.system(size: 10, weight: .medium))
-              .foregroundStyle(ink.opacity(0.45))
+            if !isInline {
+              Image(systemName: isShowingPersonal ? "chevron.up" : "chevron.down")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(ink.opacity(0.45))
+            }
           }
           .contentShape(.rect)
         }
@@ -355,6 +382,17 @@ struct ClockOverlay: View {
     switch shown {
     case .dosha(let dosha):
       VStack(alignment: .leading, spacing: 8) {
+        if isInline {
+          // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
+          (Text("\(dosha.name) time").foregroundStyle(dosha.deepColor) + Text("  ·  ") + Text(dosha == now ? "now · \(dosha.hours(atNight: isNight))" : dosha.hours(atNight: isNight)))
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.55))
+          Text(dosha.hoursFeel)
+            .font(TodayType.invitation)
+            .foregroundStyle(ink.opacity(0.88))
+            .lineSpacing(7)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text("\(dosha.name) time")
             .font(.fraunces(19, .medium, relativeTo: .headline))
@@ -367,9 +405,21 @@ struct ClockOverlay: View {
           .font(.fraunces(15, .italic, relativeTo: .callout))
           .foregroundStyle(ink.opacity(0.8))
           .fixedSize(horizontal: false, vertical: true)
+        }
       }
     case .season(let item):
       VStack(alignment: .leading, spacing: 8) {
+        if isInline {
+          // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
+          (Text(item.name).foregroundStyle(item.dosha.deepColor) + Text("  ·  ") + Text(item == season ? "now · \(item.dosha.name) season" : "\(item.dosha.name) season"))
+            .font(TodayType.detail)
+            .foregroundStyle(ink.opacity(0.55))
+          Text(item.why)
+            .font(TodayType.invitation)
+            .foregroundStyle(ink.opacity(0.88))
+            .lineSpacing(7)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(item.name)
             .font(.fraunces(19, .medium, relativeTo: .headline))
@@ -382,6 +432,7 @@ struct ClockOverlay: View {
           .font(.fraunces(15, .italic, relativeTo: .callout))
           .foregroundStyle(ink.opacity(0.8))
           .fixedSize(horizontal: false, vertical: true)
+        }
       }
     }
   }
@@ -396,6 +447,8 @@ struct ClockFace: View {
   var now: Dosha
   /// The person's own doshas, shown at the centre: you, within the day.
   var yours: [Dosha] = []
+  /// How solid the dial is: lighter on Today's sky, so the sky shows through.
+  var dialOpacity: Double = 0.55
   var selected: ClockPart
   var ink: Color
   var onSelect: (ClockPart) -> Void
@@ -462,7 +515,7 @@ struct ClockFace: View {
       ZStack {
         // The dial.
         Circle()
-          .fill(Color.white.opacity(0.55))
+          .fill(Color.white.opacity(dialOpacity))
           .frame(width: face * 2, height: face * 2)
           .position(center)
 
@@ -559,6 +612,8 @@ struct YearFace: View {
   var season: Season
   /// The person's own doshas, shown at the centre: you, within the year.
   var yours: [Dosha] = []
+  /// How solid the dial is: lighter on Today's sky, so the sky shows through.
+  var dialOpacity: Double = 0.55
   var selected: ClockPart
   var ink: Color
   var onSelect: (ClockPart) -> Void
@@ -607,7 +662,7 @@ struct YearFace: View {
 
       ZStack {
         Circle()
-          .fill(Color.white.opacity(0.55))
+          .fill(Color.white.opacity(dialOpacity))
           .frame(width: face * 2, height: face * 2)
           .position(center)
 

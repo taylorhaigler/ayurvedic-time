@@ -153,7 +153,7 @@ struct TodayView: View {
 
   /// The page as the Āyurvedic clock, resting on the same sky.
   private var clockPage: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .center) {
         Text("Āyurvedic clock")
           .font(TodayType.phase)
