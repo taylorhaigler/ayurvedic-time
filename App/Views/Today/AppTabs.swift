@@ -449,8 +449,6 @@ struct ReflectionView: View {
   /// The pattern in view.
   @State private var insightPage = 0
   @State private var insightDirection = 1
-  /// Whether the Year shows the Āyurvedic clock instead of its months.
-  @State private var yearAsClock = false
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
 
@@ -652,7 +650,7 @@ struct ReflectionView: View {
     let sentence = insight.parts.isEmpty
       ? Text(text)
       : insight.parts.reduce(Text("")) { line, part in
-          line + Text(part.0).foregroundStyle(part.1 ?? Palette.ink.opacity(0.85))
+          line + Text(part.0).foregroundStyle(part.1 ?? Palette.accent)
         }
     return VStack(alignment: .leading, spacing: 12) {
       Button {
@@ -661,7 +659,7 @@ struct ReflectionView: View {
         // Tap the pattern to see the reflections behind it.
         sentence
           .font(.fraunces(19, relativeTo: .body))
-          .foregroundStyle(Palette.ink.opacity(0.85))
+          .foregroundStyle(Palette.accent)
           .lineSpacing(4)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
@@ -682,14 +680,14 @@ struct ReflectionView: View {
         if answer == true {
           Text("Feels true")
             .font(.manrope(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
+            .foregroundStyle(Palette.accent.opacity(0.7))
           // Noticing a pattern can be a moment to reflect.
-          Button(action: onReflect) { dottedText("Reflect on this") }
+          Button(action: onReflect) { goldDotted("Reflect on this") }
             .buttonStyle(.plain)
         } else {
-          Button { respond(to: insight, true) } label: { dottedText("Feels true") }
+          Button { respond(to: insight, true) } label: { goldDotted("Feels true") }
             .buttonStyle(.plain)
-          Button { respond(to: insight, false) } label: { dottedText("Not quite") }
+          Button { respond(to: insight, false) } label: { goldDotted("Not quite") }
             .buttonStyle(.plain)
         }
         Spacer()
@@ -752,6 +750,21 @@ struct ReflectionView: View {
     .overlay(alignment: .leading) {
       Capsule().fill(insight.color.opacity(0.6)).frame(width: 1.5)
     }
+  }
+
+  /// The pattern's answers, in the same soft gold as the pattern.
+  private func goldDotted(_ text: String) -> some View {
+    Text(text)
+      .font(.fraunces(14, .italic, relativeTo: .footnote))
+      .foregroundStyle(Palette.accent.opacity(0.75))
+      .overlay(alignment: .bottom) {
+        Line()
+          .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+          .frame(height: 1)
+          .offset(y: 3)
+          .foregroundStyle(Palette.accent.opacity(0.4))
+      }
+      .contentShape(.rect)
   }
 
   private func dottedText(_ text: String) -> some View {
@@ -822,8 +835,8 @@ struct ReflectionView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(title)
             .font(.fraunces(20, .medium, relativeTo: .title3))
-            .foregroundStyle(season.dosha.deepColor)
-          Text("·").foregroundStyle(season.dosha.deepColor.opacity(0.4))
+            .foregroundStyle(Palette.accent)
+          Text("·").foregroundStyle(Palette.accent.opacity(0.45))
           if zoom == .days || zoom == .seasons {
             clockLink(subtitle, color: season.dosha.deepColor)
           } else {
@@ -1284,13 +1297,29 @@ struct ReflectionView: View {
     let parts = ["Morning", "Afternoon", "Evening"]
     let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
     let nowIndex = parts.firstIndex(of: nowPart) ?? 0
-    return levelSection("", trailing: AnyView(addReflectionLink)) {
+    return levelSection("") {
       VStack(alignment: .leading, spacing: 18) {
         ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
           let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
           let partNotes = notes.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
           timelinePart(part, feelings: partFeelings, notes: partNotes, isNow: index == nowIndex, isAhead: index > nowIndex)
         }
+        // The thread ends in an open step for whatever comes next.
+        Button(action: onReflect) {
+          HStack(spacing: 14) {
+            Circle()
+              .stroke(Palette.ink.opacity(0.3), lineWidth: 1)
+              .background(Circle().fill(Palette.cream))
+              .frame(width: 9, height: 9)
+              .frame(width: 16, height: 16)
+            Text("Add a reflection")
+              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .foregroundStyle(Palette.ink.opacity(0.55))
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens today's reflection")
       }
       // One faint thread through the whole day.
       .overlay(alignment: .topLeading) {
@@ -1547,6 +1576,20 @@ struct ReflectionView: View {
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
     let highlight = highlightedDays
     return levelSection("") {
+      HStack(alignment: .top, spacing: 8) {
+      // Quiet to restless, named and shaded down the left side, in the feeling colours.
+      VStack(alignment: .trailing, spacing: 6) {
+        Text("buzzing")
+        Capsule()
+          .fill(LinearGradient(colors: Energy.allCases.reversed().map(\.color), startPoint: .top, endPoint: .bottom))
+          .frame(width: 3)
+          .frame(maxHeight: .infinity)
+        Text("mellow")
+      }
+      .font(.manrope(10, relativeTo: .caption2))
+      .foregroundStyle(Palette.softInk.opacity(0.7))
+      .frame(width: 44)
+      .frame(height: 190)
       GeometryReader { proxy in
         let width = proxy.size.width
         let height = proxy.size.height
@@ -1562,12 +1605,6 @@ struct ReflectionView: View {
             ], startPoint: .leading, endPoint: .trailing))
             .mask(LinearGradient(colors: [.black, .black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom))
             .blur(radius: 18)
-          // Quiet to restless, as a soft gradient down the left edge, matching the feeling colours.
-          Capsule()
-            .fill(LinearGradient(colors: Energy.allCases.reversed().map(\.color), startPoint: .top, endPoint: .bottom))
-            .frame(width: 3, height: height - 40)
-            .offset(x: -10, y: 12)
-            .opacity(0.8)
           Path { path in
             path.move(to: CGPoint(x: 0, y: height * 0.62))
             path.addCurve(to: CGPoint(x: width, y: height * 0.55),
@@ -1595,14 +1632,17 @@ struct ReflectionView: View {
         }
       }
       .frame(height: 190)
+      }
+      // The three months, each centred in its own third of the season.
       HStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
           Text(month.formatted(.dateTime.month(.wide)))
             .font(.manrope(11, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
             .foregroundStyle(Palette.ink.opacity(calendar.isDate(month, equalTo: .now, toGranularity: .month) ? 0.6 : 0.35))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
       }
+      .padding(.leading, 52)
       // The seasons either side, named quietly at the edges.
       HStack {
         Text("← \(Self.neighbour(of: season, by: -1).name.lowercased())")
@@ -1611,6 +1651,7 @@ struct ReflectionView: View {
       }
       .font(.manrope(10, relativeTo: .caption2))
       .foregroundStyle(Palette.softInk.opacity(0.6))
+      .padding(.leading, 52)
     }
   }
 
@@ -1648,23 +1689,6 @@ struct ReflectionView: View {
       return top?.color ?? Palette.sand.opacity(0.35)
     }
     return levelSection("") {
-      HStack(spacing: 16) {
-        ForEach([false, true], id: \.self) { clock in
-          Button { withAnimation(.easeInOut(duration: 0.5)) { yearAsClock = clock } } label: {
-            Text(clock ? "Clock" : "Story")
-              .font(.fraunces(14, yearAsClock == clock ? .semibold : .regular, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink.opacity(yearAsClock == clock ? 0.85 : 0.4))
-          }
-          .buttonStyle(.plain)
-        }
-      }
-      if yearAsClock {
-        YearFace(yearPosition: Self.yearPosition(.now), season: Season.at(.now), yours: store.constitution?.dominant ?? [],
-                 selected: .season(Season.at(.now)), ink: Palette.ink) { _ in }
-          .frame(height: 300)
-          .frame(maxWidth: .infinity)
-          .transition(.opacity)
-      } else {
         VStack(alignment: .leading, spacing: 22) {
           // The year's ribbon, flowing month to month, with a small mark for today.
           VStack(spacing: 6) {
@@ -1688,8 +1712,6 @@ struct ReflectionView: View {
             }
           }
         }
-        .transition(.opacity)
-      }
     }
   }
 
