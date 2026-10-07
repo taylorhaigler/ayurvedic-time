@@ -777,7 +777,7 @@ struct ReflectionView: View {
   private func clockLink(_ text: String, color: Color) -> some View {
     Button { onOpenClock(zoom == .days ? .day : .year) } label: {
       Text(text)
-        .font(.manrope(13, .medium, relativeTo: .footnote))
+        .font(.manrope(15, .medium, relativeTo: .subheadline))
         .foregroundStyle(color.opacity(0.9))
         .overlay(alignment: .bottom) {
           Line()
@@ -830,14 +830,10 @@ struct ReflectionView: View {
     let season = Season.at(.now)
     let span = summarySpan()
     let entries = store.entries.filter { span.contains($0.date) }
-    let (title, subtitle) = summaryTitles()
+    let (_, subtitle) = summaryTitles()
     VStack(alignment: .leading, spacing: 14) {
         // A small label for the time in view; the pattern beneath is the page's headline.
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-          Text(title)
-            .font(.fraunces(20, .medium, relativeTo: .title3))
-            .foregroundStyle(Palette.ink.opacity(0.7))
-          Text("·").foregroundStyle(Palette.ink.opacity(0.35))
           // The hour's or the season's dosha in its own colour; plain dates in grey.
           if zoom == .days || zoom == .seasons {
             clockLink(subtitle, color: zoom == .days ? currentHourDosha.deepColor : season.dosha.deepColor)
@@ -1087,10 +1083,7 @@ struct ReflectionView: View {
     ScrollViewReader { reader in
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
-        Eyebrow("Reflection")
-        Text("How your days have felt")
-          .font(.fraunces(34, .medium, relativeTo: .largeTitle))
-          .foregroundStyle(Palette.accent)
+        Eyebrow("Reflection of your days")
         if store.entries.isEmpty && store.notes.isEmpty {
           Text("Each day you check in with your energy on Today, it gathers here, so you can begin to notice your own rhythms.")
             .font(.manrope(16, relativeTo: .body))
@@ -1351,7 +1344,7 @@ struct ReflectionView: View {
             .fill(isNow ? Season.at(.now).dosha.color.opacity(0.5) : Palette.cream)
             .overlay(Circle().stroke(Palette.ink.opacity(0.18), lineWidth: 1))
             .frame(width: 8, height: 8)
-          if isNow { todayRing(15) }
+
         }
         .frame(width: 16)
         Text(part.uppercased())
@@ -1404,14 +1397,20 @@ struct ReflectionView: View {
       HStack(alignment: .top, spacing: 0) {
         // The parts of the day, quietly down the side.
         VStack(alignment: .leading, spacing: 0) {
+          // A small sun for morning and moon for evening; afternoon sits quietly between.
           ForEach(parts, id: \.self) { part in
-            Text(part.lowercased())
-              .font(.manrope(10, relativeTo: .caption2))
-              .foregroundStyle(Palette.softInk.opacity(0.7))
-              .frame(height: 40)
+            Group {
+              switch part {
+              case "Morning": SunMark().stroke(style: StrokeStyle(lineWidth: 1, lineCap: .round)).frame(width: 18, height: 18)
+              case "Evening": MoonMark().stroke(style: StrokeStyle(lineWidth: 1, lineJoin: .round)).frame(width: 13, height: 13)
+              default: Color.clear.frame(width: 18, height: 18)
+              }
+            }
+            .foregroundStyle(Palette.softInk.opacity(0.75))
+            .frame(height: 40)
           }
         }
-        .frame(width: 62, alignment: .leading)
+        .frame(width: 34, alignment: .leading)
         ForEach(weekDays, id: \.self) { day in
           let isToday = calendar.isDateInToday(day)
           let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
@@ -1439,7 +1438,6 @@ struct ReflectionView: View {
                 .font(.manrope(10, isToday ? .bold : .medium, relativeTo: .caption2))
                 .foregroundStyle(Palette.ink.opacity(isToday ? 0.7 : 0.4))
                 .frame(width: 22, height: 22)
-                .overlay { if isToday { todayRing(22) } }
                 .padding(.top, 4)
             }
             .frame(maxWidth: .infinity)
@@ -1558,12 +1556,15 @@ struct ReflectionView: View {
                   } label: {
                     ZStack {
                       if colors.isEmpty {
-                        Circle().fill(Season.at(day).dosha.color.opacity(day > .now ? 0.1 : 0.22)).frame(width: 10, height: 10)
+                        // Today, still quiet, is a filled dot a little darker than the rest.
+                        Circle()
+                          .fill(calendar.isDateInToday(day) ? Palette.ink.opacity(0.4) : Season.at(day).dosha.color.opacity(day > .now ? 0.1 : 0.22))
+                          .frame(width: 10, height: 10)
                       } else {
                         feelingOrb(colors.last ?? colors[0], size: 17, isTodayLead: calendar.isDateInToday(day) && todayLeadID != nil,
                                    seed: Double(calendar.component(.day, from: day)))
                       }
-                      if calendar.isDateInToday(day) { todayRing(34) }
+
                     }
                     .opacity(isLit ? 1 : 0.45)
                     .animation(.easeInOut(duration: 0.5), value: isLit)
