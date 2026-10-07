@@ -201,25 +201,7 @@ struct TodayView: View {
   /// are softly tinted in their own colours and open their pop-ups. Your own dosha shows as a small orb.
   private var momentLine: some View {
     HStack(spacing: 4) {
-      if let constitution = store.constitution {
-        // Your dosha's orb opens more about your dosha.
-        Button(action: onExplore) {
-          HStack(spacing: -6) {
-            ForEach(constitution.dominant) { dosha in
-              Circle().fill(dosha.color).frame(width: 14, height: 14).blur(radius: 2.5)
-            }
-          }
-          .padding(6)
-          .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .padding(-6)
-        // A little apart from the moment's own orbs, so it reads as you, not the hour.
-        .padding(.trailing, 12)
-        .accessibilityLabel("Your dosha: \(constitution.title)")
-        .accessibilityHint("Opens more about your dosha")
-      }
-      // ● Kapha morning · ● Vata autumn, each opening its pop-up.
+      // Kapha morning · Vata autumn, each opening its pop-up.
       doshaWord(Dosha.at(hour: hour), moment: phase.name.lowercased(), topic: .time(phase, Dosha.at(hour: hour)))
       Text("·").foregroundStyle(ink.opacity(0.35)).padding(.horizontal, 4)
       doshaWord(season.dosha, moment: season.name.lowercased(), topic: .season(season))
@@ -235,7 +217,7 @@ struct TodayView: View {
     Button {
       withAnimation(.easeOut(duration: 0.3)) { learning = topic }
     } label: {
-      DoshaToken(dosha: dosha, moment: moment, ink: ink, size: 14)
+      DoshaToken(dosha: dosha, moment: moment, ink: ink, size: 15)
     }
     .buttonStyle(.plain)
     .accessibilityHint("Learn about \(topic.title)")
@@ -732,8 +714,8 @@ extension Dosha {
   var softInk: Color { deepColor.mix(with: color, by: 0.5) }
 }
 
-/// The app's one way of naming a moment: a small orb in the dosha's colour, then "Kapha morning" or
-/// "Vata autumn", the dosha in its softened colour and the moment in ink. `style` sets how it invites
+/// The app's one way of naming a moment: "Kapha morning" or "Vata autumn", the dosha in its
+/// softened colour and the moment in ink. `style` sets how it invites
 /// a tap: a dotted line for a link, a soft wash for the chosen side of a switch, or nothing.
 struct DoshaToken: View {
   enum Style { case link, chosen, unchosen, plain }
@@ -746,10 +728,6 @@ struct DoshaToken: View {
 
   var body: some View {
     HStack(spacing: 7) {
-      Circle()
-        .fill(dosha.color)
-        .frame(width: size * 0.62, height: size * 0.62)
-        .blur(radius: 1.2)
       (Text(dosha.name).foregroundStyle(dosha.softInk) + Text(" \(moment)").foregroundStyle(ink.opacity(0.7)))
         .font(.manrope(size, .medium, relativeTo: .subheadline))
         .overlay(alignment: .bottom) {

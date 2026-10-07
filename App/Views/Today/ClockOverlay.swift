@@ -198,7 +198,6 @@ struct ClockOverlay: View {
           .font(isInline ? .manrope(16, .medium, relativeTo: .callout) : TodayType.detail)
           .lineLimit(1)
           .minimumScaleFactor(0.85)
-          .padding(.top, isInline ? 12 : 0)
         }
 
         Group {
