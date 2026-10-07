@@ -975,14 +975,14 @@ struct RhythmArc: View {
 
   private var stops: [Gradient.Stop] { cycle == .day ? Self.doshaStops : Self.seasonDoshaStops }
 
-  /// Small signs around the outside: sunrise, sun and moon for the day; the four seasons for the year.
+  /// Small signs around the outside: sun and moon for the day; the four seasons for the year.
   /// Each sits at its place on the cycle, in the colour of the dosha that rules it.
   private var marks: [(symbol: String, at: Double, color: Color)] {
     switch cycle {
     case .day:
-      [("sunrise", 7, Dosha.at(hour: 7).deepColor),
-       ("sun.max", 12, Dosha.at(hour: 12).deepColor),
-       ("moon", 21, Dosha.at(hour: 21).deepColor)]
+      // The sun at midday above, the moon at midnight below.
+      [("sun.max", 12, Dosha.at(hour: 12).deepColor),
+       ("moon", 0, Dosha.at(hour: 0).deepColor)]
     case .year:
       [("snowflake", 0.5, Season.winter.dosha.deepColor),
        ("camera.macro", 3.5, Season.spring.dosha.deepColor),
@@ -1023,8 +1023,8 @@ struct RhythmArc: View {
         ForEach(marks, id: \.symbol) { mark in
           let a = angle(mark.at)
           Image(systemName: mark.symbol)
-            .font(.system(size: 13, weight: .light))
-            .foregroundStyle(mark.color.opacity(0.75))
+            .font(.system(size: 12, weight: .ultraLight))
+            .foregroundStyle(mark.color.opacity(0.4))
             .position(x: center.x + (radius + 30) * cos(a.radians), y: center.y + (radius + 30) * sin(a.radians))
             .accessibilityHidden(true)
         }
