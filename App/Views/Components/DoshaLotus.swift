@@ -87,6 +87,7 @@ struct DoshaLotus: View {
 
       if let focus {
         layerCard(focus)
+          .padding(.top, 14)
           .id("\(selected)-\(focus)")
           .transition(.opacity)
       }
@@ -317,7 +318,7 @@ struct DoshaLotus: View {
               Image(systemName: "arrow.right").font(.system(size: 14, weight: .light))
             }
             .font(.fraunces(18, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(selected.deepColor)
             .contentShape(.rect)
           }
           .buttonStyle(.plain)

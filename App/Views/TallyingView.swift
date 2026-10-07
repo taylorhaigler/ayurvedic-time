@@ -32,12 +32,10 @@ struct TallyingView: View {
       }
       .rotationEffect(.degrees(isSpinning ? 360 : 0))
       .frame(width: 200, height: 200)
-
-      Text("Tallying your answers…")
-        .font(.fraunces(20, .italic, relativeTo: .title3))
-        .foregroundStyle(Palette.softInk)
     }
-    .accessibilityElement(children: .combine)
+    // The swirling orbs say it on their own; screen readers still hear what's happening.
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Tallying your answers")
     .onAppear {
       guard !reduceMotion else { return }
       withAnimation(.linear(duration: 3).repeatForever(autoreverses: false)) {
