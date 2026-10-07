@@ -306,14 +306,22 @@ struct DoshaLotus: View {
         }
         .padding(.top, -8)
       } else {
-        Button {
-          onExplore(selected)
-        } label: {
-          Label("Explore \(selected.name) in full", systemImage: "arrow.up.right")
-            .font(.manrope(15, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(selected.deepColor)
+        // The way onward, resting at the right of the card like every quiet button.
+        HStack {
+          Spacer()
+          Button {
+            onExplore(selected)
+          } label: {
+            HStack(spacing: 8) {
+              Text("Explore \(selected.name) in full")
+              Image(systemName: "arrow.right").font(.system(size: 14, weight: .light))
+            }
+            .font(.fraunces(18, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.accent)
+            .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
         .padding(.top, 14)
       }
     }

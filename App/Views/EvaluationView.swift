@@ -210,7 +210,7 @@ struct EvaluationView: View {
     .padding(.horizontal, 24)
     .padding(.bottom, 8)
     .padding(.top, 8)
-    .background(Palette.cream.opacity(0.55).ignoresSafeArea())
+    // No band behind the button: it rests straight on the sky.
   }
 
   /// Moves between questions gently: the current one fades softly away, the next is put in place

@@ -87,10 +87,21 @@ struct ResultView: View {
         .doshaAppearance(entrance, order: 3)
 
 
+        // A quiet dotted link, like the app's other gentle choices.
         Button(action: onRetake) {
-          Text("Retake Evaluation")
+          Text("Retake evaluation")
+            .font(.fraunces(18, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.accent)
+            .overlay(alignment: .bottom) {
+              Line()
+                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                .frame(height: 1)
+                .offset(y: 3)
+                .foregroundStyle(Palette.accent.opacity(0.45))
+            }
+            .contentShape(.rect)
         }
-        .buttonStyle(SoftButtonStyle())
+        .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .padding(.top, 56)
       }

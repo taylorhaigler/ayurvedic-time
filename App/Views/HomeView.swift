@@ -127,6 +127,6 @@ struct HomeView: View {
     .padding(.top, 12)
     .padding(.bottom, 8)
     .frame(maxWidth: .infinity, alignment: .trailing)
-    .background(Palette.cream.opacity(0.55).ignoresSafeArea())
+    // No band behind the button: it rests straight on the sky.
   }
 }

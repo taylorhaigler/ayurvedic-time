@@ -28,12 +28,8 @@ struct ConstitutionBreakdown: View {
         }
       }
     }
-    .padding(20)
-    .background {
-      RoundedRectangle(cornerRadius: 20, style: .continuous)
-        .fill(.white.opacity(0.6))
-        .strokeBorder(Palette.line, lineWidth: 1)
-    }
+    // No card: the blend sits straight on the page's sky.
+    .padding(.vertical, 8)
     .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: didFinishCounting) { _, finished in
       finished && settings.haptics
     }
