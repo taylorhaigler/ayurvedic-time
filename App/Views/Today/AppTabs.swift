@@ -1136,7 +1136,7 @@ struct ReflectionView: View {
     ScrollViewReader { reader in
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
-        Eyebrow("Reflection of your days")
+        Eyebrow("Reflections")
         if store.entries.isEmpty && store.notes.isEmpty {
           Text("Each day you check in with your energy on Today, it gathers here, so you can begin to notice your own rhythms.")
             .font(.manrope(16, relativeTo: .body))

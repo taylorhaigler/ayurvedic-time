@@ -110,7 +110,7 @@ struct SettingsView: View {
         }
       }
       .scrollContentBackground(.hidden)
-      .background(Palette.cream)
+      .background(TodaySky(obstacles: []))
       .font(.manrope(16, relativeTo: .body))
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)

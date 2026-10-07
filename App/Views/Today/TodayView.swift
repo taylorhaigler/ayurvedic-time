@@ -87,7 +87,7 @@ struct TodayView: View {
           .opacity(hasArrived ? 1 : 0)
           .offset(y: hasArrived ? 0 : 8)
         }
-        .padding(.horizontal, 26)
+        .padding(.horizontal, 28)
         // The check-in rests a little above the menu bar.
         .padding(.bottom, 28)
         // At least a screen tall, so the check-in can sit at the bottom.
@@ -143,9 +143,7 @@ struct TodayView: View {
   private var clockPage: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .center) {
-        Text("Āyurvedic clock")
-          .font(TodayType.phase)
-          .foregroundStyle(phase.ink.opacity(0.75))
+        Eyebrow("Āyurvedic clock")
         Spacer()
         Button("Back to today", systemImage: "xmark", action: closeClock)
         .labelStyle(.iconOnly)
@@ -159,7 +157,7 @@ struct TodayView: View {
                    startingMode: clockMode, isInline: true,
                    onClose: closeClock)
     }
-    .padding(.horizontal, 26)
+    .padding(.horizontal, 28)
     .padding(.top, 8)
     .padding(.bottom, 28)
   }
@@ -737,6 +735,20 @@ struct PopupSky: View {
       startPoint: .top, endPoint: .bottom
     )
   }
+}
+
+/// Headlines in the hour's own ink, the peach-brown of Today's "Morning", on every screen.
+struct HeadlineInk: ViewModifier {
+  @Environment(TuningSettings.self) private var settings
+
+  func body(content: Content) -> some View {
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
+    content.foregroundStyle(phase.ink.opacity(0.75))
+  }
+}
+
+extension View {
+  func headlineInk() -> some View { modifier(HeadlineInk()) }
 }
 
 /// The sky's colour at the very bottom of the screen, where the menu bar rests, so the bar melts

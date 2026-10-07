@@ -13,12 +13,12 @@ struct DoshaDetailView: View {
   var body: some View {
     ScrollView {
       content
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 28)
         .padding(.bottom, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .defaultScrollAnchor(.top)
-    .background(Palette.cream.ignoresSafeArea())
+    .background(TodaySky(obstacles: []))
     .navigationTitle(dosha.name)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -41,7 +41,7 @@ struct DoshaDetailView: View {
         Eyebrow(dosha.elements, color: dosha.deepColor)
         Text(dosha.name)
           .font(.fraunces(40, .medium, relativeTo: .largeTitle))
-          .foregroundStyle(Palette.accent)
+          .headlineInk()
         Text(dosha.tagline)
           .font(.manrope(15, .medium, relativeTo: .subheadline))
           .foregroundStyle(Palette.softInk)

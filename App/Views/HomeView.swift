@@ -4,10 +4,10 @@ import SwiftUI
 struct HomeView: View {
   var onBegin: () -> Void
   var onResume: () -> Void
-  var onSettings: () -> Void = {}
 
   @Environment(EvaluationStore.self) private var store
   @State private var exploring: Dosha?
+  @Namespace private var morph
   @State private var isShowingPrimer = false
   @State private var hasAppeared = false
   /// Shorter screens (like iPhone 14 Pro) tighten the spacing so everything fits without shrinking.
@@ -17,10 +17,9 @@ struct HomeView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: isCompact ? 10 : 20) {
         Eyebrow("What is my Dosha?")
-        Text("Discover\nyour Dosha")
-          .font(.fraunces(46, relativeTo: .largeTitle))
-          .foregroundStyle(Palette.accent)
-          .lineSpacing(-4)
+        Text("Discover your Dosha")
+          .font(TodayType.phase)
+          .headlineInk()
         Text("Evaluate patterns in your body, mind and daily rhythms to identify your unique constitution.")
           .font(.manrope(19, relativeTo: .title3))
           .foregroundStyle(Palette.ink.opacity(0.85))
@@ -35,17 +34,23 @@ struct HomeView: View {
           }
           .font(.manrope(14, .semibold, relativeTo: .subheadline))
           .foregroundStyle(Palette.accent)
-          .padding(.leading, 10)
-          .padding(.trailing, 14)
-          .padding(.vertical, 8)
-          // A soft veil over the sky rather than a solid chip.
-          .background(Color.white.opacity(0.22), in: .capsule)
+          // A dotted line, like every quiet link in the app, rather than a chip.
+          .overlay(alignment: .bottom) {
+            Line()
+              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+              .frame(height: 1)
+              .offset(y: 4)
+              .foregroundStyle(Palette.accent.opacity(0.45))
+              .padding(.leading, 30)
+          }
+          .padding(.vertical, 6)
           .contentShape(.capsule)
         }
         .buttonStyle(.plain)
 
         // The elements and their caption scale with the screen, keeping their designed proportions.
         FiveElementsView { exploring = $0 }
+          .matchedTransitionSource(id: "elements", in: morph)
           .scaleEffect(LayoutScale.factor, anchor: .top)
           .frame(height: 348 * LayoutScale.factor, alignment: .top)
           .frame(maxWidth: .infinity)
@@ -65,9 +70,6 @@ struct HomeView: View {
     .scrollBounceBehavior(.basedOnSize)
     // The hour's sky, as on Today, so the whole app shares one light.
     .background(TodaySky(obstacles: []))
-    .overlay(alignment: .topTrailing) {
-      SettingsButton(action: onSettings)
-    }
     .safeAreaInset(edge: .bottom) {
       actions
     }
@@ -81,6 +83,8 @@ struct HomeView: View {
       NavigationStack {
         DoshaDetailView(dosha: dosha)
       }
+      // The dosha grows out of the elements rather than sliding up from below.
+      .navigationTransition(.zoom(sourceID: "elements", in: morph))
     }
     .sheet(isPresented: $isShowingPrimer) {
       DoshaPrimerView()

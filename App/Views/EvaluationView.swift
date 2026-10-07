@@ -29,7 +29,7 @@ struct EvaluationView: View {
             .transition(.identity)
             .opacity(isQuestionVisible ? 1 : 0)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 24)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
@@ -207,7 +207,7 @@ struct EvaluationView: View {
       .disabled(evaluation.selection == nil)
       .animation(.smooth, value: evaluation.isLast)
     }
-    .padding(.horizontal, 20)
+    .padding(.horizontal, 24)
     .padding(.bottom, 8)
     .padding(.top, 8)
     .background(Palette.cream.opacity(0.55).ignoresSafeArea())

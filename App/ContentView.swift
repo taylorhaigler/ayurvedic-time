@@ -16,8 +16,7 @@ struct ContentView: View {
         },
         onResume: {
           path = [.evaluation(resuming: store.saved)]
-        },
-        onSettings: { isShowingSettings = true }
+        }
       )
       .navigationDestination(for: Route.self) { route in
         switch route {

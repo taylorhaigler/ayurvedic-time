@@ -94,10 +94,11 @@ struct ResultView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 56)
       }
-      .padding(.horizontal, 24)
+      .padding(.horizontal, 28)
       .padding(.bottom, 32)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
+    .background(TodaySky(obstacles: []))
     .onAppear {
       guard startsAtLotus else { return }
       Task {
@@ -141,7 +142,7 @@ struct ResultView: View {
         Eyebrow("Your Constitution")
         Text(constitution.title)
           .font(.fraunces(46, .medium, relativeTo: .largeTitle))
-          .foregroundStyle(Palette.accent)
+          .headlineInk()
           .multilineTextAlignment(.center)
           .minimumScaleFactor(0.7)
         if constitution.kind == .tridoshic {
