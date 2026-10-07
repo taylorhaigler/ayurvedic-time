@@ -538,6 +538,24 @@ struct ReflectionView: View {
                 (around.name, around.deepColor),
                 (" hours, \(meeting).", nil)]))
     }
+    // In the year, each season lived so far becomes a pattern of its own.
+    if zoom == .year {
+      let year = calendar.component(.year, from: .now)
+      for season in yearChapters.reversed() {
+        let felt = store.entries.filter { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
+        let sentence = Self.observation(felt)
+        // "Generally lively in the mornings…" becomes "generally felt lively in the mornings…".
+        let rest = sentence.hasPrefix("Generally ")
+          ? "generally felt " + sentence.dropFirst("Generally ".count)
+          : sentence.prefix(1).lowercased() + sentence.dropFirst()
+        insights.append(Insight(
+          id: "season-\(year)-\(season.rawValue)",
+          text: "In \(season.name.lowercased()), you've \(rest)",
+          color: season.dosha.color,
+          evidence: felt.sorted { $0.date > $1.date },
+          parts: [("In ", nil), (season.name.lowercased(), season.dosha.deepColor), (", you've \(rest)", nil)]))
+      }
+    }
     return insights
   }
 
@@ -577,27 +595,12 @@ struct ReflectionView: View {
         openEvidence = nil
       }
     }
-    return VStack(alignment: .trailing, spacing: 6) {
-      insightCard(insights[index])
-        .id(insights[index].id)
-        .transition(.asymmetric(
-          insertion: .opacity.combined(with: .offset(x: insightDirection >= 0 ? 24 : -24)),
-          removal: .opacity.combined(with: .offset(x: insightDirection >= 0 ? -24 : 24))))
-        .frame(maxWidth: .infinity, alignment: .leading)
-      if insights.count > 1 {
-        HStack(spacing: 6) {
-          ForEach(insights.indices, id: \.self) { dot in
-            Circle()
-              .fill(Palette.ink.opacity(dot == index ? 0.55 : 0.18))
-              .frame(width: 5, height: 5)
-              .onTapGesture { move(dot - index) }
-          }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement()
-        .accessibilityLabel("Pattern \(index + 1) of \(insights.count)")
-      }
-    }
+    return insightCard(insights[index])
+      .id(insights[index].id)
+      .transition(.asymmetric(
+        insertion: .opacity.combined(with: .offset(x: insightDirection >= 0 ? 24 : -24)),
+        removal: .opacity.combined(with: .offset(x: insightDirection >= 0 ? -24 : 24))))
+      .frame(maxWidth: .infinity, alignment: .leading)
     .clipped()
     .contentShape(.rect)
     // The swipe wins over a pattern's tap, so a sideways drag always moves to the next pattern.
@@ -609,6 +612,31 @@ struct ReflectionView: View {
         }
     )
     .onChange(of: insights.count) { _, count in insightPage = min(insightPage, max(count - 1, 0)) }
+  }
+
+  /// Small dots for the patterns in view, the current one darker. Tap one to move to it.
+  @ViewBuilder
+  private var pagerDots: some View {
+    let count = visibleInsights.count
+    if count > 1 {
+      let index = min(insightPage, count - 1)
+      HStack(spacing: 6) {
+        ForEach(0..<count, id: \.self) { dot in
+          Circle()
+            .fill(Palette.ink.opacity(dot == index ? 0.55 : 0.18))
+            .frame(width: 5, height: 5)
+            .onTapGesture {
+              withAnimation(.easeInOut(duration: 0.4)) {
+                insightDirection = dot >= index ? 1 : -1
+                insightPage = dot
+                openEvidence = nil
+              }
+            }
+        }
+      }
+      .accessibilityElement()
+      .accessibilityLabel("Pattern \(index + 1) of \(count)")
+    }
   }
 
   /// One pattern in the pager.
@@ -630,10 +658,8 @@ struct ReflectionView: View {
       Button {
         withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       } label: {
-        // A faint chevron at the sentence's end hints it opens onto the days behind it.
-        (sentence + Text("  ") + Text(Image(systemName: showsEvidence ? "chevron.up" : "chevron.down"))
-          .font(.system(size: 11, weight: .regular))
-          .foregroundStyle(Palette.ink.opacity(0.3)))
+        // Tap the pattern to see the reflections behind it.
+        sentence
           .font(.fraunces(19, relativeTo: .body))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
@@ -644,6 +670,13 @@ struct ReflectionView: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel(text)
+      .accessibilityHint(showsEvidence ? "Hides the reflections behind this" : "Shows the reflections behind this")
+
+      // The most relevant reflections behind the pattern, once, right beneath it.
+      if showsEvidence {
+        evidenceList(insight)
+          .transition(.opacity.combined(with: .offset(y: 4)))
+      }
 
       HStack(spacing: 16) {
         if answer == true {
@@ -659,7 +692,12 @@ struct ReflectionView: View {
           Button { respond(to: insight, false) } label: { dottedText("Not quite") }
             .buttonStyle(.plain)
         }
+        Spacer()
+        // The dots showing which pattern this is sit on the same line.
+        pagerDots
       }
+      // Room for the dotted underlines within the pager's edge.
+      .padding(.bottom, 6)
     }
   }
 
@@ -673,26 +711,17 @@ struct ReflectionView: View {
     openInsight.map { Set($0.evidence.map { Calendar.current.startOfDay(for: $0.date) }) }
   }
 
-  /// The open pattern's reflections, listed beneath the tally.
-  @ViewBuilder
-  private var openEvidenceList: some View {
-    if let insight = openInsight {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("The days behind this")
-          .font(.manrope(12, .medium, relativeTo: .caption))
-          .foregroundStyle(Palette.softInk)
-        evidenceList(insight)
-      }
-      .padding(.top, 4)
-      .transition(.opacity.combined(with: .offset(y: 4)))
-    }
-  }
-
-  /// Up to five days behind a pattern: the day, its feeling, and any words kept that day and hour.
+  /// The three most relevant days behind a pattern: the day, its feeling, and any words kept that day and hour.
   private func evidenceList(_ insight: Insight) -> some View {
     let calendar = Calendar.current
     return VStack(alignment: .leading, spacing: 10) {
-      ForEach(insight.evidence.prefix(5)) { entry in
+      // The most relevant first: days with words kept, then the most recent.
+      let ranked = insight.evidence.sorted { a, b in
+        let aw = store.notes.contains { calendar.isDate($0.date, inSameDayAs: a.date) && $0.phase == a.phase }
+        let bw = store.notes.contains { calendar.isDate($0.date, inSameDayAs: b.date) && $0.phase == b.phase }
+        return aw != bw ? aw : a.date > b.date
+      }
+      ForEach(ranked.prefix(3)) { entry in
         let words = store.notes.first { calendar.isDate($0.date, inSameDayAs: entry.date) && $0.phase == entry.phase }
         HStack(alignment: .top, spacing: 10) {
           Circle()
@@ -812,13 +841,6 @@ struct ReflectionView: View {
             .foregroundStyle(Palette.softInk)
         } else {
           insightPager(insights)
-        }
-        // In the year, each season's chapter joins the patterns, above the year's ribbon.
-        if zoom == .year {
-          let year = Calendar.current.component(.year, from: .now)
-          ForEach(yearChapters.reversed(), id: \.self) { season in
-            yearChapter(season, year: year)
-          }
         }
       }
       .padding(.top, 18)
@@ -1075,7 +1097,6 @@ struct ReflectionView: View {
             switch zoom {
             case .days:
               // Just today; the rest of the week lives in Week. An open pattern's days come first.
-              openEvidenceList.padding(.bottom, 12)
               dayTimeline
             case .weeks: weeksView.onAppear { toggled.removeAll() }
             case .months: monthsView
@@ -1191,7 +1212,6 @@ struct ReflectionView: View {
         }
       }
       content()
-      openEvidenceList
     }
     .padding(.top, 6)
     .frame(maxWidth: .infinity, alignment: .leading)
