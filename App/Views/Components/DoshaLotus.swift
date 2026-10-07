@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The result explored along a faint thread: each stop is one facet of the dosha, closed until
-/// tapped. An opened facet shows a single line first, then reveals more, layer by layer, as the
-/// person chooses to go deeper. Nothing is shown as a list up front; there is always something left to open.
+/// The result explored as a lotus: each petal is one facet of the dosha, closed until tapped.
+/// An opened petal shows a single line first, then reveals more, layer by layer, as the person
+/// chooses to go deeper. Nothing is shown as a list up front; there is always something left to open.
 struct DoshaLotus: View {
   /// The leading doshas, strongest first.
   var doshas: [Dosha]
@@ -11,20 +11,6 @@ struct DoshaLotus: View {
   @State private var selected: Dosha
   @State private var focus: Facet?
   @State private var depth = 0
-  @State private var card = 0
-
-  /// The three cards of the story, in order.
-  enum Card: CaseIterable, Hashable {
-    case who, feel, balance
-
-    var title: String {
-      switch self {
-      case .who: "Who you are"
-      case .feel: "How you feel it"
-      case .balance: "Finding balance"
-      }
-    }
-  }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(doshas: [Dosha], onExplore: @escaping (Dosha) -> Void) {
@@ -83,116 +69,34 @@ struct DoshaLotus: View {
 
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    VStack(spacing: 18) {
       if doshas.count > 1 {
         doshaPicker
       }
-      // Three cards to swipe through: who you are, how you feel it, finding balance.
-      TabView(selection: $card) {
-        ForEach(Array(Card.allCases.enumerated()), id: \.element) { index, item in
-          storyCard(item)
-            .padding(.horizontal, 2)
-            .tag(index)
-        }
+      lotus
+        .frame(width: 252, height: 168)
+        .padding(.top, 26)
+        .padding(.horizontal, 44)
+        .frame(maxWidth: .infinity)
+      // A quiet hint beneath the flower, read once you've seen what to tap.
+      if focus == nil {
+        Text("Tap a petal")
+          .font(.fraunces(14, .italic, relativeTo: .footnote))
+          .foregroundStyle(Palette.softInk.opacity(0.8))
+          .frame(maxWidth: .infinity)
+          .padding(.top, 6)
+          .transition(.opacity)
       }
-      .tabViewStyle(.page(indexDisplayMode: .never))
-      .frame(height: 280)
-      .id(selected)
-      // Small dots in the dosha's colour show which card is in view.
-      HStack(spacing: 7) {
-        ForEach(Card.allCases.indices, id: \.self) { index in
-          Circle()
-            .fill(selected.deepColor.opacity(index == card ? 0.7 : 0.2))
-            .frame(width: 6, height: 6)
-        }
+
+      if let focus {
+        layerCard(focus)
+          .padding(.top, 14)
+          .id("\(selected)-\(focus)")
+          .transition(.opacity)
       }
-      .frame(maxWidth: .infinity)
-      .accessibilityHidden(true)
     }
     .animation(.easeInOut(duration: 0.5), value: focus)
     .animation(.easeInOut(duration: 0.5), value: selected)
-  }
-
-  /// One stop on the thread: a node and the facet's name, opening its layers beneath when tapped.
-  private func threadStop(_ facet: Facet) -> some View {
-    let isOpen = focus == facet
-    let all = layers(facet)
-    return VStack(alignment: .leading, spacing: 12) {
-      Button {
-        withAnimation(.easeInOut(duration: 0.5)) {
-          if isOpen { focus = nil } else { focus = facet; depth = 0 }
-        }
-      } label: {
-        HStack(spacing: 14) {
-          // Hollow until opened, then filled in the dosha's colour.
-          Circle()
-            .fill(isOpen ? selected.color.opacity(0.7) : Palette.cream)
-            .overlay(Circle().stroke(isOpen ? selected.color : Palette.ink.opacity(0.22), lineWidth: 1))
-            .frame(width: 9, height: 9)
-            .frame(width: 16)
-          Text(facet.title)
-            .font(.fraunces(isOpen ? 20 : 18, isOpen ? .medium : .regular, relativeTo: .title3))
-            .italic(!isOpen)
-            .foregroundStyle(Palette.accent)
-            .overlay(alignment: .bottom) {
-              if !isOpen {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .foregroundStyle(Palette.accent.opacity(0.4))
-              }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(.isHeader)
-      .accessibilityHint(isOpen ? "Folds this section" : "Opens this section")
-
-      if isOpen {
-        VStack(alignment: .leading, spacing: 14) {
-          Text(facet.intro)
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(bodyInk.opacity(0.85))
-            .lineSpacing(4)
-            .fixedSize(horizontal: false, vertical: true)
-          VStack(alignment: .leading, spacing: 16) {
-            ForEach(0...min(depth, all.count - 1), id: \.self) { index in
-              layerView(all[index], isNewest: index == depth)
-                .transition(.opacity.combined(with: .offset(y: 6)))
-            }
-          }
-          if depth < all.count - 1 {
-            MoreChevron {
-              withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
-            }
-            .padding(.top, -6)
-          } else {
-            HStack {
-              Spacer()
-              Button {
-                onExplore(selected)
-              } label: {
-                HStack(spacing: 8) {
-                  Text("Explore \(selected.name) in full")
-                  Image(systemName: "arrow.right").font(.system(size: 14, weight: .light))
-                }
-                .font(.fraunces(18, .italic, relativeTo: .callout))
-                .foregroundStyle(selected.deepColor)
-                .contentShape(.rect)
-              }
-              .buttonStyle(.plain)
-            }
-            .padding(.top, 6)
-          }
-        }
-        .padding(.leading, 30)
-        .id("\(selected)-\(facet)")
-        .transition(.opacity.combined(with: .offset(y: -6)))
-      }
-    }
   }
 
   // MARK: Lotus
@@ -276,7 +180,6 @@ struct DoshaLotus: View {
           selected = dosha
           focus = nil
           depth = 0
-          card = 0
         } label: {
           Text(dosha.name)
             .font(.manrope(16, .medium, relativeTo: .callout))
@@ -373,68 +276,6 @@ struct DoshaLotus: View {
 
   /// One warm ink for all of a card's text, drawn from the dosha's own colour so the card reads as one piece.
   private var bodyInk: Color { selected.deepColor.mix(with: Palette.ink, by: 0.45) }
-
-  /// One card: a short headline and two or three lines, in a soft wash of the dosha's colour.
-  private func storyCard(_ item: Card) -> some View {
-    let profile = selected.profile
-    return VStack(alignment: .leading, spacing: 14) {
-      Eyebrow(item.title, color: selected.deepColor)
-      switch item {
-      case .who:
-        cardLine("\(selected.name) is made of \(selected.elements.lowercased()), the energy of \(selected.tagline.lowercased()).")
-        FlowLayout(spacing: 6) {
-          ForEach(profile.qualities, id: \.self) { quality in
-            QualityChip(quality: quality, dosha: selected)
-          }
-        }
-      case .feel:
-        if let body = profile.body.first { cardPoint("In your body", body) }
-        if let mind = profile.mind.first { cardPoint("In your mind", mind) }
-      case .balance:
-        cardLine(profile.balanceWith)
-        cardPoint("Your time", timeOfDay.replacingOccurrences(of: "In the day, ", with: ""))
-        Spacer(minLength: 0)
-        HStack {
-          Spacer()
-          Button { onExplore(selected) } label: {
-            HStack(spacing: 8) {
-              Text("Explore \(selected.name) in full")
-              Image(systemName: "arrow.right").font(.system(size: 14, weight: .light))
-            }
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(selected.deepColor)
-            .contentShape(.rect)
-          }
-          .buttonStyle(.plain)
-        }
-      }
-      Spacer(minLength: 0)
-    }
-    .padding(22)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(selected.tint(0.12), in: .rect(cornerRadius: 20, style: .continuous))
-  }
-
-  private func cardLine(_ text: String) -> some View {
-    Text(text)
-      .font(.fraunces(19, relativeTo: .title3))
-      .foregroundStyle(bodyInk)
-      .lineSpacing(5)
-      .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private func cardPoint(_ label: String, _ text: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(label)
-        .font(.fraunces(14, .italic, relativeTo: .footnote))
-        .foregroundStyle(selected.deepColor.opacity(0.8))
-      Text(text.hasSuffix(".") ? text : text + ".")
-        .font(.manrope(16, relativeTo: .body))
-        .foregroundStyle(bodyInk)
-        .lineSpacing(4)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-  }
 
   private func layerCard(_ facet: Facet) -> some View {
     let all = layers(facet)
