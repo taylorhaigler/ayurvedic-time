@@ -22,6 +22,18 @@ extension Dosha {
     }
   }
 
+  /// The same hours, briefly: "6 to 10 am", "10 am to 2 pm".
+  func shortHours(atNight: Bool) -> String {
+    switch (self, atNight) {
+    case (.kapha, false): "6 to 10 am"
+    case (.kapha, true): "6 to 10 pm"
+    case (.pitta, false): "10 am to 2 pm"
+    case (.pitta, true): "10 pm to 2 am"
+    case (.vata, false): "2 to 6 pm"
+    case (.vata, true): "2 to 6 am"
+    }
+  }
+
   /// Where the dosha's hours begin on a twelve-hour face.
   var clockStart: Double {
     switch self {
@@ -188,13 +200,6 @@ struct ClockOverlay: View {
           .lineLimit(1)
           .minimumScaleFactor(0.85)
           .padding(.top, isInline ? 12 : 0)
-
-          // How this meets your dosha, close to the time or season it's about.
-          if isInline {
-            personal
-              .padding(.top, 18)
-              .padding(.bottom, 4)
-          }
         }
 
         Group {
@@ -426,9 +431,13 @@ struct ClockOverlay: View {
       VStack(alignment: .leading, spacing: 8) {
         if isInline {
           // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
-          Text(dosha.hours(atNight: isNight).prefix(1).uppercased() + dosha.hours(atNight: isNight).dropFirst())
+          Text(dosha.shortHours(atNight: isNight))
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.55))
+          // How this meets your dosha, just beneath the time or season it's about.
+          personal
+            .padding(.top, 4)
+            .padding(.bottom, 10)
           // The words run the full width, with a soft plus resting after the last one.
           invitationWithPlus(dosha.hoursFeel)
         } else {
@@ -453,6 +462,10 @@ struct ClockOverlay: View {
           Text(item.name)
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.55))
+          // How this meets your dosha, just beneath the time or season it's about.
+          personal
+            .padding(.top, 4)
+            .padding(.bottom, 10)
           // The words run the full width, with a soft plus resting after the last one.
           invitationWithPlus(item.why)
         } else {
