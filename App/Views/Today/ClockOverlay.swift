@@ -186,10 +186,9 @@ struct ClockOverlay: View {
           // Where you are, plainly, and the switch between views: the day's part, or the season.
           HStack(spacing: 6) {
             if isInline {
-              // Like Today's line beneath the hour: the dosha words tinted and a touch bolder.
-              modeLink(.day, Text(now.name).fontWeight(.semibold).foregroundStyle(now.deepColor.mix(with: now.color, by: 0.25)) + Text(" time"))
-              Text("·").foregroundStyle(ink.opacity(0.4))
-              modeLink(.year, Text(season.dosha.name).fontWeight(.semibold).foregroundStyle(season.dosha.deepColor.mix(with: season.dosha.color, by: 0.25)) + Text(" season"))
+              // The same tokens as Today, as a quiet switch: the chosen side rests on a soft wash.
+              tokenSwitch(.day, now, phase.name.lowercased())
+              tokenSwitch(.year, season.dosha, season.name.lowercased())
             } else {
             modeLink(.day, Text("\(phase.name) · ") + Text("\(now.name) time").foregroundStyle(now.deepColor))
             Text("·").foregroundStyle(ink.opacity(0.4))
@@ -339,6 +338,24 @@ struct ClockOverlay: View {
 
   /// One half of the summary line, which also switches the clock's view. The view in use is
   /// underlined; the other is softer, with a dotted line inviting a tap.
+  /// One side of the clock's switch, drawn as a dosha token.
+  private func tokenSwitch(_ target: ClockMode, _ dosha: Dosha, _ moment: String) -> some View {
+    let isOn = currentMode == target
+    return Button {
+      withAnimation(.easeInOut(duration: 0.5)) {
+        mode = target
+        selected = nil
+        depth = 0
+        isShowingPersonal = false
+      }
+    } label: {
+      DoshaToken(dosha: dosha, moment: moment, ink: ink, style: isOn ? .chosen : .unchosen, size: 15)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("\(dosha.name) \(moment)")
+    .accessibilityAddTraits(isOn ? .isSelected : [])
+  }
+
   private func modeLink(_ target: ClockMode, _ label: Text) -> some View {
     let isOn = currentMode == target
     return Button {

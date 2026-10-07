@@ -826,20 +826,10 @@ struct ReflectionView: View {
       .contentShape(.rect)
   }
 
-  /// The time or season label, in its dosha's colour and dotted, opening the Āyurvedic clock.
-  private func clockLink(_ text: String, color: Color) -> some View {
+  /// The time or season as a dosha token, dotted, opening the Āyurvedic clock.
+  private func clockLink(_ dosha: Dosha, moment: String) -> some View {
     Button { onOpenClock(zoom == .days ? .day : .year) } label: {
-      Text(text)
-        .font(.manrope(15, .semibold, relativeTo: .subheadline))
-        .foregroundStyle(color)
-        .overlay(alignment: .bottom) {
-          Line()
-            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-            .frame(height: 1)
-            .offset(y: 3)
-            .foregroundStyle(color.opacity(0.5))
-        }
-        .contentShape(.rect)
+      DoshaToken(dosha: dosha, moment: moment, size: 15)
     }
     .buttonStyle(.plain)
     .accessibilityHint("Opens the Āyurvedic clock")
@@ -870,7 +860,7 @@ struct ReflectionView: View {
       let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: focus)?.start ?? focus
       return ("My week", "Week of \(Self.ordinalDay(start))")
     case .months: return ("My month", now.formatted(.dateTime.month(.wide)))
-    case .seasons: return ("My \(season.name.lowercased())", "\(season.dosha.name) season")
+    case .seasons: return ("My \(season.name.lowercased())", "\(season.dosha.name) \(season.name.lowercased())")
     case .year: return ("My year", String(calendar.component(.year, from: now)))
     }
   }
@@ -889,7 +879,8 @@ struct ReflectionView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           // The hour's or the season's dosha in its own colour; plain dates in grey.
           if zoom == .days || zoom == .seasons {
-            clockLink(subtitle, color: zoom == .days ? currentHourDosha.deepColor : season.dosha.deepColor)
+            clockLink(zoom == .days ? currentHourDosha : season.dosha,
+                      moment: String(subtitle.split(separator: " ", maxSplits: 1).last ?? ""))
           } else {
             Text(subtitle)
               .font(.manrope(15, .semibold, relativeTo: .subheadline))

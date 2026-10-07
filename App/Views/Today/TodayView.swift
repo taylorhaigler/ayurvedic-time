@@ -214,14 +214,15 @@ struct TodayView: View {
         }
         .buttonStyle(.plain)
         .padding(-6)
-        .padding(.trailing, 2)
+        // A little apart from the moment's own orbs, so it reads as you, not the hour.
+        .padding(.trailing, 12)
         .accessibilityLabel("Your dosha: \(constitution.title)")
         .accessibilityHint("Opens more about your dosha")
       }
-      doshaWord(Dosha.at(hour: hour), topic: .time(phase, Dosha.at(hour: hour)))
-      Text("\(phase.name.lowercased()) in")
-      doshaWord(season.dosha, topic: .season(season))
-      Text("season")
+      // ● Kapha morning · ● Vata autumn, each opening its pop-up.
+      doshaWord(Dosha.at(hour: hour), moment: phase.name.lowercased(), topic: .time(phase, Dosha.at(hour: hour)))
+      Text("·").foregroundStyle(ink.opacity(0.35)).padding(.horizontal, 4)
+      doshaWord(season.dosha, moment: season.name.lowercased(), topic: .season(season))
     }
     .font(TodayType.detail)
     .foregroundStyle(ink.opacity(0.65))
@@ -229,23 +230,12 @@ struct TodayView: View {
     .minimumScaleFactor(0.85)
   }
 
-  /// A dosha name tinted in its own colour, opening its pop-up when tapped.
-  private func doshaWord(_ dosha: Dosha, topic: LearnTopic) -> some View {
+  /// The moment as a dosha token, opening its pop-up when tapped.
+  private func doshaWord(_ dosha: Dosha, moment: String, topic: LearnTopic) -> some View {
     Button {
       withAnimation(.easeOut(duration: 0.3)) { learning = topic }
     } label: {
-      Text(dosha.name)
-        .fontWeight(.semibold)
-        .foregroundStyle(dosha.deepColor.mix(with: dosha.color, by: 0.25))
-        // A dotted line in the dosha's colour, so it reads as something to tap.
-        .overlay(alignment: .bottom) {
-          Line()
-            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-            .frame(height: 1)
-            .offset(y: 3)
-            .foregroundStyle(dosha.deepColor.opacity(0.45))
-        }
-        .contentShape(.rect)
+      DoshaToken(dosha: dosha, moment: moment, ink: ink, size: 14)
     }
     .buttonStyle(.plain)
     .accessibilityHint("Learn about \(topic.title)")
@@ -734,6 +724,53 @@ struct PopupSky: View {
       colors: [phase.sky[0].mix(with: season.tint, by: 0.18), phase.sky[1].mix(with: season.tint, by: 0.06)],
       startPoint: .top, endPoint: .bottom
     )
+  }
+}
+
+extension Dosha {
+  /// A softened dosha colour for words: between its deep and light tones, so it sits on the sky.
+  var softInk: Color { deepColor.mix(with: color, by: 0.5) }
+}
+
+/// The app's one way of naming a moment: a small orb in the dosha's colour, then "Kapha morning" or
+/// "Vata autumn", the dosha in its softened colour and the moment in ink. `style` sets how it invites
+/// a tap: a dotted line for a link, a soft wash for the chosen side of a switch, or nothing.
+struct DoshaToken: View {
+  enum Style { case link, chosen, unchosen, plain }
+  var dosha: Dosha
+  /// "morning", "autumn".
+  var moment: String
+  var ink: Color = Palette.ink
+  var style: Style = .link
+  var size: CGFloat = 15
+
+  var body: some View {
+    HStack(spacing: 7) {
+      Circle()
+        .fill(dosha.color)
+        .frame(width: size * 0.62, height: size * 0.62)
+        .blur(radius: 1.2)
+      (Text(dosha.name).foregroundStyle(dosha.softInk) + Text(" \(moment)").foregroundStyle(ink.opacity(0.7)))
+        .font(.manrope(size, .medium, relativeTo: .subheadline))
+        .overlay(alignment: .bottom) {
+          if style == .link {
+            Line()
+              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+              .frame(height: 1)
+              .offset(y: 3)
+              .foregroundStyle(dosha.softInk.opacity(0.5))
+          }
+        }
+    }
+    .padding(.horizontal, style == .chosen || style == .unchosen ? 10 : 0)
+    .padding(.vertical, style == .chosen || style == .unchosen ? 5 : 0)
+    .background {
+      if style == .chosen {
+        Capsule().fill(dosha.color.opacity(0.22))
+      }
+    }
+    .opacity(style == .unchosen ? 0.55 : 1)
+    .contentShape(.rect)
   }
 }
 
