@@ -232,7 +232,7 @@ struct ClockOverlay: View {
           }
         }
         .transition(.opacity)
-        .frame(height: 250)
+        .frame(height: isInline ? 290 : 250)
         .frame(maxWidth: .infinity)
 
         // Everything about the tapped part scrolls within the card, so it never outgrows the screen.
@@ -963,18 +963,39 @@ struct RhythmArc: View {
     .init(color: Dosha.pitta.color, location: 1),
   ]
 
-  /// The seasons' colours, softened toward sand so the year reads as gentle light, not a spectrum.
-  private static let mutedSeasonStops: [Gradient.Stop] = YearFace.seasonStops.map {
-    .init(color: $0.color.mix(with: Palette.sand, by: 0.45), location: $0.location)
-  }
+  /// The year in its doshas' colours, each season's colour at its middle month.
+  private static let seasonDoshaStops: [Gradient.Stop] = [
+    .init(color: Season.winter.dosha.color, location: 0),
+    .init(color: Season.winter.dosha.color, location: 0.5 / 12),
+    .init(color: Season.spring.dosha.color, location: 3.5 / 12),
+    .init(color: Season.summer.dosha.color, location: 6.5 / 12),
+    .init(color: Season.autumn.dosha.color, location: 9.5 / 12),
+    .init(color: Season.winter.dosha.color, location: 1),
+  ]
 
-  private var stops: [Gradient.Stop] { cycle == .day ? Self.doshaStops : Self.mutedSeasonStops }
+  private var stops: [Gradient.Stop] { cycle == .day ? Self.doshaStops : Self.seasonDoshaStops }
+
+  /// Small signs around the outside: sunrise, sun and moon for the day; the four seasons for the year.
+  /// Each sits at its place on the cycle, in the colour of the dosha that rules it.
+  private var marks: [(symbol: String, at: Double, color: Color)] {
+    switch cycle {
+    case .day:
+      [("sunrise", 7, Dosha.at(hour: 7).deepColor),
+       ("sun.max", 12, Dosha.at(hour: 12).deepColor),
+       ("moon", 21, Dosha.at(hour: 21).deepColor)]
+    case .year:
+      [("snowflake", 0.5, Season.winter.dosha.deepColor),
+       ("camera.macro", 3.5, Season.spring.dosha.deepColor),
+       ("sun.max", 6.5, Season.summer.dosha.deepColor),
+       ("leaf", 9.5, Season.autumn.dosha.deepColor)]
+    }
+  }
   private var length: Double { cycle == .day ? 24 : 12 }
 
   var body: some View {
     GeometryReader { proxy in
       let size = proxy.size
-      let radius = min(size.width, size.height) / 2 - 28
+      let radius = min(size.width, size.height) / 2 - 48
       let center = CGPoint(x: size.width / 2, y: size.height / 2)
       let gradient = AngularGradient(stops: stops, center: .center,
                                      startAngle: angle(0), endAngle: angle(0) + .degrees(360))
@@ -998,6 +1019,15 @@ struct RhythmArc: View {
         let point = CGPoint(x: center.x + radius * cos(nowAngle.radians), y: center.y + radius * sin(nowAngle.radians))
         Circle().fill(nowColor).frame(width: 34, height: 34).blur(radius: 10).position(point)
         Circle().fill(Color.white.opacity(0.7)).frame(width: 7, height: 7).blur(radius: 1.5).position(point)
+        // The signs of the day or year, just outside the arc.
+        ForEach(marks, id: \.symbol) { mark in
+          let a = angle(mark.at)
+          Image(systemName: mark.symbol)
+            .font(.system(size: 13, weight: .light))
+            .foregroundStyle(mark.color.opacity(0.75))
+            .position(x: center.x + (radius + 30) * cos(a.radians), y: center.y + (radius + 30) * sin(a.radians))
+            .accessibilityHidden(true)
+        }
         // Now in words, just inside the arc beside the bloom.
         label
           .font(.manrope(12, .medium, relativeTo: .caption))
