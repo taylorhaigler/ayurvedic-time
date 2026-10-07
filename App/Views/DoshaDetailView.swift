@@ -9,6 +9,8 @@ struct DoshaDetailView: View {
   @Environment(\.dismiss) private var dismiss
   /// The deeper sections the reader has unfolded; the page opens on the essence alone.
   @State private var openSections: Set<String> = []
+  /// The visible height of the page, so the essence fills the first screen on its own.
+  @State private var pageHeight: CGFloat = 0
 
   var body: some View {
     ScrollView {
@@ -17,6 +19,10 @@ struct DoshaDetailView: View {
         .padding(.bottom, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
+    // Always open at the top, even as the first screen settles to its full height.
+    .defaultScrollAnchor(.top)
+    .defaultScrollAnchor(.top, for: .sizeChanges)
     .background(Palette.cream.ignoresSafeArea())
     .navigationTitle(dosha.name)
     .navigationBarTitleDisplayMode(.inline)
@@ -33,6 +39,8 @@ struct DoshaDetailView: View {
   private var content: some View {
     let profile = dosha.profile
     return VStack(alignment: .leading, spacing: 26) {
+      // The essence: who this dosha is and its qualities, filling the first screen by itself.
+      VStack(alignment: .leading, spacing: 26) {
       VStack(spacing: 10) {
         DoshaEmblem(dosha: dosha, size: 80, twinkles: true, isAlive: true)
         Eyebrow(dosha.elements, color: dosha.deepColor)
@@ -61,6 +69,9 @@ struct DoshaDetailView: View {
           }
         }
       }
+      }
+      .frame(minHeight: max(pageHeight + 16, 0), alignment: .top)
+
       // The rest waits beneath as quiet invitations, each unfolding in place when tapped.
       VStack(alignment: .leading, spacing: 22) {
         unfolding("In the body") { bullets(profile.body) }
@@ -111,14 +122,14 @@ struct DoshaDetailView: View {
         Text(title)
           .font(.fraunces(isOpen ? 20 : 18, isOpen ? .medium : .regular, relativeTo: .title3))
           .italic(!isOpen)
-          .foregroundStyle(isOpen ? Palette.accent : Palette.ink.opacity(0.7))
+          .foregroundStyle(Palette.accent)
           .overlay(alignment: .bottom) {
             if !isOpen {
               Line()
                 .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
                 .frame(height: 1)
                 .offset(y: 3)
-                .foregroundStyle(Palette.ink.opacity(0.35))
+                .foregroundStyle(Palette.accent.opacity(0.4))
             }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
