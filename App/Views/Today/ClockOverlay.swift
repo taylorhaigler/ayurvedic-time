@@ -201,7 +201,10 @@ struct ClockOverlay: View {
           if isInline {
             // On Today, the clock is an abstract arc of light rather than a dial.
             RhythmArc(cycle: currentMode == .day ? .day : .year,
-                      position: currentMode == .day ? hour : yearPosition, ink: ink) { part in
+                      position: currentMode == .day ? hour : yearPosition, ink: ink,
+                      label: currentMode == .day
+                        ? Text(phase.name) + Text(" · ") + Text(now.name).foregroundStyle(now.deepColor)
+                        : Text(season.name) + Text(" · ") + Text(season.dosha.name).foregroundStyle(season.dosha.deepColor)) { part in
               withAnimation(.easeInOut(duration: 0.4)) {
                 selected = part
                 isShowingPersonal = false
@@ -927,6 +930,8 @@ struct RhythmArc: View {
   /// Hours from midnight for the day; months from January for the year.
   var position: Double
   var ink: Color
+  /// Now in words, resting just inside the arc beside the bloom: "Morning · Kapha", "Autumn · Vata".
+  var label: Text
   var onSelect: (ClockPart) -> Void
 
   /// Noon (or midsummer) at the top, sunrise on the left and sunset on the right, as in the sky.
@@ -945,7 +950,12 @@ struct RhythmArc: View {
     .init(color: Dosha.pitta.color, location: 1),
   ]
 
-  private var stops: [Gradient.Stop] { cycle == .day ? Self.doshaStops : YearFace.seasonStops }
+  /// The seasons' colours, softened toward sand so the year reads as gentle light, not a spectrum.
+  private static let mutedSeasonStops: [Gradient.Stop] = YearFace.seasonStops.map {
+    .init(color: $0.color.mix(with: Palette.sand, by: 0.45), location: $0.location)
+  }
+
+  private var stops: [Gradient.Stop] { cycle == .day ? Self.doshaStops : Self.mutedSeasonStops }
   private var length: Double { cycle == .day ? 24 : 12 }
 
   var body: some View {
@@ -955,9 +965,9 @@ struct RhythmArc: View {
       let center = CGPoint(x: size.width / 2, y: size.height / 2)
       let gradient = AngularGradient(stops: stops, center: .center,
                                      startAngle: angle(0), endAngle: angle(0) + .degrees(360))
-      // The day's light runs sunrise to sunset; the year's runs all the way round.
+      // The day's light runs sunrise to sunset; the year's runs from January to today.
       let lit = cycle == .day ? ArcShape(start: angle(6), end: angle(18), radius: radius)
-                              : ArcShape(start: angle(0), end: angle(12), radius: radius)
+                              : ArcShape(start: angle(0), end: angle(position), radius: radius)
       let nowAngle = angle(position)
       let nowColor = ringColor(stops, at: position / length)
       ZStack {
@@ -968,15 +978,20 @@ struct RhythmArc: View {
           .opacity(0.7).blur(radius: 10)
         lit.stroke(gradient, style: StrokeStyle(lineWidth: 3, lineCap: .round))
           .opacity(0.55).blur(radius: 1)
-        // The night carries on as a faint dotted line.
-        if cycle == .day {
-          ArcShape(start: angle(18), end: angle(30), radius: radius)
-            .stroke(ink.opacity(0.18), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 5]))
-        }
+        // The night, or the months still to come, carry on as a faint dotted line.
+        ArcShape(start: cycle == .day ? angle(18) : angle(position), end: cycle == .day ? angle(30) : angle(12), radius: radius)
+          .stroke(ink.opacity(0.2), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 5]))
         // Now: only a brighter bloom of light on the arc.
         let point = CGPoint(x: center.x + radius * cos(nowAngle.radians), y: center.y + radius * sin(nowAngle.radians))
         Circle().fill(nowColor).frame(width: 34, height: 34).blur(radius: 10).position(point)
         Circle().fill(Color.white.opacity(0.7)).frame(width: 7, height: 7).blur(radius: 1.5).position(point)
+        // Now in words, just inside the arc beside the bloom.
+        label
+          .font(.manrope(12, .medium, relativeTo: .caption))
+          .foregroundStyle(ink.opacity(0.6))
+          .fixedSize()
+          .position(x: center.x + radius * 0.36 * cos(nowAngle.radians),
+                    y: center.y + radius * 0.36 * sin(nowAngle.radians))
       }
       .contentShape(.rect)
       .onTapGesture { location in
