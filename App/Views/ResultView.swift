@@ -83,39 +83,23 @@ struct ResultView: View {
           DoshaLotus(doshas: constitution.dominant) { exploring = $0 }
             .id("lotus")
             .padding(.top, 6)
-          Button {
-            isShowingPrimer = true
-          } label: {
-            HStack(spacing: 8) {
-              DoshaGlyph()
-              Text("Learn about all three doshas")
-            }
-          }
-          .font(.manrope(15, .semibold, relativeTo: .subheadline))
-          .foregroundStyle(Palette.accent)
-          .frame(maxWidth: .infinity)
-          .padding(.top, 32)
         }
         .doshaAppearance(entrance, order: 3)
 
 
-        // A quiet dotted link, like the app's other gentle choices.
-        Button(action: onRetake) {
-          Text("Retake evaluation")
-            .font(.fraunces(18, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.accent)
-            .overlay(alignment: .bottom) {
-              Line()
-                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                .frame(height: 1)
-                .offset(y: 3)
-                .foregroundStyle(Palette.accent.opacity(0.45))
-            }
-            .contentShape(.rect)
+        // Two quiet links on one line, both dotted, with a dot between.
+        HStack(spacing: 10) {
+          closingLink("Learn about all three doshas") { isShowingPrimer = true }
+          Text("·")
+            .font(.manrope(15, .bold, relativeTo: .subheadline))
+            .foregroundStyle(Palette.accent.opacity(0.5))
+            .accessibilityHidden(true)
+          closingLink("Retake evaluation", action: onRetake)
         }
-        .buttonStyle(.plain)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity)
-        .padding(.top, 56)
+        .padding(.top, 40)
       }
       .padding(.horizontal, 28)
       .padding(.bottom, 32)
@@ -130,6 +114,23 @@ struct ResultView: View {
       }
     }
     }
+  }
+
+  private func closingLink(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title)
+        .font(.manrope(15, .semibold, relativeTo: .subheadline))
+        .foregroundStyle(Palette.accent)
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(Palette.accent.opacity(0.45))
+        }
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
   }
 
   private var header: some View {
