@@ -314,12 +314,14 @@ struct ClockOverlay: View {
   @ViewBuilder
   private func invitationWithPlus(_ words: String) -> some View {
     let hasMore = depth < layers.count
-    let text = (Text(words).foregroundStyle(ink.opacity(0.88))
-      + Text(hasMore ? "  " : "")
-      + Text(hasMore ? Image(systemName: "plus.circle") : Image(systemName: ""))
-        .font(.system(size: 20, weight: .ultraLight))
-        .foregroundStyle(ink.opacity(0.45))
-        .baselineOffset(-1))
+    // Once every layer is showing, the plus is left out entirely (an empty symbol would draw a placeholder).
+    let plus = hasMore
+      ? Text("  ") + Text(Image(systemName: "plus.circle"))
+          .font(.system(size: 20, weight: .ultraLight))
+          .foregroundStyle(ink.opacity(0.45))
+          .baselineOffset(-1)
+      : Text("")
+    let text = (Text(words).foregroundStyle(ink.opacity(0.88)) + plus)
       .font(TodayType.invitation)
       .lineSpacing(7)
       .fixedSize(horizontal: false, vertical: true)
