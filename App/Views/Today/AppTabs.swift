@@ -2293,18 +2293,18 @@ extension ReflectionView {
     let energy = moment.entry?.energy ?? moment.note?.energy
     return Button { if let note = moment.note { onRevisit(note) } } label: {
       HStack(spacing: 14) {
-        feelingOrb(energy?.color ?? Palette.sand, size: 16,
+        feelingOrb(energy?.color ?? Palette.sand, size: 12,
                    seed: moment.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
-          .frame(width: 26, height: 26)
+          .frame(width: 20, height: 20)
         VStack(alignment: .leading, spacing: 2) {
           if let energy {
             (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.85))
               + Text(energy.rawValue).foregroundStyle(energy.textColor))
-              .font(.fraunces(18, relativeTo: .body))
+              .font(.fraunces(16, relativeTo: .callout))
           }
           if let note = moment.note {
             Text(note.text)
-              .font(.manrope(13, relativeTo: .footnote))
+              .font(.manrope(12, relativeTo: .footnote))
               .foregroundStyle(Palette.softInk)
               .lineLimit(1)
           }
@@ -2316,11 +2316,8 @@ extension ReflectionView {
             .foregroundStyle(Palette.ink.opacity(0.35))
         }
       }
-      .padding(.horizontal, card ? 14 : 0)
-      .padding(.vertical, card ? 10 : 4)
-      .background {
-        if card { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.32)) }
-      }
+      // No card behind it: it rests on the sky.
+      .padding(.vertical, 4)
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
@@ -2391,6 +2388,7 @@ extension ReflectionView {
       }
       // The one place to add a reflection, on the thread itself in the part of the day you're in.
       if allowsAdding {
+        Spacer().frame(height: 14)
         Button(action: onReflect) {
           HStack(spacing: 12) {
             Circle()
@@ -2441,15 +2439,13 @@ extension ReflectionView {
       VStack(alignment: .leading, spacing: 0) {
         Color.clear.frame(height: 26)
         ForEach(Self.dayParts, id: \.name) { part in
-          HStack(spacing: 8) {
-            Image(systemName: part.symbol).font(.system(size: 13, weight: .light))
-              .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
-            Text(part.name).font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk)
-          }
-          .frame(height: 44)
+          Image(systemName: part.symbol).font(.system(size: 13, weight: .light))
+            .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
+            .frame(height: 44)
+            .accessibilityLabel(part.name)
         }
       }
-      .frame(width: 96, alignment: .leading)
+      .frame(width: 34, alignment: .leading)
       ForEach(days, id: \.self) { day in
         let isChosen = calendar.isDate(day, inSameDayAs: chosen)
         let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
