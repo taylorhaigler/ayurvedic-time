@@ -106,7 +106,13 @@ struct AppRoot: View {
     }
     .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
     // Leaving Today turns the clock back into the page.
-    .onChange(of: tab) { isShowingClock = false }
+    .onChange(of: tab) { _, newTab in
+      isShowingClock = false
+      // Once the evaluation is done, the lotus opens straight onto your dosha's reveal.
+      if newTab == .dosha, path.isEmpty, let constitution = reflections.constitution {
+        path = [.result(constitution)]
+      }
+    }
     .overlay {
       // Learn-more pops up over the whole screen, tab bar included.
       if let topic = learning {

@@ -749,7 +749,7 @@ struct MoreChevron: View {
       Image(systemName: "chevron.down")
         .font(.system(size: 15, weight: .light))
         .foregroundStyle(color.opacity(0.55))
-        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 24, alignment: .topLeading)
         .contentShape(.rect)
     }
     .buttonStyle(.plain)

@@ -304,6 +304,7 @@ struct DoshaLotus: View {
         MoreChevron {
           withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
         }
+        .padding(.top, -8)
       } else {
         Button {
           onExplore(selected)

@@ -190,6 +190,7 @@ struct LearnOverlay: View {
           MoreChevron(color: ink) {
             withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
           }
+          .padding(.top, -10)
         } else {
           Button(action: link.action) {
             Label(link.title, systemImage: "arrow.right")

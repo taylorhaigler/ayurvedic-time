@@ -278,12 +278,12 @@ struct ClockOverlay: View {
         }
         }
 
-        // Go deeper dissolves once the last layer has been revealed.
-        // More to read rests beneath, as a soft chevron; it leaves once everything is showing.
+        // More to read rests just beneath the words, as a soft chevron; it leaves once everything is showing.
         if depth < layers.count {
           MoreChevron(color: ink) {
             withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
           }
+          .padding(.top, -20)
           .transition(.opacity)
         }
       }
