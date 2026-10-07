@@ -1023,8 +1023,8 @@ struct RhythmArc: View {
         ForEach(marks, id: \.symbol) { mark in
           let a = angle(mark.at)
           Image(systemName: mark.symbol)
-            .font(.system(size: 12, weight: .ultraLight))
-            .foregroundStyle(mark.color.opacity(0.4))
+            .font(.system(size: 13, weight: .light))
+            .foregroundStyle(mark.color.opacity(0.6))
             .position(x: center.x + (radius + 30) * cos(a.radians), y: center.y + (radius + 30) * sin(a.radians))
             .accessibilityHidden(true)
         }

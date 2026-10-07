@@ -79,7 +79,15 @@ struct AppRoot: View {
         ReflectionView(
           onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } },
           onRevisit: { note in withAnimation(.easeOut(duration: 0.3)) { revisiting = note } },
-          onOpenClock: { _ in }
+          onOpenClock: { mode in
+            // Opens Today and turns it into the clock, on the day or the season.
+            clockMode = mode
+            tab = .today
+            Task {
+              try? await Task.sleep(for: .milliseconds(80))
+              withAnimation(.smooth(duration: 0.7)) { isShowingClock = true }
+            }
+          }
         )
       }
     }
@@ -235,9 +243,9 @@ struct FloatingTabBar: View {
     .padding(.horizontal, 10)
     .padding(.vertical, 4)
     .background {
-      Capsule()
-        .fill(.ultraThinMaterial)
-        .overlay(Capsule().fill(Palette.cream.opacity(0.55)))
+      // The hour's sky, like every page and pop-up.
+      PopupSky()
+        .clipShape(.capsule)
         .overlay(Capsule().strokeBorder(Palette.line, lineWidth: 0.75))
         .shadow(color: Palette.ink.opacity(0.08), radius: 16, y: 6)
     }
@@ -630,30 +638,32 @@ struct ReflectionView: View {
     .onChange(of: insights.count) { _, count in insightPage = min(insightPage, max(count - 1, 0)) }
   }
 
-  /// Small dots for the patterns in view, the current one darker. Tap one to move to it.
+  /// A chevron to the next pattern in view.
   @ViewBuilder
   private var pagerDots: some View {
     let count = visibleInsights.count
     if count > 1 {
       let index = min(insightPage, count - 1)
-      HStack(spacing: 6) {
-        ForEach(0..<count, id: \.self) { dot in
-          Circle()
-            .fill(Palette.ink.opacity(dot == index ? 0.55 : 0.18))
-            .frame(width: 5, height: 5)
-            .onTapGesture {
-              withAnimation(.easeInOut(duration: 0.4)) {
-                insightDirection = dot >= index ? 1 : -1
-                insightPage = dot
-                openEvidence = nil
-              }
-            }
+      // A soft chevron to the next pattern, wrapping round after the last.
+      Button {
+        withAnimation(.easeInOut(duration: 0.4)) {
+          insightDirection = 1
+          insightPage = (index + 1) % count
+          openEvidence = nil
         }
+      } label: {
+        Image(systemName: "chevron.right")
+          .font(.system(size: 13, weight: .regular))
+          .foregroundStyle(Palette.accent.opacity(0.75))
+          .frame(width: 32, height: 32)
+          .contentShape(.rect)
       }
-      .accessibilityElement()
-      .accessibilityLabel("Pattern \(index + 1) of \(count)")
+      .buttonStyle(.plain)
+      .accessibilityLabel("Next pattern")
+      .accessibilityValue("Pattern \(index + 1) of \(count)")
     }
   }
+
 
   /// One pattern in the pager.
   private func insightCard(_ insight: Insight) -> some View {
@@ -677,7 +687,7 @@ struct ReflectionView: View {
         // Tap the pattern to see the reflections behind it.
         sentence
           .font(.fraunces(17, relativeTo: .body))
-          .foregroundStyle(Palette.ink.opacity(0.85))
+          .foregroundStyle(Palette.ink.opacity(0.92))
           .lineSpacing(4)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
@@ -796,9 +806,9 @@ struct ReflectionView: View {
         Image(systemName: symbol).font(.system(size: 12, weight: .light))
       }
     }
-    .foregroundStyle(Palette.ink.opacity(filled ? 0.5 : 0.35))
+    .foregroundStyle(Palette.accent.opacity(filled ? 0.9 : 0.65))
     .frame(width: 30, height: 30)
-    .background(Circle().fill(Palette.ink.opacity(filled ? 0.05 : 0.015)))
+    .background(Circle().fill(Palette.accent.opacity(filled ? 0.12 : 0.05)))
     .contentShape(.circle)
   }
 
@@ -816,11 +826,23 @@ struct ReflectionView: View {
       .contentShape(.rect)
   }
 
-  /// The time or season label, in its dosha's colour.
+  /// The time or season label, in its dosha's colour and dotted, opening the Āyurvedic clock.
   private func clockLink(_ text: String, color: Color) -> some View {
-    Text(text)
-      .font(.manrope(15, .medium, relativeTo: .subheadline))
-      .foregroundStyle(color.opacity(0.9))
+    Button { onOpenClock(zoom == .days ? .day : .year) } label: {
+      Text(text)
+        .font(.manrope(15, .semibold, relativeTo: .subheadline))
+        .foregroundStyle(color)
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(color.opacity(0.5))
+        }
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Opens the Āyurvedic clock")
   }
 
   /// The dosha of the hour we're in, following the Settings preview like the rest of the page.
@@ -870,8 +892,8 @@ struct ReflectionView: View {
             clockLink(subtitle, color: zoom == .days ? currentHourDosha.deepColor : season.dosha.deepColor)
           } else {
             Text(subtitle)
-              .font(.manrope(15, .medium, relativeTo: .subheadline))
-              .foregroundStyle(Palette.softInk)
+              .font(.manrope(15, .semibold, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink.opacity(0.7))
           }
         }
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
@@ -1208,7 +1230,7 @@ struct ReflectionView: View {
           // The level in view: darker and bolder; the rest soft.
           Text(level.name)
             .font(.fraunces(15, level == zoom ? .semibold : .regular, relativeTo: .subheadline))
-            .foregroundStyle(Palette.accent.opacity(level == zoom ? 1 : 0.45))
+            .foregroundStyle(Palette.accent.opacity(level == zoom ? 1 : 0.65))
             .padding(.vertical, 4)
           .contentShape(.rect)
         }
@@ -1396,7 +1418,7 @@ struct ReflectionView: View {
         Text(part.uppercased())
           .font(.manrope(10, .semibold, relativeTo: .caption2))
           .tracking(1.2)
-          .foregroundStyle(Palette.ink.opacity(isAhead ? 0.25 : (isNow ? 0.6 : 0.42)))
+          .foregroundStyle(Palette.ink.opacity(isAhead ? 0.35 : (isNow ? 0.75 : 0.58)))
       }
       if isWeek && !(feelings.isEmpty && notes.isEmpty) {
         // In a week, each part of the day that holds something is marked on the thread itself,
@@ -1466,7 +1488,7 @@ struct ReflectionView: View {
           .frame(width: 16, height: 16)
         VStack(alignment: .leading, spacing: 3) {
           if let energy {
-            (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.55))
+            (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.7))
               + Text(energy.rawValue).foregroundStyle(energy.textColor)
               + Text(isWeek ? "" : "  ·  \(moment.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
               .font(.manrope(13, .medium, relativeTo: .footnote))
@@ -1474,7 +1496,7 @@ struct ReflectionView: View {
           if let note = moment.note {
             Text(note.text)
               .font(.fraunces(isWeek ? 15 : 17, .italic, relativeTo: .body))
-              .foregroundStyle(Palette.ink.opacity(isWeek ? 0.6 : 0.75))
+              .foregroundStyle(Palette.ink.opacity(isWeek ? 0.75 : 0.85))
               .lineLimit(2)
               .multilineTextAlignment(.leading)
               .fixedSize(horizontal: false, vertical: true)
@@ -1485,7 +1507,8 @@ struct ReflectionView: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .disabled(moment.note == nil)
+    // Only moments with words open, but every moment reads at full strength.
+    .allowsHitTesting(moment.note != nil)
   }
 
   /// A check-in on the thread; it opens its reflection when there is one.
@@ -1560,7 +1583,7 @@ struct ReflectionView: View {
               }
               Text(day.formatted(.dateTime.weekday(.narrow)))
                 .font(.manrope(10, isSelected ? .bold : .medium, relativeTo: .caption2))
-                .foregroundStyle(Palette.ink.opacity(isSelected ? 0.7 : 0.4))
+                .foregroundStyle(Palette.ink.opacity(isSelected ? 0.85 : 0.55))
                 .frame(width: 22, height: 22)
                 .padding(.top, 4)
             }
@@ -1691,7 +1714,7 @@ struct ReflectionView: View {
           ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { index in
             Text(["M", "T", "W", "T", "F", "S", "S"][index])
               .font(.manrope(10, .medium, relativeTo: .caption2))
-              .foregroundStyle(Palette.softInk.opacity(0.6))
+              .foregroundStyle(Palette.softInk.opacity(0.85))
               .frame(maxWidth: .infinity)
           }
         }
@@ -1811,7 +1834,7 @@ struct ReflectionView: View {
         ForEach(months, id: \.self) { month in
           Text(month.formatted(.dateTime.month(.wide)))
             .font(.manrope(11, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
-            .foregroundStyle(Palette.ink.opacity(calendar.isDate(month, equalTo: .now, toGranularity: .month) ? 0.6 : 0.35))
+            .foregroundStyle(Palette.ink.opacity(calendar.isDate(month, equalTo: .now, toGranularity: .month) ? 0.8 : 0.55))
             .frame(maxWidth: .infinity)
         }
       }
@@ -1893,7 +1916,7 @@ struct ReflectionView: View {
                   } label: {
                     Text(span.1 > 1 ? span.0.name : "")
                       .font(.fraunces(13, isNow ? .medium : .regular, relativeTo: .footnote))
-                      .foregroundStyle(span.0.dosha.deepColor.opacity(isNow ? 0.9 : 0.55))
+                      .foregroundStyle(span.0.dosha.deepColor.opacity(isNow ? 1 : 0.75))
                       .lineLimit(1)
                       .frame(width: proxy.size.width * CGFloat(span.1) / 12)
                       .contentShape(.rect)
