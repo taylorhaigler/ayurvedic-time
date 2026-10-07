@@ -73,17 +73,20 @@ struct DoshaLotus: View {
       if doshas.count > 1 {
         doshaPicker
       }
-      Text(doshas.count > 1 ? "Explore each dosha through the lenses below by tapping on a petal." : "Explore your dosha through the lenses below by tapping on a petal.")
-        .font(.fraunces(16, .italic, relativeTo: .callout))
-        .foregroundStyle(Palette.softInk)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
       lotus
         .frame(width: 252, height: 168)
         .padding(.top, 26)
         .padding(.horizontal, 44)
         .frame(maxWidth: .infinity)
+      // A quiet hint beneath the flower, read once you've seen what to tap.
+      if focus == nil {
+        Text("Tap a petal")
+          .font(.fraunces(14, .italic, relativeTo: .footnote))
+          .foregroundStyle(Palette.softInk.opacity(0.8))
+          .frame(maxWidth: .infinity)
+          .padding(.top, 6)
+          .transition(.opacity)
+      }
 
       if let focus {
         layerCard(focus)
@@ -105,23 +108,11 @@ struct DoshaLotus: View {
         petal(facet)
       }
     }
-    // A soft glow of the dosha's colour behind the flower, outside its layout.
-    .background {
-      Ellipse()
-        .fill(RadialGradient(colors: [selected.color.opacity(0.3), selected.color.opacity(0)], center: .center, startRadius: 0, endRadius: 140))
-        .frame(width: 300, height: 200)
+    // Resting straight on the page's sky, on one faint line of still water.
+    .overlay(alignment: .bottom) {
+      Capsule().fill(selected.deepColor.opacity(0.18)).frame(width: 190, height: 1)
         .offset(y: 16)
         .allowsHitTesting(false)
-    }
-    // The still water it rests on.
-    .overlay(alignment: .bottom) {
-      VStack(spacing: 5) {
-        Capsule().fill(selected.deepColor.opacity(0.28)).frame(width: 190, height: 1.2)
-        Capsule().fill(selected.deepColor.opacity(0.16)).frame(width: 120, height: 1)
-        Capsule().fill(selected.deepColor.opacity(0.1)).frame(width: 60, height: 1)
-      }
-      .offset(y: 16)
-      .allowsHitTesting(false)
     }
     .overlay {
       GeometryReader { proxy in
@@ -172,25 +163,42 @@ struct DoshaLotus: View {
     }
   }
 
+  /// The doshas as a quiet switch, like the clock's: the one shown has a fine solid line in its
+  /// colour, the other is softer with a dotted line.
   private var doshaPicker: some View {
-    HStack(spacing: 8) {
-      ForEach(doshas) { dosha in
+    HStack(spacing: 0) {
+      ForEach(Array(doshas.enumerated()), id: \.element) { index, dosha in
+        if index > 0 {
+          Text("·")
+            .font(.manrope(16, .bold, relativeTo: .subheadline))
+            .foregroundStyle(Palette.softInk.opacity(0.6))
+            .padding(.horizontal, 10)
+            .accessibilityHidden(true)
+        }
+        let isOn = dosha == selected
         Button {
           selected = dosha
           focus = nil
           depth = 0
         } label: {
           Text(dosha.name)
-            .font(.manrope(14, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(dosha == selected ? dosha.deepColor : Palette.softInk)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(dosha == selected ? dosha.tint(0.3) : Palette.parchment, in: .capsule)
+            .font(.manrope(16, .medium, relativeTo: .callout))
+            .foregroundStyle(dosha.softInk)
+            .opacity(isOn ? 1 : 0.55)
+            .overlay(alignment: .bottom) {
+              Line()
+                .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))
+                .frame(height: 1)
+                .offset(y: 3)
+                .foregroundStyle(dosha.softInk.opacity(isOn ? 0.6 : 0.45))
+            }
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(dosha == selected ? .isSelected : [])
+        .accessibilityAddTraits(isOn ? .isSelected : [])
       }
     }
+    .frame(maxWidth: .infinity)
   }
 
   // MARK: Layers
