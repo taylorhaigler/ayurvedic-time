@@ -70,10 +70,8 @@ struct AppRoot: View {
           },
           learning: $learning,
           onOpenQuestion: { withAnimation(.easeOut(duration: 0.3)) { isAskingQuestion = true } },
-          onOpenClock: {
-            clockMode = .day
-            withAnimation(.easeOut(duration: 0.3)) { isShowingClock = true }
-          }
+          isClockOpen: $isShowingClock,
+          clockMode: clockMode
         )
       case .dosha:
         ContentView(path: $path, isShowingSettings: $isShowingSettings)
@@ -81,10 +79,7 @@ struct AppRoot: View {
         ReflectionView(
           onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } },
           onRevisit: { note in withAnimation(.easeOut(duration: 0.3)) { revisiting = note } },
-          onOpenClock: { mode in
-            clockMode = mode
-            withAnimation(.easeOut(duration: 0.3)) { isShowingClock = true }
-          }
+          onOpenClock: { _ in }
         )
       }
     }
@@ -105,6 +100,8 @@ struct AppRoot: View {
       }
     }
     .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
+    // Leaving Today turns the clock back into the page.
+    .onChange(of: tab) { isShowingClock = false }
     .overlay {
       // Learn-more pops up over the whole screen, tab bar included.
       if let topic = learning {
@@ -118,7 +115,7 @@ struct AppRoot: View {
           }),
           onOpenClock: {
             if case .season = topic { clockMode = .year } else { clockMode = .day }
-            withAnimation(.easeInOut(duration: 0.3)) {
+            withAnimation(.smooth(duration: 0.7)) {
               learning = nil
               isShowingClock = true
             }
@@ -146,18 +143,6 @@ struct AppRoot: View {
             path = [.evaluation(resuming: evaluationStore.saved)]
           },
           onClose: { withAnimation(.easeIn(duration: 0.25)) { isAskingQuestion = false } }
-        )
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
-      }
-      // The Ayurvedic clock, from the sky's arc.
-      if isShowingClock {
-        ClockOverlay(
-          phase: currentPhase,
-          season: currentSeason,
-          hour: currentHour,
-          constitution: reflections.constitution,
-          startingMode: clockMode,
-          onClose: { withAnimation(.easeIn(duration: 0.25)) { isShowingClock = false } }
         )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
       }
@@ -464,8 +449,6 @@ struct ReflectionView: View {
   @State private var insightDirection = 1
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
-  /// Whether the Āyurvedic clock is unfolded beneath the time or season label.
-  @State private var isClockOpen = false
   /// Matches the dosha page's tighter top margin on shorter screens.
   @State private var isCompact = false
   /// The pattern whose chosen mark is briefly naming itself ("Feels true" or "Not quite").
@@ -837,39 +820,11 @@ struct ReflectionView: View {
   }
 
   /// "Vata afternoon" or "Vata season", dotted to show it opens the Āyurvedic clock.
-  /// The time or season label, which unfolds the Āyurvedic clock just beneath it.
+  /// The time or season label, in its dosha's colour.
   private func clockLink(_ text: String, color: Color) -> some View {
-    Button {
-      withAnimation(.easeInOut(duration: 0.5)) { isClockOpen.toggle() }
-    } label: {
-      Text(text)
-        .font(.manrope(13, .medium, relativeTo: .footnote))
-        .foregroundStyle(color.opacity(0.9))
-        .overlay(alignment: .bottom) {
-          Line()
-            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-            .frame(height: 1)
-            .offset(y: 3)
-            .foregroundStyle(color.opacity(0.4))
-        }
-        .contentShape(.rect)
-    }
-    .buttonStyle(.plain)
-    .accessibilityHint(isClockOpen ? "Folds the Āyurvedic clock" : "Unfolds the Āyurvedic clock")
-  }
-
-  /// The Āyurvedic clock unfolded within the page, on the day or the season in view.
-  private var inlineClock: some View {
-    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)
-    let hour = settings.phaseOverride >= 0 ? phase.representativeHour
-      : Double(Calendar.current.component(.hour, from: .now)) + Double(Calendar.current.component(.minute, from: .now)) / 60
-    let season = zoom == .seasons ? Season.at(focus) : (Season(rawValue: settings.seasonOverride) ?? .at(.now))
-    return ClockOverlay(phase: phase, season: season, hour: hour, constitution: store.constitution,
-                        startingMode: zoom == .days ? .day : .year, isInline: true,
-                        onClose: { withAnimation(.easeInOut(duration: 0.5)) { isClockOpen = false } })
-      .id(zoom)
-      .padding(.vertical, 6)
-      .transition(.opacity.combined(with: .offset(y: -8)))
+    Text(text)
+      .font(.manrope(13, .medium, relativeTo: .footnote))
+      .foregroundStyle(color.opacity(0.9))
   }
 
   /// The dosha of the hour we're in, following the Settings preview like the rest of the page.
@@ -923,7 +878,6 @@ struct ReflectionView: View {
               .foregroundStyle(Palette.softInk)
           }
         }
-        if isClockOpen && (zoom == .days || zoom == .seasons) { inlineClock }
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
         let insights = visibleInsights
         if insights.isEmpty {
@@ -1233,7 +1187,6 @@ struct ReflectionView: View {
           lastZoom = .now
           withAnimation(.easeInOut(duration: 0.6)) {
             focus = .now
-            isClockOpen = false
             zoom = next
           }
         }
@@ -1268,7 +1221,6 @@ struct ReflectionView: View {
         Button {
           withAnimation(.easeInOut(duration: 0.6)) {
             focus = .now
-            isClockOpen = false
             zoom = level
           }
         } label: {

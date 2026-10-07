@@ -21,11 +21,14 @@ struct TodayView: View {
   @Binding var learning: LearnTopic?
   /// Opens today's question over the page.
   var onOpenQuestion: () -> Void = {}
-  /// Opens the Ayurvedic clock, from a tap on the sun's path.
-  var onOpenClock: () -> Void = {}
+  /// Whether the page has turned into the Āyurvedic clock, from a tap on the sun's path.
+  @Binding var isClockOpen: Bool
+  /// Which face the clock opens on: the day, or the year from a season pop-up.
+  var clockMode: ClockMode = .day
   /// Drives the gentle arrival: the sun rises into place, then the words fade in.
   @State private var hasArrived = false
   @State private var isDiscoveryOpen = false
+  @State private var isSettlingFromClock = false
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
   private var season: Season { Season(rawValue: settings.seasonOverride) ?? .at(now) }
@@ -47,6 +50,12 @@ struct TodayView: View {
     GeometryReader { screen in
     ZStack(alignment: .top) {
       ScrollView {
+        if isClockOpen {
+          clockPage
+            .frame(minHeight: screen.size.height, alignment: .top)
+            // The sun's arc swells into the clock's ring.
+            .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .top)))
+        } else {
         VStack(alignment: .leading, spacing: 0) {
           header
             .padding(.bottom, 36)
@@ -95,6 +104,8 @@ struct TodayView: View {
         .padding(.bottom, 28)
         // At least a screen tall, so the check-in can sit at the bottom.
         .frame(minHeight: screen.size.height, alignment: .top)
+        .transition(.opacity.combined(with: .scale(scale: 1.04, anchor: .top)))
+        }
       }
       .scrollBounceBehavior(.basedOnSize)
       // Let soft glows spill a little past the scroll edge, but never far enough to slip under the menu.
@@ -102,8 +113,10 @@ struct TodayView: View {
       .clipShape(Rectangle().inset(by: -18))
     }
     .overlay(alignment: .topTrailing) {
-      // Testing tools: preview any dosha, time of day or season.
+      // Testing tools: preview any dosha, time of day or season. The clock has its own close here.
       SettingsButton(action: onSettings, color: ink.opacity(0.55))
+        .opacity(isClockOpen ? 0 : 1)
+        .allowsHitTesting(!isClockOpen && !isSettlingFromClock)
     }
     .onAppear {
       guard !hasArrived else { return }
@@ -121,6 +134,48 @@ struct TodayView: View {
     }
   }
 
+  // MARK: The clock
+
+  private func openClock() {
+    withAnimation(.smooth(duration: 0.7)) { isClockOpen = true }
+  }
+
+  /// Turns the clock back into the page. Settings, which shares the close button's corner, waits a
+  /// moment before it can be tapped, so the same tap never opens it.
+  private func closeClock() {
+    isSettlingFromClock = true
+    withAnimation(.smooth(duration: 0.7)) { isClockOpen = false }
+    Task {
+      try? await Task.sleep(for: .milliseconds(700))
+      isSettlingFromClock = false
+    }
+  }
+
+  /// The page as the Āyurvedic clock, resting on the same sky.
+  private var clockPage: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      HStack(alignment: .center) {
+        Text("Āyurvedic clock")
+          .font(TodayType.phase)
+          .foregroundStyle(phase.ink.opacity(0.75))
+        Spacer()
+        Button("Back to today", systemImage: "xmark", action: closeClock)
+        .labelStyle(.iconOnly)
+        .font(.system(size: 15, weight: .regular))
+        .foregroundStyle(ink.opacity(0.55))
+        .frame(width: 44, height: 44)
+        .contentShape(.rect)
+        .padding(.trailing, -12)
+      }
+      ClockOverlay(phase: phase, season: season, hour: hour, constitution: store.constitution,
+                   startingMode: clockMode, isInline: true,
+                   onClose: closeClock)
+    }
+    .padding(.horizontal, 26)
+    .padding(.top, 8)
+    .padding(.bottom, 28)
+  }
+
   // MARK: Header
 
   /// The sun on today's arc, with the name of the hour and the season quietly beneath it.
@@ -129,11 +184,11 @@ struct TodayView: View {
       SunPath(phase: phase, hour: hour)
         // A tap anywhere on the sky's arc opens the full Ayurvedic clock.
         .contentShape(.rect)
-        .onTapGesture(perform: onOpenClock)
+        .onTapGesture(perform: openClock)
         .accessibilityElement()
         .accessibilityLabel("The Ayurvedic clock")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { onOpenClock() }
+        .accessibilityAction { openClock() }
         .padding(.horizontal, -26)
         // The sun rises gently into place as the page arrives.
         .opacity(hasArrived ? 0.9 : 0)
