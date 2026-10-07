@@ -684,7 +684,10 @@ struct ReflectionView: View {
         insertion: .opacity.combined(with: .offset(x: insightDirection >= 0 ? 24 : -24)),
         removal: .opacity.combined(with: .offset(x: insightDirection >= 0 ? -24 : 24))))
       .frame(maxWidth: .infinity, alignment: .leading)
+    // Clip a little beyond the edges, so the arrows beside the words stay in view.
+    .padding(.horizontal, 16)
     .clipped()
+    .padding(.horizontal, -16)
     .contentShape(.rect)
     // The swipe wins over a pattern's tap, so a sideways drag always moves to the next pattern.
     .highPriorityGesture(
@@ -697,33 +700,31 @@ struct ReflectionView: View {
     .onChange(of: insights.count) { _, count in insightPage = min(insightPage, max(count - 1, 0)) }
   }
 
-  /// A chevron to the next pattern in view.
+  /// A faint arrow beside the pattern's words, to the previous (-1) or next (1) one, wrapping round.
   @ViewBuilder
-  private var pagerDots: some View {
+  private func patternArrow(_ direction: Int) -> some View {
     let count = visibleInsights.count
     if count > 1 {
       let index = min(insightPage, count - 1)
-      // Faint arrows to the previous and next pattern, wrapping round at either end.
-      HStack(spacing: 4) {
-        faintArrow("chevron.left", label: "Previous pattern") {
-          withAnimation(.easeInOut(duration: 0.5)) {
-            insightDirection = -1
-            insightPage = (index - 1 + count) % count
-            openEvidence = nil
-          }
+      Button {
+        withAnimation(.easeInOut(duration: 0.5)) {
+          insightDirection = direction
+          insightPage = (index + direction + count) % count
+          openEvidence = nil
         }
-        faintArrow("chevron.right", label: "Next pattern") {
-          withAnimation(.easeInOut(duration: 0.5)) {
-            insightDirection = 1
-            insightPage = (index + 1) % count
-            openEvidence = nil
-          }
-        }
+      } label: {
+        Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
+          .font(.system(size: 13, weight: .light))
+          .foregroundStyle(Palette.ink.opacity(0.35))
+          .frame(width: 20, height: 44)
+          .contentShape(.rect)
       }
-      .accessibilityElement(children: .contain)
+      .buttonStyle(.plain)
+      .accessibilityLabel(direction < 0 ? "Previous pattern" : "Next pattern")
       .accessibilityValue("Pattern \(index + 1) of \(count)")
     }
   }
+
 
 
   /// One pattern in the pager.
@@ -742,6 +743,9 @@ struct ReflectionView: View {
           line + Text(part.0).foregroundStyle(part.1 ?? Palette.ink.opacity(0.85))
         }
     return VStack(alignment: .leading, spacing: 12) {
+      // Faint arrows on either side of the words step through the patterns.
+      HStack(alignment: .center, spacing: 6) {
+      patternArrow(-1)
       Button {
         withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       } label: {
@@ -758,6 +762,9 @@ struct ReflectionView: View {
       .buttonStyle(.plain)
       .accessibilityLabel(text)
       .accessibilityHint(showsEvidence ? "Hides the reflections behind this" : "Shows the reflections behind this")
+      patternArrow(1)
+      }
+      .padding(.horizontal, visibleInsights.count > 1 ? -14 : 0)
 
       // The most relevant reflections behind the pattern, once, right beneath it.
       if showsEvidence {
@@ -770,8 +777,6 @@ struct ReflectionView: View {
         answerButton(insight, feelsTrue: true, answer: answer)
         answerButton(insight, feelsTrue: false, answer: answer)
         Spacer()
-        // The dots showing which pattern this is sit on the same line.
-        pagerDots
       }
       // Room for the dotted underlines within the pager's edge.
       .padding(.bottom, 6)
@@ -867,9 +872,10 @@ struct ReflectionView: View {
         Image(systemName: symbol).font(.system(size: 12, weight: .light))
       }
     }
-    .foregroundStyle(Palette.accent.opacity(filled ? 0.9 : 0.65))
+    .foregroundStyle(Palette.accent.opacity(filled ? 0.9 : 0.55))
     .frame(width: 30, height: 30)
-    .background(Circle().fill(Palette.accent.opacity(filled ? 0.12 : 0.05)))
+    // Only the chosen one keeps a whisper of a wash; otherwise they rest on the sky like the arrows.
+    .background(Circle().fill(Palette.accent.opacity(filled ? 0.06 : 0)))
     .contentShape(.circle)
   }
 
