@@ -769,13 +769,16 @@ struct ReflectionView: View {
       let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at(now)
       let hour = settings.phaseOverride >= 0 ? phase.representativeHour
         : Double(calendar.component(.hour, from: now)) + Double(calendar.component(.minute, from: now)) / 60
-      return ("Your day so far", "\(Dosha.at(hour: hour).name) \(phase.name.lowercased())")
-    case .weeks: return ("Your week so far", "")
-    case .months: return ("Your month so far", "")
-    case .seasons: return ("Your \(season.name.lowercased()) so far", "\(season.dosha.name) season")
-    case .year: return ("Your year so far", "")
+      return ("Today, so far", "\(Dosha.at(hour: hour).name) \(phase.name.lowercased())")
+    case .weeks:
+      let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
+      return ("My week", Self.weekRange(from: start))
+    case .months: return ("My month", now.formatted(.dateTime.month(.wide)))
+    case .seasons: return ("My \(season.name.lowercased())", "\(season.dosha.name) season")
+    case .year: return ("My year", String(calendar.component(.year, from: now)))
     }
   }
+
 
   /// A look back over the time in view: how the person tended to feel in each part of the day. The
   /// feelings and words themselves live in the view below.
@@ -787,12 +790,17 @@ struct ReflectionView: View {
     let (title, subtitle) = summaryTitles()
     VStack(alignment: .leading, spacing: 14) {
         // A small label for the time in view; the pattern beneath is the page's headline.
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(title)
             .font(.fraunces(20, .medium, relativeTo: .title3))
             .foregroundStyle(season.dosha.deepColor)
-          if !subtitle.isEmpty {
+          Text("·").foregroundStyle(season.dosha.deepColor.opacity(0.4))
+          if zoom == .days || zoom == .seasons {
             clockLink(subtitle, color: season.dosha.deepColor)
+          } else {
+            Text(subtitle)
+              .font(.manrope(13, .medium, relativeTo: .footnote))
+              .foregroundStyle(season.dosha.deepColor.opacity(0.7))
           }
         }
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
@@ -1175,33 +1183,18 @@ struct ReflectionView: View {
   private func levelSection<Content: View>(_ heading: String, _ detail: String? = nil, trailing: AnyView? = nil,
                                          @ViewBuilder content: () -> Content) -> some View {
     VStack(alignment: .leading, spacing: 14) {
-      VStack(alignment: .leading, spacing: 4) {
+      if !heading.isEmpty || trailing != nil {
         HStack(alignment: .firstTextBaseline) {
-          levelHeading(heading, detail)
+          if !heading.isEmpty { levelHeading(heading, detail) }
           Spacer()
           if let trailing { trailing }
         }
-        // A quiet caption naming what this level asks of you.
-        Text(levelCaption)
-          .font(.fraunces(13, .italic, relativeTo: .footnote))
-          .foregroundStyle(Palette.softInk.opacity(0.8))
       }
       content()
       openEvidenceList
     }
     .padding(.top, 6)
     .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  /// What each level of reflection invites, from experiencing a day to seeing a larger story.
-  private var levelCaption: String {
-    switch zoom {
-    case .days: "I experienced this."
-    case .weeks: "I notice this rhythm."
-    case .months: "I notice this pattern."
-    case .seasons: "I notice how I change with my environment."
-    case .year: "I see my larger story."
-    }
   }
 
   /// A level's heading, kept quiet beneath the summary: a small lead, then the dates it covers.
@@ -1271,7 +1264,7 @@ struct ReflectionView: View {
     let parts = ["Morning", "Afternoon", "Evening"]
     let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
     let nowIndex = parts.firstIndex(of: nowPart) ?? 0
-    return levelSection("Today", trailing: AnyView(addReflectionLink)) {
+    return levelSection("", trailing: AnyView(addReflectionLink)) {
       VStack(alignment: .leading, spacing: 18) {
         ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
           let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
@@ -1294,11 +1287,14 @@ struct ReflectionView: View {
     VStack(alignment: .leading, spacing: 16) {
       // The part of the day, marked on the thread.
       HStack(spacing: 14) {
-        Circle()
-          .stroke(Palette.ink.opacity(isNow ? 0.45 : 0.18), lineWidth: 1)
-          .background(Circle().fill(isNow ? Season.at(.now).dosha.color.opacity(0.6) : Palette.cream))
-          .frame(width: 9, height: 9)
-          .frame(width: 16)
+        ZStack {
+          Circle()
+            .fill(isNow ? Season.at(.now).dosha.color.opacity(0.5) : Palette.cream)
+            .overlay(Circle().stroke(Palette.ink.opacity(0.18), lineWidth: 1))
+            .frame(width: 8, height: 8)
+          if isNow { todayRing(15) }
+        }
+        .frame(width: 16)
         Text(part.uppercased())
           .font(.manrope(10, .semibold, relativeTo: .caption2))
           .tracking(1.2)
@@ -1306,7 +1302,8 @@ struct ReflectionView: View {
       }
       ForEach(feelings) { entry in
         HStack(spacing: 14) {
-          LivingOrb(color: entry.energy.color, size: 11, isOpen: false, seed: entry.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
+          feelingOrb(entry.energy.color, size: 11, isTodayLead: entry.id == todayLeadID,
+                     seed: entry.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
             .frame(width: 16, height: 16)
           (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.6))
             + Text(entry.energy.rawValue).foregroundStyle(entry.energy.textColor)
@@ -1338,7 +1335,7 @@ struct ReflectionView: View {
     let weekDays = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
     let parts = ["Morning", "Afternoon", "Evening"]
     let highlight = highlightedDays
-    return levelSection(Self.weekRange(from: start)) {
+    return levelSection("") {
       HStack(alignment: .top, spacing: 0) {
         // The parts of the day, quietly down the side.
         VStack(alignment: .leading, spacing: 0) {
@@ -1361,12 +1358,8 @@ struct ReflectionView: View {
                   if colors.isEmpty {
                     Circle().fill(Palette.ink.opacity(day > .now ? 0.05 : 0.1)).frame(width: 4, height: 4)
                   } else {
-                    ForEach(Array(colors.enumerated()), id: \.offset) { index, color in
-                      Circle()
-                        .fill(color)
-                        .frame(width: 20, height: 20)
-                        .blur(radius: 2.5)
-                        .shadow(color: color.opacity(0.6), radius: 5)
+                    ForEach(Array(entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part }.enumerated()), id: \.offset) { index, entry in
+                      feelingOrb(entry.energy.color, size: 15, isTodayLead: entry.id == todayLeadID, seed: Double(index))
                         .offset(x: CGFloat(index) * 5, y: CGFloat(index) * -3)
                     }
                   }
@@ -1376,7 +1369,9 @@ struct ReflectionView: View {
               Text(day.formatted(.dateTime.weekday(.narrow)))
                 .font(.manrope(10, isToday ? .bold : .medium, relativeTo: .caption2))
                 .foregroundStyle(Palette.ink.opacity(isToday ? 0.7 : 0.4))
-                .padding(.top, 6)
+                .frame(width: 22, height: 22)
+                .overlay { if isToday { todayRing(22) } }
+                .padding(.top, 4)
             }
             .frame(maxWidth: .infinity)
             // Today's column holds a faint glow of the season.
@@ -1398,6 +1393,32 @@ struct ReflectionView: View {
           dayCard(day)
         }
       }
+    }
+  }
+
+  /// Today's first check-in, which travels between levels.
+  private var todayLeadID: UUID? {
+    entries(on: Calendar.current.startOfDay(for: .now)).min { $0.date < $1.date }?.id
+  }
+
+  /// The same thin ring marks today on every level.
+  private func todayRing(_ size: CGFloat) -> some View {
+    Circle()
+      .stroke(Palette.ink.opacity(0.4), lineWidth: 0.8)
+      .frame(width: size, height: size)
+      .allowsHitTesting(false)
+  }
+
+  /// One orb language everywhere: a softly breathing orb in the feeling's colour. Today's first
+  /// feeling carries the same identity on every level, so it glides between them.
+  @ViewBuilder
+  private func feelingOrb(_ color: Color, size: CGFloat, isTodayLead: Bool = false, seed: Double = 0) -> some View {
+    let orb = LivingOrb(color: color, size: size, isOpen: false, seed: seed)
+      .frame(width: size * 1.6, height: size * 1.6)
+    if isTodayLead {
+      orb.matchedGeometryEffect(id: "today-orb", in: timeSpace)
+    } else {
+      orb
     }
   }
 
@@ -1428,7 +1449,7 @@ struct ReflectionView: View {
     let cells: [Date?] = Array(repeating: nil, count: lead) + (0..<count).map { calendar.date(byAdding: .day, value: $0, to: start) }
     let rows = stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
     let highlight = highlightedDays
-    return levelSection(start.formatted(.dateTime.month(.wide))) {
+    return levelSection("") {
       VStack(spacing: 6) {
         HStack(spacing: 0) {
           ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { index in
@@ -1451,16 +1472,10 @@ struct ReflectionView: View {
                       if colors.isEmpty {
                         Circle().fill(Season.at(day).dosha.color.opacity(day > .now ? 0.1 : 0.22)).frame(width: 10, height: 10)
                       } else {
-                        Circle()
-                          .fill(RadialGradient(colors: colors.count == 1 ? [colors[0], colors[0].opacity(0.4)] : colors,
-                                               center: .center, startRadius: 1, endRadius: 15))
-                          .frame(width: 28, height: 28)
-                          .blur(radius: 2.5)
-                          .shadow(color: colors[0].opacity(0.5), radius: 5)
+                        feelingOrb(colors.last ?? colors[0], size: 17, isTodayLead: calendar.isDateInToday(day) && todayLeadID != nil,
+                                   seed: Double(calendar.component(.day, from: day)))
                       }
-                      if calendar.isDateInToday(day) {
-                        Circle().stroke(Palette.ink.opacity(0.4), lineWidth: 0.8).frame(width: 34, height: 34)
-                      }
+                      if calendar.isDateInToday(day) { todayRing(34) }
                     }
                     .opacity(isLit ? 1 : 0.3)
                     .frame(width: 40, height: 40)
@@ -1504,7 +1519,7 @@ struct ReflectionView: View {
     let length = end.timeIntervalSince(start)
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
     let highlight = highlightedDays
-    return levelSection(season.name, "\(season.dosha.name) season") {
+    return levelSection("") {
       Text(Self.seasonQualities(season))
         .font(.fraunces(15, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.ink.opacity(0.6))
@@ -1531,16 +1546,14 @@ struct ReflectionView: View {
             .fill(Palette.ink.opacity(0.12))
             .frame(width: 0.8, height: height - 24)
             .offset(x: nowX, y: 8)
+          todayRing(12)
+            .position(x: nowX, y: height - 10)
           ForEach(inSeason) { entry in
             let x = width * entry.date.timeIntervalSince(start) / length
             let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
             let y = (height - 40) * (1 - level) + 12
             let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
-            Circle()
-              .fill(entry.energy.color)
-              .frame(width: 14, height: 14)
-              .blur(radius: 1.5)
-              .shadow(color: entry.energy.color.opacity(0.7), radius: 5)
+            feelingOrb(entry.energy.color, size: 12, isTodayLead: entry.id == todayLeadID, seed: x / 40)
               .opacity(isLit ? 1 : 0.25)
               .position(x: x, y: y)
           }
@@ -1597,7 +1610,7 @@ struct ReflectionView: View {
       let top = Dictionary(grouping: felt, by: \.energy).max { $0.value.count < $1.value.count }?.key
       return top?.color ?? Palette.sand.opacity(0.35)
     }
-    return levelSection(String(year)) {
+    return levelSection("") {
       HStack(spacing: 16) {
         ForEach([false, true], id: \.self) { clock in
           Button { withAnimation(.easeInOut(duration: 0.5)) { yearAsClock = clock } } label: {
@@ -1623,10 +1636,8 @@ struct ReflectionView: View {
                 Capsule()
                   .fill(LinearGradient(colors: monthColors, startPoint: .leading, endPoint: .trailing))
                   .blur(radius: 4)
-                Circle()
-                  .fill(Palette.ink.opacity(0.55))
-                  .frame(width: 5, height: 5)
-                  .offset(x: proxy.size.width * Self.yearPosition(.now) / 12 - 2.5, y: -22)
+                todayRing(20)
+                  .offset(x: proxy.size.width * Self.yearPosition(.now) / 12 - 10)
               }
             }
             .frame(height: 26)
