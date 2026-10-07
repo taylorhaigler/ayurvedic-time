@@ -219,7 +219,7 @@ struct FloatingTabBar: View {
     HStack(spacing: 6) {
       ForEach(AppTab.allCases, id: \.self) { tab in
         Button {
-          withAnimation(.easeInOut(duration: 0.4)) { selection = tab }
+          withAnimation(.easeInOut(duration: 0.5)) { selection = tab }
         } label: {
           ZStack {
             if selection == tab {
@@ -268,7 +268,7 @@ struct FloatingTabBar: View {
         }
       }
       .frame(width: 27, height: 24)
-      .animation(.easeInOut(duration: 0.6), value: isNight)
+      .animation(.easeInOut(duration: 0.5), value: isNight)
     case .dosha: LotusShape().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 27, height: 18)
     case .reflection: Image(systemName: "book").font(.system(size: 19, weight: .light))
     }
@@ -332,13 +332,13 @@ struct ReflectionView: View {
   /// Moves closer to a day: opens the Week level, unfolds the day and scrolls to it.
   private func goCloser(to day: Date, then note: ReflectionNote? = nil) {
     let day = Calendar.current.startOfDay(for: day)
-    withAnimation(.easeInOut(duration: 0.6)) {
+    withAnimation(.easeInOut(duration: 0.5)) {
       focus = day
       zoom = .weeks
     }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
-      withAnimation(.easeInOut(duration: 0.4)) { _ = toggled.insert(day) }
+      withAnimation(.easeInOut(duration: 0.5)) { _ = toggled.insert(day) }
       scrollTarget = Self.dayID(day)
       // Then the reflection itself opens over its week.
       if let note {
@@ -357,7 +357,7 @@ struct ReflectionView: View {
   /// Moves closer to the week a day fell in.
   private func goCloser(toWeekOf day: Date) {
     guard let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: day)?.start else { return }
-    withAnimation(.easeInOut(duration: 0.6)) {
+    withAnimation(.easeInOut(duration: 0.5)) {
       focus = day
       zoom = .weeks
     }
@@ -473,7 +473,7 @@ struct ReflectionView: View {
       // The words fade after a moment; a "Not quite" pattern follows soon after.
       try? await Task.sleep(for: .seconds(1.6))
       if namedAnswer == insight.id {
-        withAnimation(.easeInOut(duration: 0.6)) { namedAnswer = nil }
+        withAnimation(.easeInOut(duration: 0.5)) { namedAnswer = nil }
       }
       guard !feelsTrue else { return }
       try? await Task.sleep(for: .seconds(1.4))
@@ -540,7 +540,7 @@ struct ReflectionView: View {
         parts: [(lead, nil),
                 (sample.energy.rawValue, sample.energy.textColor),
                 (" in ", nil),
-                (hourDosha(sample).name, hourDosha(sample).deepColor),
+                (hourDosha(sample).name, hourDosha(sample).softInk),
                 (" \(part(sample))s", nil)] + doshaClause(for: hourDosha(sample))))
     }
     // Your dosha as the lens: the hours you've felt most at ease, and why they might suit you.
@@ -559,7 +559,7 @@ struct ReflectionView: View {
         color: around.color,
         evidence: best.value.sorted { $0.date > $1.date },
         parts: [("You seem to feel most at ease in ", nil),
-                (around.name, around.deepColor),
+                (around.name, around.softInk),
                 (" hours, \(meeting).", nil)]))
     }
     // In the year, each season lived so far becomes a pattern of its own.
@@ -577,7 +577,7 @@ struct ReflectionView: View {
           text: "In \(season.name.lowercased()), you've \(rest)",
           color: season.dosha.color,
           evidence: felt.sorted { $0.date > $1.date },
-          parts: [("In ", nil), (season.name.lowercased(), season.dosha.deepColor), (", you've \(rest)", nil)]))
+          parts: [("In ", nil), (season.name.lowercased(), season.dosha.softInk), (", you've \(rest)", nil)]))
       }
     }
     return insights
@@ -588,10 +588,10 @@ struct ReflectionView: View {
   private func doshaClause(for around: Dosha) -> [(String, Color?)] {
     guard let own = store.constitution?.dominant.first else { return [(".", nil)] }
     if around == own {
-      return [(", when your own ", nil), (own.name, own.deepColor), (" qualities are at their strongest.", nil)]
+      return [(", when your own ", nil), (own.name, own.softInk), (" qualities are at their strongest.", nil)]
     }
     return [(", when \(around.name)'s \(Self.essence(around)) meets your ", nil),
-            (own.name, own.deepColor), (" \(Self.essence(own)).", nil)]
+            (own.name, own.softInk), (" \(Self.essence(own)).", nil)]
   }
 
   /// A single word for what each dosha brings.
@@ -613,7 +613,7 @@ struct ReflectionView: View {
   private func insightPager(_ insights: [Insight]) -> some View {
     let index = min(insightPage, insights.count - 1)
     func move(_ step: Int) {
-      withAnimation(.easeInOut(duration: 0.4)) {
+      withAnimation(.easeInOut(duration: 0.5)) {
         insightDirection = step
         insightPage = (index + step + insights.count) % insights.count
         openEvidence = nil
@@ -646,7 +646,7 @@ struct ReflectionView: View {
       let index = min(insightPage, count - 1)
       // A soft chevron to the next pattern, wrapping round after the last.
       Button {
-        withAnimation(.easeInOut(duration: 0.4)) {
+        withAnimation(.easeInOut(duration: 0.5)) {
           insightDirection = 1
           insightPage = (index + 1) % count
           openEvidence = nil
@@ -686,7 +686,7 @@ struct ReflectionView: View {
       } label: {
         // Tap the pattern to see the reflections behind it.
         sentence
-          .font(.fraunces(17, relativeTo: .body))
+          .font(.fraunces(19, relativeTo: .title3))
           .foregroundStyle(Palette.ink.opacity(0.92))
           .lineSpacing(4)
           .multilineTextAlignment(.leading)
@@ -883,7 +883,7 @@ struct ReflectionView: View {
                       moment: String(subtitle.split(separator: " ", maxSplits: 1).last ?? ""))
           } else {
             Text(subtitle)
-              .font(.manrope(15, .semibold, relativeTo: .subheadline))
+              .font(.manrope(16, .semibold, relativeTo: .callout))
               .foregroundStyle(Palette.ink.opacity(0.7))
           }
         }
@@ -1115,7 +1115,7 @@ struct ReflectionView: View {
     }
     .contentShape(.rect)
     .onTapGesture {
-      withAnimation(.easeInOut(duration: 0.4)) {
+      withAnimation(.easeInOut(duration: 0.5)) {
         if isOpen { expandedNotes.remove(note.id) } else { expandedNotes.insert(note.id) }
       }
     }
@@ -1179,7 +1179,7 @@ struct ReflectionView: View {
     }
     .onChange(of: scrollTarget) { _, target in
       guard let target else { return }
-      withAnimation(.easeInOut(duration: 0.6)) { reader.scrollTo(target, anchor: .top) }
+      withAnimation(.easeInOut(duration: 0.5)) { reader.scrollTo(target, anchor: .top) }
       scrollTarget = nil
     }
     // Pinch to step back through time, from days to the year, or in again.
@@ -1194,7 +1194,7 @@ struct ReflectionView: View {
           // One pinch, one step.
           guard let next, Date.now.timeIntervalSince(lastZoom) > 0.8 else { return }
           lastZoom = .now
-          withAnimation(.easeInOut(duration: 0.6)) {
+          withAnimation(.easeInOut(duration: 0.5)) {
             focus = .now
             zoom = next
           }
@@ -1213,14 +1213,14 @@ struct ReflectionView: View {
     HStack(spacing: 18) {
       ForEach(Zoom.allCases, id: \.self) { level in
         Button {
-          withAnimation(.easeInOut(duration: 0.6)) {
+          withAnimation(.easeInOut(duration: 0.5)) {
             focus = .now
             zoom = level
           }
         } label: {
           // The level in view: darker and bolder; the rest soft.
           Text(level.name)
-            .font(.fraunces(15, level == zoom ? .semibold : .regular, relativeTo: .subheadline))
+            .font(.fraunces(17, level == zoom ? .semibold : .regular, relativeTo: .body))
             .foregroundStyle(Palette.accent.opacity(level == zoom ? 1 : 0.65))
             .padding(.vertical, 4)
           .contentShape(.rect)
@@ -1333,7 +1333,7 @@ struct ReflectionView: View {
       // With a pattern open, its days glow and the rest step back.
       .shadow(color: (colors.first ?? .clear).opacity(isLit ? 0.9 : 0), radius: isLit ? 6 : 0)
       .opacity(highlight == nil || isLit ? 1 : 0.3)
-      .animation(.easeInOut(duration: 0.4), value: isLit)
+      .animation(.easeInOut(duration: 0.5), value: isLit)
   }
 
   // MARK: Day: a vertical timeline
@@ -1366,7 +1366,7 @@ struct ReflectionView: View {
               .frame(width: 9, height: 9)
               .frame(width: 16, height: 16)
             Text("Add a reflection")
-              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .font(.fraunces(17, .italic, relativeTo: .callout))
               .foregroundStyle(Palette.ink.opacity(0.6))
               .overlay(alignment: .bottom) {
                 Line()
@@ -1407,7 +1407,7 @@ struct ReflectionView: View {
         }
         .frame(width: 16)
         Text(part.uppercased())
-          .font(.manrope(10, .semibold, relativeTo: .caption2))
+          .font(.manrope(11, .semibold, relativeTo: .caption2))
           .tracking(1.2)
           .foregroundStyle(Palette.ink.opacity(isAhead ? 0.35 : (isNow ? 0.75 : 0.58)))
       }
@@ -1482,11 +1482,11 @@ struct ReflectionView: View {
             (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.7))
               + Text(energy.rawValue).foregroundStyle(energy.textColor)
               + Text(isWeek ? "" : "  ·  \(moment.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
-              .font(.manrope(13, .medium, relativeTo: .footnote))
+              .font(.manrope(14, .medium, relativeTo: .footnote))
           }
           if let note = moment.note {
             Text(note.text)
-              .font(.fraunces(isWeek ? 15 : 17, .italic, relativeTo: .body))
+              .font(.fraunces(isWeek ? 16 : 18, .italic, relativeTo: .body))
               .foregroundStyle(Palette.ink.opacity(isWeek ? 0.75 : 0.85))
               .lineLimit(2)
               .multilineTextAlignment(.leading)
@@ -1573,7 +1573,7 @@ struct ReflectionView: View {
                 .frame(height: 40)
               }
               Text(day.formatted(.dateTime.weekday(.narrow)))
-                .font(.manrope(10, isSelected ? .bold : .medium, relativeTo: .caption2))
+                .font(.manrope(11, isSelected ? .bold : .medium, relativeTo: .caption2))
                 .foregroundStyle(Palette.ink.opacity(isSelected ? 0.85 : 0.55))
                 .frame(width: 22, height: 22)
                 .padding(.top, 4)
@@ -1598,7 +1598,7 @@ struct ReflectionView: View {
         ForEach(weekDays.filter { calendar.isDateInToday($0) || ($0 < .now && !(entries(on: $0).isEmpty && notesOn($0).isEmpty)) }, id: \.self) { day in
           // Only the chosen day opens its feelings and words; the rest show just their names.
           let isChosen = calendar.isDate(day, inSameDayAs: focus)
-          timelinePart(day.formatted(.dateTime.weekday(.wide).day()),
+          timelinePart(day.formatted(.dateTime.weekday(.wide).month(.wide).day()),
                        feelings: isChosen ? entries(on: day).sorted { $0.date < $1.date } : [],
                        notes: isChosen ? notesOn(day) : [],
                        isNow: calendar.isDate(day, inSameDayAs: focus), isAhead: false, isWeek: true)
@@ -1704,7 +1704,7 @@ struct ReflectionView: View {
         HStack(spacing: 0) {
           ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { index in
             Text(["M", "T", "W", "T", "F", "S", "S"][index])
-              .font(.manrope(10, .medium, relativeTo: .caption2))
+              .font(.manrope(11, .medium, relativeTo: .caption2))
               .foregroundStyle(Palette.softInk.opacity(0.85))
               .frame(maxWidth: .infinity)
           }
@@ -1824,7 +1824,7 @@ struct ReflectionView: View {
       HStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
           Text(month.formatted(.dateTime.month(.wide)))
-            .font(.manrope(11, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
+            .font(.manrope(13, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
             .foregroundStyle(Palette.ink.opacity(calendar.isDate(month, equalTo: .now, toGranularity: .month) ? 0.8 : 0.55))
             .frame(maxWidth: .infinity)
         }
@@ -1906,8 +1906,8 @@ struct ReflectionView: View {
                     openSeason(containing: months[min(first, 11)])
                   } label: {
                     Text(span.1 > 1 ? span.0.name : "")
-                      .font(.fraunces(13, isNow ? .medium : .regular, relativeTo: .footnote))
-                      .foregroundStyle(span.0.dosha.deepColor.opacity(isNow ? 1 : 0.75))
+                      .font(.fraunces(15, isNow ? .medium : .regular, relativeTo: .footnote))
+                      .foregroundStyle(span.0.dosha.softInk.opacity(isNow ? 1 : 0.8))
                       .lineLimit(1)
                       .frame(width: proxy.size.width * CGFloat(span.1) / 12)
                       .contentShape(.rect)
@@ -1924,7 +1924,7 @@ struct ReflectionView: View {
 
   /// Steps from the year into the season a month belongs to.
   private func openSeason(containing month: Date) {
-    withAnimation(.easeInOut(duration: 0.6)) {
+    withAnimation(.easeInOut(duration: 0.5)) {
       focus = Calendar.current.date(byAdding: .day, value: 14, to: month) ?? month
       insightPage = 0
       openEvidence = nil

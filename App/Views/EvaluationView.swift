@@ -230,7 +230,7 @@ struct EvaluationView: View {
       instant.disablesAnimations = true
       withTransaction(instant) { change() }
       try? await Task.sleep(for: .milliseconds(40))
-      withAnimation(.easeInOut(duration: 0.6)) { isQuestionVisible = true }
+      withAnimation(.easeInOut(duration: 0.5)) { isQuestionVisible = true }
       try? await Task.sleep(for: .milliseconds(600))
       isTurning = false
     }

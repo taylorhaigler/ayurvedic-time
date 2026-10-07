@@ -13,6 +13,14 @@ enum LearnTopic: Identifiable, Equatable {
     }
   }
 
+  /// The small label above a pop-up's title.
+  var eyebrow: String {
+    switch self {
+    case .season: "This season"
+    case .time: "This time of day"
+    }
+  }
+
   var dosha: Dosha {
     switch self {
     case .season(let season): season.dosha
@@ -135,14 +143,14 @@ struct LearnOverlay: View {
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 16) {
-        HStack(spacing: 12) {
-          Circle()
-            .fill(topic.dosha.color)
-            .frame(width: 26, height: 26)
-            .blur(radius: 4)
-          Text(topic.title)
-            .font(.fraunces(24, .medium, relativeTo: .title2))
-            .foregroundStyle(topic.dosha.deepColor)
+        HStack(alignment: .top, spacing: 12) {
+          // Like every page: a gold eyebrow, then the headline in the hour's ink.
+          VStack(alignment: .leading, spacing: 8) {
+            Eyebrow(topic.eyebrow)
+            Text(topic.title)
+              .font(.fraunces(26, relativeTo: .title2))
+              .headlineInk()
+          }
           Spacer()
           Button("Close", systemImage: "xmark", action: onClose)
             .labelStyle(.iconOnly)

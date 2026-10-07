@@ -109,9 +109,7 @@ struct DailyQuestionOverlay: View {
 
       VStack(alignment: .leading, spacing: 16) {
         HStack {
-          Text("Today's question")
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.7))
+          Eyebrow("Today's question")
           Spacer()
           // While asking, the count shows this question's place; otherwise how many are answered.
           Text("\(min(answered + (isAsking ? 1 : 0), total)) of \(total)")

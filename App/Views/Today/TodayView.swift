@@ -601,7 +601,7 @@ struct EnergyCheckIn: View {
     Task {
       try? await Task.sleep(for: .seconds(reduceMotion ? 1.2 : 2.2))
       guard chosen == energy, !isDragging else { return }
-      withAnimation(.easeInOut(duration: 0.6)) {
+      withAnimation(.easeInOut(duration: 0.5)) {
         isNoting = false
         isSettled = true
       }

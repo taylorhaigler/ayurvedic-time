@@ -209,21 +209,21 @@ struct ClockOverlay: View {
                       label: currentMode == .day
                         ? Text(phase.name) + Text(" · ") + Text(now.name).foregroundStyle(now.deepColor)
                         : Text(season.name) + Text(" · ") + Text(season.dosha.name).foregroundStyle(season.dosha.deepColor)) { part in
-              withAnimation(.easeInOut(duration: 0.4)) {
+              withAnimation(.easeInOut(duration: 0.5)) {
                 selected = part
                 isShowingPersonal = false
               }
             }
           } else if currentMode == .day {
             ClockFace(hour: hour, now: now, yours: constitution?.dominant ?? [], dialOpacity: isInline ? 0.28 : 0.55, selected: shown, ink: ink) { part in
-              withAnimation(.easeInOut(duration: 0.4)) {
+              withAnimation(.easeInOut(duration: 0.5)) {
                 selected = part
                 isShowingPersonal = false
               }
             }
           } else {
             YearFace(yearPosition: yearPosition, season: season, yours: constitution?.dominant ?? [], dialOpacity: isInline ? 0.28 : 0.55, selected: shown, ink: ink) { part in
-              withAnimation(.easeInOut(duration: 0.4)) {
+              withAnimation(.easeInOut(duration: 0.5)) {
                 selected = part
                 isShowingPersonal = false
               }
@@ -281,7 +281,7 @@ struct ClockOverlay: View {
         // Go deeper dissolves once the last layer has been revealed.
         if depth < layers.count && !isInline {
           Button {
-            withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
+            withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
           } label: {
             Group {
               if isInline {
@@ -327,7 +327,7 @@ struct ClockOverlay: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     if hasMore {
       Button {
-        withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
+        withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
       } label: { text.contentShape(.rect) }
         .buttonStyle(.plain)
         .accessibilityHint("Shows more")
@@ -393,7 +393,7 @@ struct ClockOverlay: View {
     if let doshas = constitution?.dominant, !doshas.isEmpty {
       VStack(alignment: .leading, spacing: 14) {
         Button {
-          withAnimation(.easeInOut(duration: 0.4)) { isShowingPersonal.toggle() }
+          withAnimation(.easeInOut(duration: 0.5)) { isShowingPersonal.toggle() }
         } label: {
           HStack(spacing: 8) {
             HStack(spacing: -5) {
@@ -710,7 +710,7 @@ struct YearFace: View {
   /// A small sign for each season, for the centre of the dial.
   private static func sign(for season: Season) -> String {
     switch season {
-    case .spring: "camera.macro"
+    case .spring: "tree"
     case .summer: "sun.max"
     case .autumn: "leaf"
     case .winter: "snowflake"
@@ -1007,7 +1007,7 @@ struct RhythmArc: View {
        ("moon", 0, Dosha.at(hour: 0).deepColor)]
     case .year:
       [("snowflake", 0.5, Season.winter.dosha.deepColor),
-       ("camera.macro", 3.5, Season.spring.dosha.deepColor),
+       ("tree", 3.5, Season.spring.dosha.deepColor),
        ("sun.max", 6.5, Season.summer.dosha.deepColor),
        ("leaf", 9.5, Season.autumn.dosha.deepColor)]
     }

@@ -51,9 +51,7 @@ struct ReflectionOverlay: View {
 
       VStack(alignment: .leading, spacing: 16) {
         HStack {
-          Text("Today's reflection")
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.7))
+          Eyebrow("Today's reflection")
           Spacer()
           Button("Close", systemImage: "xmark", action: onClose)
             .labelStyle(.iconOnly)
@@ -84,7 +82,7 @@ struct ReflectionOverlay: View {
       .accessibilityAddTraits(.isModal)
     }
     .animation(.easeInOut(duration: 0.5), value: isKept)
-    .animation(.easeInOut(duration: 0.4), value: isChangingFeeling)
+    .animation(.easeInOut(duration: 0.5), value: isChangingFeeling)
     .onAppear { isWriting = true }
   }
 
@@ -276,9 +274,7 @@ struct RevisitOverlay: View {
 
       VStack(alignment: .leading, spacing: 18) {
         HStack {
-          Text(ReflectionView.dayLabel(Calendar.current.startOfDay(for: note.date)))
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.7))
+          Eyebrow(ReflectionView.dayLabel(Calendar.current.startOfDay(for: note.date)))
           Spacer()
           Button("Close", systemImage: "xmark", action: onClose)
             .labelStyle(.iconOnly)
@@ -299,9 +295,9 @@ struct RevisitOverlay: View {
                 .font(.fraunces(17, .medium, relativeTo: .headline))
                 .foregroundStyle(ink)
             }
-            (Text("\(momentDosha.name) \(phase.name.lowercased())").foregroundStyle(momentDosha.deepColor)
-              + Text(" in ")
-              + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
+            (Text(momentDosha.name).foregroundStyle(momentDosha.softInk) + Text(" \(phase.name.lowercased())")
+              + Text("  ·  ")
+              + Text(season.dosha.name).foregroundStyle(season.dosha.softInk) + Text(" \(season.name.lowercased())"))
               .font(TodayType.detail)
               .foregroundStyle(ink.opacity(0.6))
           }
@@ -383,7 +379,7 @@ struct RevisitOverlay: View {
 
   /// Removes the reflection with a soft "Let go.", then closes.
   private func remove() {
-    withAnimation(.easeInOut(duration: 0.4)) { isRemoving = true }
+    withAnimation(.easeInOut(duration: 0.5)) { isRemoving = true }
     Task {
       try? await Task.sleep(for: .seconds(1.1))
       store.removeReflection(note)

@@ -135,7 +135,7 @@ struct DoshaDetailView: View {
     let isOpen = openSections.contains(title)
     return VStack(alignment: .leading, spacing: 14) {
       Button {
-        withAnimation(.easeInOut(duration: 0.45)) {
+        withAnimation(.easeInOut(duration: 0.5)) {
           if isOpen { openSections.remove(title) } else { openSections.insert(title) }
         }
       } label: {

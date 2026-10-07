@@ -1,11 +1,30 @@
 import SwiftUI
 
-/// A gentle, pill-shaped button with uppercase Manrope type.
+/// The quiet button: italic serif with a soft arrow, like every link in the app. The prominent style
+/// keeps a gold fill for the one big moment, revealing a dosha.
 struct SoftButtonStyle: ButtonStyle {
   var prominent = false
   @Environment(\.isEnabled) private var isEnabled
 
   func makeBody(configuration: Configuration) -> some View {
+    if prominent {
+      filled(configuration)
+    } else {
+      HStack(spacing: 8) {
+        configuration.label
+        Image(systemName: "arrow.right")
+          .font(.system(size: 14, weight: .light))
+      }
+      .font(.fraunces(20, .italic, relativeTo: .title3))
+      .foregroundStyle(Palette.accent)
+      .padding(.vertical, 10)
+      .contentShape(.rect)
+      .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+      .animation(.snappy, value: configuration.isPressed)
+    }
+  }
+
+  private func filled(_ configuration: Configuration) -> some View {
     configuration.label
       .font(.manrope(15, .bold, relativeTo: .headline))
       .tracking(1.2)

@@ -302,7 +302,7 @@ struct DoshaLotus: View {
 
       if depth < all.count - 1 {
         Button {
-          withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
+          withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
         } label: {
           Label("Go deeper", systemImage: "chevron.down")
             .font(.manrope(15, .semibold, relativeTo: .subheadline))
