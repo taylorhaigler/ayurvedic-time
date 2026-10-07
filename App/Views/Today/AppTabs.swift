@@ -1517,6 +1517,13 @@ struct ReflectionView: View {
 
   // MARK: Season: environmental
 
+  /// The season before (-1) or after (+1) in the year's turn.
+  private static func neighbour(of season: Season, by step: Int) -> Season {
+    let order: [Season] = [.winter, .spring, .summer, .autumn]
+    let index = order.firstIndex(of: season) ?? 0
+    return order[(index + step + order.count) % order.count]
+  }
+
   /// A few words on each season's qualities, as Ayurveda describes them.
   private static func seasonQualities(_ season: Season) -> String {
     switch season {
@@ -1540,19 +1547,27 @@ struct ReflectionView: View {
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
     let highlight = highlightedDays
     return levelSection("") {
-      Text(Self.seasonQualities(season))
-        .font(.fraunces(15, .italic, relativeTo: .callout))
-        .foregroundStyle(Palette.ink.opacity(0.6))
-        .fixedSize(horizontal: false, vertical: true)
       GeometryReader { proxy in
         let width = proxy.size.width
         let height = proxy.size.height
         ZStack(alignment: .topLeading) {
-          // The season's air: a soft wash and a gentle horizon.
+          // The season's air, with a whisper of the season before fading in from the left and the
+          // season after fading out to the right, so it reads as one turn of the cycle.
           RoundedRectangle(cornerRadius: 40, style: .continuous)
-            .fill(LinearGradient(colors: [season.dosha.color.opacity(0.28), season.tint.opacity(0.12), .clear],
-                                 startPoint: .top, endPoint: .bottom))
+            .fill(LinearGradient(stops: [
+              .init(color: Self.neighbour(of: season, by: -1).dosha.color.opacity(0.3), location: 0),
+              .init(color: season.dosha.color.opacity(0.3), location: 0.2),
+              .init(color: season.dosha.color.opacity(0.3), location: 0.8),
+              .init(color: Self.neighbour(of: season, by: 1).dosha.color.opacity(0.3), location: 1),
+            ], startPoint: .leading, endPoint: .trailing))
+            .mask(LinearGradient(colors: [.black, .black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom))
             .blur(radius: 18)
+          // Quiet to restless, as a soft gradient down the left edge, matching the feeling colours.
+          Capsule()
+            .fill(LinearGradient(colors: Energy.allCases.reversed().map(\.color), startPoint: .top, endPoint: .bottom))
+            .frame(width: 3, height: height - 40)
+            .offset(x: -10, y: 12)
+            .opacity(0.8)
           Path { path in
             path.move(to: CGPoint(x: 0, y: height * 0.62))
             path.addCurve(to: CGPoint(x: width, y: height * 0.55),
@@ -1588,11 +1603,13 @@ struct ReflectionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
       }
+      // The seasons either side, named quietly at the edges.
       HStack {
-        Text("quiet below").font(.manrope(10, relativeTo: .caption2))
+        Text("← \(Self.neighbour(of: season, by: -1).name.lowercased())")
         Spacer()
-        Text("restless above").font(.manrope(10, relativeTo: .caption2))
+        Text("\(Self.neighbour(of: season, by: 1).name.lowercased()) →")
       }
+      .font(.manrope(10, relativeTo: .caption2))
       .foregroundStyle(Palette.softInk.opacity(0.6))
     }
   }
