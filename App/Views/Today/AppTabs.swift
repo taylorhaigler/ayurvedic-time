@@ -778,7 +778,7 @@ struct ReflectionView: View {
     Button { onOpenClock(zoom == .days ? .day : .year) } label: {
       Text(text)
         .font(.manrope(13, .medium, relativeTo: .footnote))
-        .foregroundStyle(color.opacity(0.7))
+        .foregroundStyle(color.opacity(0.9))
         .overlay(alignment: .bottom) {
           Line()
             .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
@@ -790,6 +790,15 @@ struct ReflectionView: View {
     }
     .buttonStyle(.plain)
     .accessibilityHint("Opens the Āyurvedic clock")
+  }
+
+  /// The dosha of the hour we're in, following the Settings preview like the rest of the page.
+  private var currentHourDosha: Dosha {
+    let calendar = Calendar.current
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)
+    let hour = settings.phaseOverride >= 0 ? phase.representativeHour
+      : Double(calendar.component(.hour, from: .now)) + Double(calendar.component(.minute, from: .now)) / 60
+    return Dosha.at(hour: hour)
   }
 
   /// The summary's title and the line beneath it, for the level in view.
@@ -827,14 +836,15 @@ struct ReflectionView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(title)
             .font(.fraunces(20, .medium, relativeTo: .title3))
-            .foregroundStyle(Palette.accent)
-          Text("·").foregroundStyle(Palette.accent.opacity(0.45))
+            .foregroundStyle(Palette.ink.opacity(0.7))
+          Text("·").foregroundStyle(Palette.ink.opacity(0.35))
+          // The hour's or the season's dosha in its own colour; plain dates in grey.
           if zoom == .days || zoom == .seasons {
-            clockLink(subtitle, color: season.dosha.deepColor)
+            clockLink(subtitle, color: zoom == .days ? currentHourDosha.deepColor : season.dosha.deepColor)
           } else {
             Text(subtitle)
               .font(.manrope(13, .medium, relativeTo: .footnote))
-              .foregroundStyle(season.dosha.deepColor.opacity(0.7))
+              .foregroundStyle(Palette.softInk)
           }
         }
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
@@ -1607,14 +1617,6 @@ struct ReflectionView: View {
             .font(.manrope(10, relativeTo: .caption2))
             .foregroundStyle(Palette.softInk.opacity(0.75))
             .offset(x: 8, y: height - 22)
-          // Now, as a faint line where the season has reached.
-          let nowX = width * min(max(Date.now.timeIntervalSince(start) / length, 0), 1)
-          Rectangle()
-            .fill(Palette.ink.opacity(0.12))
-            .frame(width: 0.8, height: height - 24)
-            .offset(x: nowX, y: 8)
-          todayRing(12)
-            .position(x: nowX, y: height - 10)
           ForEach(inSeason) { entry in
             let x = width * entry.date.timeIntervalSince(start) / length
             let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
