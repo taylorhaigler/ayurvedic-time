@@ -451,11 +451,32 @@ struct ReflectionView: View {
   @State private var insightDirection = 1
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
+  /// The pattern whose chosen mark is briefly naming itself ("Feels true" or "Not quite").
+  @State private var namedAnswer: String?
+  /// Patterns just answered "Not quite", lingering a moment before they fade away.
+  @State private var settingAside: Set<String> = []
 
   /// Keeps an answer to a pattern: true for "Feels true", false for "Not quite", which sets it aside.
   private func respond(to insight: Insight, _ feelsTrue: Bool) {
-    withAnimation(.easeInOut(duration: 0.5)) { patternResponses[insight.id] = feelsTrue }
+    withAnimation(.easeInOut(duration: 0.5)) {
+      patternResponses[insight.id] = feelsTrue
+      namedAnswer = insight.id
+      if !feelsTrue { settingAside.insert(insight.id) }
+    }
     UserDefaults.standard.set(patternResponses, forKey: "reflection.patternResponses")
+    Task {
+      // The words fade after a moment; a "Not quite" pattern follows soon after.
+      try? await Task.sleep(for: .seconds(1.6))
+      if namedAnswer == insight.id {
+        withAnimation(.easeInOut(duration: 0.6)) { namedAnswer = nil }
+      }
+      guard !feelsTrue else { return }
+      try? await Task.sleep(for: .seconds(1.4))
+      withAnimation(.easeInOut(duration: 0.7)) {
+        _ = settingAside.remove(insight.id)
+        openEvidence = nil
+      }
+    }
   }
 
   /// Check-ins the patterns look across, suited to the level: the last month for Day, the last two
@@ -579,7 +600,7 @@ struct ReflectionView: View {
 
   /// The patterns still in play: not set aside with "Not quite".
   private var visibleInsights: [Insight] {
-    patternInsights()
+    patternInsights().filter { patternResponses[$0.id] != false || settingAside.contains($0.id) }
   }
 
   /// The patterns one at a time: swipe left or right to move between them. Small dots at the
@@ -754,7 +775,7 @@ struct ReflectionView: View {
     return Button { respond(to: insight, feelsTrue) } label: {
       HStack(spacing: 6) {
         answerMark(feelsTrue ? "checkmark" : "tilde", filled: isChosen)
-        if isChosen {
+        if isChosen && namedAnswer == insight.id {
           Text(feelsTrue ? "Feels true" : "Not quite")
             .font(.manrope(12, .medium, relativeTo: .caption))
             .foregroundStyle(Palette.softInk)
