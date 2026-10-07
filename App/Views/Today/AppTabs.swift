@@ -87,17 +87,14 @@ struct AppRoot: View {
     if showsTabBar {
       FloatingTabBar(selection: $tab, glowColor: tab == .today ? currentPhase.orb[0] : Palette.starburst, isNight: currentPhase.isMoon)
         .padding(.top, 6)
-        .background(tab == .today ? Color.clear : Palette.cream)
+        .background(Color.clear)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
     }
     .background {
       // On Today the sky fills the whole screen, behind the tab bar as well.
-      if tab == .today {
-        TodaySky(obstacles: skyObstacles)
-      } else {
-        Palette.cream.ignoresSafeArea()
-      }
+      // One sky, in the hour's colour, behind every tab.
+      TodaySky(obstacles: tab == .today ? skyObstacles : [])
     }
     .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
     // Leaving Today turns the clock back into the page.
@@ -1192,23 +1189,8 @@ struct ReflectionView: View {
         }
     )
     }
-    // The season's colour as part of the page itself: a soft atmosphere drifting behind the top.
-    .background {
-      ZStack(alignment: .top) {
-        Palette.cream
-        Ellipse()
-          .fill(Season.at(.now).dosha.color.opacity(0.45))
-          .frame(width: 520, height: 420)
-          .blur(radius: 90)
-          .offset(x: 90, y: 160)
-        Ellipse()
-          .fill(Palette.sand.opacity(0.35))
-          .frame(width: 380, height: 300)
-          .blur(radius: 90)
-          .offset(x: -140, y: 420)
-      }
-      .ignoresSafeArea()
-    }
+    // The hour's sky, as on Today, so the whole app shares one light.
+    .background(TodaySky(obstacles: []))
   }
 
   // MARK: Levels of time

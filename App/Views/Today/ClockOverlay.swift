@@ -261,17 +261,13 @@ struct ClockOverlay: View {
           } label: {
             Group {
               if isInline {
-                // Like "Today's discovery": a quiet italic invitation on a dotted line.
-                Text("Go deeper")
-                  .font(.fraunces(16, .italic, relativeTo: .callout))
-                  .foregroundStyle(ink.opacity(0.75))
-                  .overlay(alignment: .bottom) {
-                    Line()
-                      .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                      .frame(height: 1)
-                      .offset(y: 3)
-                      .foregroundStyle(ink.opacity(0.4))
-                  }
+                // A soft round button with a plus: tap for more.
+                Image(systemName: "plus")
+                  .font(.system(size: 14, weight: .regular))
+                  .foregroundStyle(ink.opacity(0.7))
+                  .frame(width: 36, height: 36)
+                  .background(Circle().fill(Color.white.opacity(0.35)))
+                  .overlay(Circle().stroke(ink.opacity(0.18), lineWidth: 0.8))
               } else {
                 Label("Go deeper", systemImage: "chevron.down")
                   .font(.manrope(15, .semibold, relativeTo: .subheadline))
@@ -282,6 +278,7 @@ struct ClockOverlay: View {
             .contentShape(.rect)
           }
           .buttonStyle(.plain)
+          .accessibilityLabel("Learn more")
           .transition(.opacity.combined(with: .offset(y: 4)))
         }
       }
@@ -384,7 +381,7 @@ struct ClockOverlay: View {
       VStack(alignment: .leading, spacing: 8) {
         if isInline {
           // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
-          (Text("\(dosha.name) time").foregroundStyle(dosha.deepColor) + Text("  ·  ") + Text(dosha == now ? "now · \(dosha.hours(atNight: isNight))" : dosha.hours(atNight: isNight)))
+          Text(dosha.hours(atNight: isNight).prefix(1).uppercased() + dosha.hours(atNight: isNight).dropFirst())
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.55))
           Text(dosha.hoursFeel)
@@ -411,7 +408,7 @@ struct ClockOverlay: View {
       VStack(alignment: .leading, spacing: 8) {
         if isInline {
           // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
-          (Text(item.name).foregroundStyle(item.dosha.deepColor) + Text("  ·  ") + Text(item == season ? "now · \(item.dosha.name) season" : "\(item.dosha.name) season"))
+          Text(item.name)
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.55))
           Text(item.why)

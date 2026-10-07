@@ -62,7 +62,8 @@ struct HomeView: View {
       .offset(y: hasAppeared ? 0 : 12)
     }
     .scrollBounceBehavior(.basedOnSize)
-    .background(Palette.cream.ignoresSafeArea())
+    // The hour's sky, as on Today, so the whole app shares one light.
+    .background(TodaySky(obstacles: []))
     .overlay(alignment: .topTrailing) {
       SettingsButton(action: onSettings)
     }
@@ -121,6 +122,6 @@ struct HomeView: View {
     .padding(.top, 12)
     .padding(.bottom, 8)
     .frame(maxWidth: .infinity, alignment: .trailing)
-    .background(Palette.cream.opacity(0.94).ignoresSafeArea())
+    .background(Palette.cream.opacity(0.55).ignoresSafeArea())
   }
 }
