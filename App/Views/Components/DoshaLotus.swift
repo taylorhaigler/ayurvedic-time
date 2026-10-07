@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The result explored as a lotus: each petal is one facet of the dosha, closed until tapped.
-/// An opened petal shows a single line first, then reveals more, layer by layer, as the person
-/// chooses to go deeper. Nothing is shown as a list up front; there is always something left to open.
+/// The result explored along a faint thread: each stop is one facet of the dosha, closed until
+/// tapped. An opened facet shows a single line first, then reveals more, layer by layer, as the
+/// person chooses to go deeper. Nothing is shown as a list up front; there is always something left to open.
 struct DoshaLotus: View {
   /// The leading doshas, strongest first.
   var doshas: [Dosha]
@@ -69,34 +69,110 @@ struct DoshaLotus: View {
 
 
   var body: some View {
-    VStack(spacing: 18) {
+    VStack(alignment: .leading, spacing: 18) {
       if doshas.count > 1 {
         doshaPicker
       }
-      lotus
-        .frame(width: 252, height: 168)
-        .padding(.top, 26)
-        .padding(.horizontal, 44)
-        .frame(maxWidth: .infinity)
-      // A quiet hint beneath the flower, read once you've seen what to tap.
-      if focus == nil {
-        Text("Tap a petal")
-          .font(.fraunces(14, .italic, relativeTo: .footnote))
-          .foregroundStyle(Palette.softInk.opacity(0.8))
-          .frame(maxWidth: .infinity)
-          .padding(.top, 6)
-          .transition(.opacity)
+      // The facets as stops on one faint thread, like the dosha pages and Reflections: each opens
+      // beneath its name, one layer at a time.
+      VStack(alignment: .leading, spacing: 20) {
+        ForEach([Facet.essence, .qualities, .body, .mind, .rhythm], id: \.self) { facet in
+          threadStop(facet)
+        }
       }
-
-      if let focus {
-        layerCard(focus)
-          .padding(.top, 14)
-          .id("\(selected)-\(focus)")
-          .transition(.opacity)
+      .overlay(alignment: .topLeading) {
+        Capsule()
+          .fill(LinearGradient(colors: [Palette.ink.opacity(0.12), Palette.ink.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+          .frame(width: 1)
+          .padding(.leading, 7.5)
+          .padding(.vertical, 12)
       }
+      .padding(.top, 4)
     }
     .animation(.easeInOut(duration: 0.5), value: focus)
     .animation(.easeInOut(duration: 0.5), value: selected)
+  }
+
+  /// One stop on the thread: a node and the facet's name, opening its layers beneath when tapped.
+  private func threadStop(_ facet: Facet) -> some View {
+    let isOpen = focus == facet
+    let all = layers(facet)
+    return VStack(alignment: .leading, spacing: 12) {
+      Button {
+        withAnimation(.easeInOut(duration: 0.5)) {
+          if isOpen { focus = nil } else { focus = facet; depth = 0 }
+        }
+      } label: {
+        HStack(spacing: 14) {
+          // Hollow until opened, then filled in the dosha's colour.
+          Circle()
+            .fill(isOpen ? selected.color.opacity(0.7) : Palette.cream)
+            .overlay(Circle().stroke(isOpen ? selected.color : Palette.ink.opacity(0.22), lineWidth: 1))
+            .frame(width: 9, height: 9)
+            .frame(width: 16)
+          Text(facet.title)
+            .font(.fraunces(isOpen ? 20 : 18, isOpen ? .medium : .regular, relativeTo: .title3))
+            .italic(!isOpen)
+            .foregroundStyle(Palette.accent)
+            .overlay(alignment: .bottom) {
+              if !isOpen {
+                Line()
+                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                  .frame(height: 1)
+                  .offset(y: 3)
+                  .foregroundStyle(Palette.accent.opacity(0.4))
+              }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
+      }
+      .buttonStyle(.plain)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityHint(isOpen ? "Folds this section" : "Opens this section")
+
+      if isOpen {
+        VStack(alignment: .leading, spacing: 14) {
+          Text(facet.intro)
+            .font(.fraunces(17, .italic, relativeTo: .callout))
+            .foregroundStyle(bodyInk.opacity(0.85))
+            .lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+          VStack(alignment: .leading, spacing: 16) {
+            ForEach(0...min(depth, all.count - 1), id: \.self) { index in
+              layerView(all[index], isNewest: index == depth)
+                .transition(.opacity.combined(with: .offset(y: 6)))
+            }
+          }
+          if depth < all.count - 1 {
+            MoreChevron {
+              withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
+            }
+            .padding(.top, -6)
+          } else {
+            HStack {
+              Spacer()
+              Button {
+                onExplore(selected)
+              } label: {
+                HStack(spacing: 8) {
+                  Text("Explore \(selected.name) in full")
+                  Image(systemName: "arrow.right").font(.system(size: 14, weight: .light))
+                }
+                .font(.fraunces(18, .italic, relativeTo: .callout))
+                .foregroundStyle(selected.deepColor)
+                .contentShape(.rect)
+              }
+              .buttonStyle(.plain)
+            }
+            .padding(.top, 6)
+          }
+        }
+        .padding(.leading, 30)
+        .id("\(selected)-\(facet)")
+        .transition(.opacity.combined(with: .offset(y: -6)))
+      }
+    }
   }
 
   // MARK: Lotus
