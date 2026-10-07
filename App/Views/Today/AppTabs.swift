@@ -451,6 +451,8 @@ struct ReflectionView: View {
   @State private var insightDirection = 1
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
+  /// Matches the dosha page's tighter top margin on shorter screens.
+  @State private var isCompact = false
   /// The pattern whose chosen mark is briefly naming itself ("Feels true" or "Not quite").
   @State private var namedAnswer: String?
   /// Patterns just answered "Not quite", lingering a moment before they fade away.
@@ -1168,8 +1170,16 @@ struct ReflectionView: View {
           }
         }
       }
-      .padding(24)
+      // The same margins as the dosha page, so the eyebrow stays put when switching tabs.
+      .padding(.horizontal, 28)
+      .padding(.top, isCompact ? 0 : 12)
+      .padding(.bottom, 24)
       .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .onGeometryChange(for: Bool.self) { proxy in
+      proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom < 870
+    } action: { compact in
+      isCompact = compact
     }
     .onChange(of: scrollTarget) { _, target in
       guard let target else { return }
@@ -1340,10 +1350,13 @@ struct ReflectionView: View {
     let nowIndex = parts.firstIndex(of: nowPart) ?? 0
     return levelSection("") {
       VStack(alignment: .leading, spacing: 18) {
+        // Only the part of the day you're in, and earlier parts that hold reflections.
         ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
           let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
           let partNotes = notes.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
-          timelinePart(part, feelings: partFeelings, notes: partNotes, isNow: index == nowIndex, isAhead: index > nowIndex)
+          if index == nowIndex || (index < nowIndex && !(partFeelings.isEmpty && partNotes.isEmpty)) {
+            timelinePart(part, feelings: partFeelings, notes: partNotes, isNow: index == nowIndex, isAhead: false)
+          }
         }
         // The thread ends in an open step for whatever comes next.
         Button(action: onReflect) {
