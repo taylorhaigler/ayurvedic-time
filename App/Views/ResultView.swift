@@ -36,7 +36,8 @@ struct ResultView: View {
         .sharedBackgroundVisibility(.hidden)
       }
     }
-    .toolbarBackground(Palette.cream, for: .navigationBar)
+    // No bar behind the ✓: the page's sky carries on up under it as you scroll.
+    .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     .sensoryFeedback(.success, trigger: isRevealed) { _, _ in settings.haptics }
     .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: merges) { _, _ in settings.haptics }
     .sheet(item: $exploring) { dosha in
@@ -63,9 +64,8 @@ struct ResultView: View {
         ConstitutionBreakdown(constitution: constitution)
           .doshaAppearance(entrance, order: 2)
         VStack(alignment: .leading, spacing: 14) {
-          Text(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha")
-            .font(.fraunces(22, .medium, relativeTo: .title2))
-            .foregroundStyle(Palette.accent)
+          // A gold eyebrow, like "Your blend" above it.
+          Eyebrow(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha")
             .accessibilityAddTraits(.isHeader)
           // Each petal opens one facet, and each facet goes deeper one layer at a time.
           DoshaLotus(doshas: constitution.dominant) { exploring = $0 }
