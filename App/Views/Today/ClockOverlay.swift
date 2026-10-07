@@ -977,13 +977,16 @@ struct RhythmArc: View {
 
   private var stops: [Gradient.Stop] { cycle == .day ? Self.doshaStops : Self.seasonDoshaStops }
 
-  /// Small signs around the outside: sun and moon for the day; the four seasons for the year.
+  /// Small signs around the outside: four for the day, four for the seasons.
   /// Each sits at its place on the cycle, in the colour of the dosha that rules it.
   private var marks: [(symbol: String, at: Double, color: Color)] {
     switch cycle {
     case .day:
-      // The sun at midday above, the moon at midnight below.
-      [("sun.max", 12, Dosha.at(hour: 12).deepColor),
+      // Sunrise on the left, the sun at midday above, the sun lowering through the afternoon on the
+      // right, and the moon at midnight below.
+      [("sunrise", 6, Dosha.at(hour: 7).deepColor),
+       ("sun.max", 12, Dosha.at(hour: 12).deepColor),
+       ("sunset", 18, Dosha.at(hour: 17).deepColor),
        ("moon", 0, Dosha.at(hour: 0).deepColor)]
     case .year:
       [("snowflake", 0.5, Season.winter.dosha.deepColor),
