@@ -1723,30 +1723,64 @@ struct ReflectionView: View {
     }
     return levelSection("") {
         VStack(alignment: .leading, spacing: 22) {
-          // The year's ribbon, flowing month to month, with a small mark for today.
-          VStack(spacing: 6) {
+          // The year's ribbon, a soft band of sky: each month flows into the next, and the months
+          // still to come fade to an ivory mist, so the year fills in as it's lived.
+          VStack(spacing: 10) {
             GeometryReader { proxy in
-              ZStack(alignment: .leading) {
-                Capsule()
-                  .fill(LinearGradient(colors: monthColors, startPoint: .leading, endPoint: .trailing))
-                  .blur(radius: 4)
-                todayRing(20)
-                  .offset(x: proxy.size.width * Self.yearPosition(.now) / 12 - 10)
+              let width = proxy.size.width
+              let nowX = width * Self.yearPosition(.now) / 12
+              let nowFraction = min(max(nowX / max(width, 1), 0.02), 0.98)
+              RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(LinearGradient(colors: monthColors, startPoint: .leading, endPoint: .trailing))
+                // The months ahead thin into mist rather than ending in a block.
+                .mask {
+                  LinearGradient(stops: [
+                    .init(color: .black, location: 0),
+                    .init(color: .black, location: nowFraction),
+                    .init(color: .black.opacity(0.25), location: min(nowFraction + 0.1, 1)),
+                    .init(color: .black.opacity(0.1), location: 1),
+                  ], startPoint: .leading, endPoint: .trailing)
+                }
+                .blur(radius: 8)
+            }
+            .frame(height: 64)
+            // The seasons as quiet chapters beneath their months, each in its dosha's colour; tap one
+            // to go to its pattern. December's sliver of winter carries no second label.
+            GeometryReader { proxy in
+              HStack(spacing: 0) {
+                ForEach(Array(Self.yearChapterSpans.enumerated()), id: \.offset) { _, span in
+                  let isNow = Season.at(.now) == span.0 && span.2
+                  Button {
+                    if let index = visibleInsights.firstIndex(where: { $0.id == "season-\(year)-\(span.0.rawValue)" }) {
+                      withAnimation(.easeInOut(duration: 0.4)) {
+                        insightDirection = index >= insightPage ? 1 : -1
+                        insightPage = index
+                        openEvidence = nil
+                      }
+                    }
+                  } label: {
+                    Text(span.1 > 1 ? span.0.name : "")
+                      .font(.fraunces(13, isNow ? .medium : .regular, relativeTo: .footnote))
+                      .foregroundStyle(span.0.dosha.deepColor.opacity(isNow ? 0.9 : 0.55))
+                      .lineLimit(1)
+                      .frame(width: proxy.size.width * CGFloat(span.1) / 12)
+                      .contentShape(.rect)
+                  }
+                  .buttonStyle(.plain)
+                }
               }
             }
-            .frame(height: 26)
-            HStack(spacing: 0) {
-              ForEach(months, id: \.self) { month in
-                Text(month.formatted(.dateTime.month(.narrow)))
-                  .font(.manrope(10, relativeTo: .caption2))
-                  .foregroundStyle(Season.at(month).dosha.deepColor.opacity(0.6))
-                  .frame(maxWidth: .infinity)
-              }
-            }
+            .frame(height: 20)
           }
         }
     }
   }
+
+  /// The year's seasons in calendar order with how many months each spans: winter's start, spring,
+  /// summer, autumn, and winter again in December. The flag marks the season's main stretch.
+  private static let yearChapterSpans: [(Season, Int, Bool)] = [
+    (.winter, 2, false), (.spring, 3, true), (.summer, 3, true), (.autumn, 3, true), (.winter, 1, true),
+  ]
 
   /// The seasons lived so far this year, each with a chapter.
   private var yearChapters: [Season] {
