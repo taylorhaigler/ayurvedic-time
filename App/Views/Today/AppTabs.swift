@@ -48,7 +48,12 @@ struct AppRoot: View {
   }
 
   /// The evaluation and its reveal are focused moments, so the tab bar steps aside.
-  private var showsTabBar: Bool { !(tab == .dosha && !path.isEmpty) }
+  /// Only the evaluation itself is a focused moment; your result is a page like any other.
+  private var showsTabBar: Bool {
+    guard tab == .dosha, let last = path.last else { return true }
+    if case .evaluation = last { return false }
+    return true
+  }
 
   var body: some View {
     // The menu bar sits below the page rather than over it, so it never covers any text.

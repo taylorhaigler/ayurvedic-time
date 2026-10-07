@@ -36,45 +36,47 @@ struct ConstitutionBreakdown: View {
     .task { await play() }
   }
 
+  /// One soft bar shared by the three doshas in proportion, with each name and share beneath.
   private var rows: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      ForEach(constitution.ranked) { dosha in
-        let share = constitution.share(of: dosha)
-        let value = shown[dosha] ?? 0
-        VStack(alignment: .leading, spacing: 8) {
-          HStack(alignment: .firstTextBaseline) {
+    let ranked = constitution.ranked
+    return VStack(alignment: .leading, spacing: 14) {
+      GeometryReader { proxy in
+        HStack(spacing: 3) {
+          ForEach(ranked) { dosha in
+            Capsule()
+              .fill(dosha.color)
+              .frame(width: max((proxy.size.width - 6) * (shown[dosha] ?? 0), 0))
+          }
+          Spacer(minLength: 0)
+        }
+        .blur(radius: didFinishCounting || reduceMotion ? 0 : 3)
+        .background(Capsule().fill(Palette.sand.opacity(0.25)))
+        .clipShape(.capsule)
+      }
+      .frame(height: 10)
+
+      HStack(alignment: .firstTextBaseline, spacing: 0) {
+        ForEach(Array(ranked.enumerated()), id: \.element) { index, dosha in
+          let value = shown[dosha] ?? 0
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: dosha.symbol)
-              .font(.system(size: 15, weight: .light))
+              .font(.system(size: 13, weight: .light))
               .foregroundStyle(dosha.deepColor)
               .accessibilityHidden(true)
             Text(dosha.name)
-              .font(.fraunces(19, .medium, relativeTo: .headline))
+              .font(.fraunces(17, .medium, relativeTo: .headline))
               .foregroundStyle(Palette.accent)
-            Text(dosha.elements)
-              .font(.manrope(13, relativeTo: .footnote))
-              .foregroundStyle(Palette.softInk)
-            Spacer()
             Text(value, format: .percent.precision(.fractionLength(0)))
-              .font(.manrope(15, .semibold, relativeTo: .subheadline))
+              .font(.manrope(14, .semibold, relativeTo: .subheadline))
               .foregroundStyle(dosha.deepColor)
               .monospacedDigit()
               .contentTransition(.numericText(value: value))
           }
-          GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-              Capsule().fill(dosha.tint(0.15))
-              // The fill bleeds in softly, like wet paint, then sharpens.
-              Capsule()
-                .fill(dosha.color)
-                .frame(width: proxy.size.width * value)
-                .blur(radius: didFinishCounting || reduceMotion ? 0 : 3)
-            }
-          }
-          .frame(height: 8)
+          .frame(maxWidth: .infinity, alignment: index == 0 ? .leading : (index == ranked.count - 1 ? .trailing : .center))
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(dosha.name)
+          .accessibilityValue(Text(constitution.share(of: dosha), format: .percent.precision(.fractionLength(0))))
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(dosha.name), \(dosha.elements)")
-        .accessibilityValue(Text(share, format: .percent.precision(.fractionLength(0))))
       }
     }
   }

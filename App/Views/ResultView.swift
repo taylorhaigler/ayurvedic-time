@@ -29,9 +29,19 @@ struct ResultView: View {
     }
     .navigationBarBackButtonHidden()
     .toolbar {
-      if isRevealed {
+      // Sharing as a small icon in the corner; the page is home now, so there's nothing to dismiss.
+      if isRevealed, let keepsake {
         ToolbarItem(placement: .topBarTrailing) {
-          SoftDoneButton(action: onDone)
+          ShareLink(item: keepsake,
+                    preview: SharePreview("My Dosha constitution: \(constitution.title)", image: keepsake)) {
+            Image(systemName: "square.and.arrow.up")
+              .font(.system(size: 14, weight: .light))
+              .foregroundStyle(Palette.softInk.opacity(0.8))
+              .frame(width: 32, height: 32)
+              .background(Circle().fill(Color.white.opacity(0.3)))
+              .overlay(Circle().stroke(Palette.ink.opacity(0.08), lineWidth: 0.6))
+          }
+          .accessibilityLabel("Share your dosha")
         }
         .sharedBackgroundVisibility(.hidden)
       }
@@ -123,8 +133,9 @@ struct ResultView: View {
   private var header: some View {
     VStack(spacing: 18) {
       ZStack(alignment: .bottom) {
-        NestedArches(count: 8, spacing: 9)
-          .stroke((constitution.dominant.first ?? .vata).deepColor.opacity(0.14), lineWidth: 1)
+        // A few faint arcs rather than many.
+        NestedArches(count: 3, spacing: 16)
+          .stroke((constitution.dominant.first ?? .vata).deepColor.opacity(0.09), lineWidth: 0.8)
           .frame(width: LayoutScale.of(280), height: LayoutScale.of(170))
         HStack(alignment: .bottom, spacing: 12) {
           ForEach(Array(constitution.dominant.enumerated()), id: \.element) { offset, dosha in
@@ -169,12 +180,6 @@ struct ResultView: View {
           .padding(.horizontal, 14)
           .padding(.top, 4)
           .fixedSize(horizontal: false, vertical: true)
-        if keepsake != nil {
-          Label("Press to save or share your dosha", systemImage: "hand.tap")
-            .font(.manrope(12, .semibold, relativeTo: .caption))
-            .foregroundStyle(Palette.accent)
-            .padding(.top, 4)
-        }
       }
       .frame(maxWidth: .infinity)
       .accessibilityElement(children: .combine)
