@@ -686,10 +686,10 @@ struct ReflectionView: View {
         } else {
           // A soft check for "feels true" and a gentle tilde for "not quite", in muted tones.
           Button { respond(to: insight, true) } label: { answerMark("checkmark", filled: false) }
-            .buttonStyle(.plain)
+            .buttonStyle(AnswerHintStyle(hint: "Feels true"))
             .accessibilityLabel("Feels true")
           Button { respond(to: insight, false) } label: { answerMark("tilde", filled: false) }
-            .buttonStyle(.plain)
+            .buttonStyle(AnswerHintStyle(hint: "Not quite"))
             .accessibilityLabel("Not quite")
         }
         Spacer()
@@ -1841,6 +1841,29 @@ struct ReflectionView: View {
     return month + day / days
   }
 
+}
+
+/// A pattern's answer mark that quietly names itself while a finger rests on it, or a pointer
+/// hovers over it: "Feels true" or "Not quite", in small grey type just above.
+private struct AnswerHintStyle: ButtonStyle {
+  var hint: String
+  @State private var isHovering = false
+
+  func makeBody(configuration: Configuration) -> some View {
+    let shows = configuration.isPressed || isHovering
+    configuration.label
+      .overlay(alignment: .top) {
+        Text(hint)
+          .font(.manrope(11, .medium, relativeTo: .caption2))
+          .foregroundStyle(Palette.softInk)
+          .fixedSize()
+          .offset(y: -18)
+          .opacity(shows ? 1 : 0)
+          .animation(.easeInOut(duration: 0.2), value: shows)
+          .allowsHitTesting(false)
+      }
+      .onHover { isHovering = $0 }
+  }
 }
 
 /// A small feeling orb that breathes slowly, with a soft halo, like the feeling orb on Today.
