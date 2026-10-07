@@ -263,11 +263,11 @@ struct ClockOverlay: View {
               if isInline {
                 // A soft round button with a plus: tap for more.
                 Image(systemName: "plus")
-                  .font(.system(size: 14, weight: .regular))
-                  .foregroundStyle(ink.opacity(0.7))
-                  .frame(width: 36, height: 36)
-                  .background(Circle().fill(Color.white.opacity(0.35)))
-                  .overlay(Circle().stroke(ink.opacity(0.18), lineWidth: 0.8))
+                  .font(.system(size: 13, weight: .light))
+                  .foregroundStyle(ink.opacity(0.5))
+                  .frame(width: 32, height: 32)
+                  .background(Circle().fill(Color.white.opacity(0.12)))
+                  .overlay(Circle().stroke(ink.opacity(0.1), lineWidth: 0.6))
               } else {
                 Label("Go deeper", systemImage: "chevron.down")
                   .font(.manrope(15, .semibold, relativeTo: .subheadline))

@@ -38,7 +38,8 @@ struct EvaluationView: View {
       }
     }
     .scrollBounceBehavior(.basedOnSize)
-    .background(Palette.cream.ignoresSafeArea())
+    // The hour's sky, as on Today and the dosha page.
+    .background(TodaySky(obstacles: []))
     .safeAreaInset(edge: .bottom) {
       continueButton
     }
@@ -209,7 +210,7 @@ struct EvaluationView: View {
     .padding(.horizontal, 20)
     .padding(.bottom, 8)
     .padding(.top, 8)
-    .background(Palette.cream.opacity(0.94).ignoresSafeArea())
+    .background(Palette.cream.opacity(0.55).ignoresSafeArea())
   }
 
   /// Moves between questions gently: the current one fades softly away, the next is put in place
