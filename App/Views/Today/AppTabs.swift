@@ -1443,25 +1443,27 @@ struct ReflectionView: View {
           .tracking(1.2)
           .foregroundStyle(Palette.ink.opacity(isAhead ? 0.25 : (isNow ? 0.6 : 0.42)))
       }
-      ForEach(feelings) { entry in
-        Button { if let note = note(for: entry) { onRevisit(note) } } label: {
-        HStack(spacing: 14) {
-          feelingOrb(entry.energy.color, size: 11, isTodayLead: entry.id == todayLeadID,
-                     seed: entry.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
-            .frame(width: 16, height: 16)
-          (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.6))
-            + Text(entry.energy.rawValue).foregroundStyle(entry.energy.textColor)
-            + Text(isWeek ? "" : "  ·  \(entry.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
-            .font(.manrope(13, .medium, relativeTo: .footnote))
-          Spacer(minLength: 0)
+      if isWeek {
+        // In a week, each part of the day that holds something is named softly above it.
+        ForEach(["Morning", "Afternoon", "Evening"], id: \.self) { part in
+          let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }
+          let partNotes = notes.filter { DayPhase(rawValue: $0.phase)?.name == part }
+          if !(partFeelings.isEmpty && partNotes.isEmpty) {
+            VStack(alignment: .leading, spacing: 10) {
+              Text(part)
+                .font(.fraunces(12, .italic, relativeTo: .caption))
+                .foregroundStyle(Palette.softInk.opacity(0.7))
+                .padding(.leading, 30)
+              ForEach(partFeelings) { feelingRow($0, showsTime: false) }
+              ForEach(partNotes) { noteRow($0, caption: nil, size: 16) }
+            }
+          }
         }
-        .contentShape(.rect)
+      } else {
+        ForEach(feelings) { feelingRow($0, showsTime: true) }
+        ForEach(notes) { note in
+          noteRow(note, caption: note.date.formatted(date: .omitted, time: .shortened))
         }
-        .buttonStyle(.plain)
-        .disabled(note(for: entry) == nil)
-      }
-      ForEach(notes) { note in
-        noteRow(note, caption: isWeek ? nil : note.date.formatted(date: .omitted, time: .shortened), size: isWeek ? 16 : 19)
       }
       if isAhead && feelings.isEmpty && notes.isEmpty {
         HStack(spacing: 14) {
@@ -1472,6 +1474,25 @@ struct ReflectionView: View {
         }
       }
     }
+  }
+
+  /// A check-in on the thread; it opens its reflection when there is one.
+  private func feelingRow(_ entry: EnergyEntry, showsTime: Bool) -> some View {
+    Button { if let note = note(for: entry) { onRevisit(note) } } label: {
+      HStack(spacing: 14) {
+        feelingOrb(entry.energy.color, size: 11, isTodayLead: entry.id == todayLeadID,
+                   seed: entry.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
+          .frame(width: 16, height: 16)
+        (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.6))
+          + Text(entry.energy.rawValue).foregroundStyle(entry.energy.textColor)
+          + Text(showsTime ? "  ·  \(entry.date.formatted(date: .omitted, time: .shortened))" : "").foregroundStyle(Palette.softInk.opacity(0.7)))
+          .font(.manrope(13, .medium, relativeTo: .footnote))
+        Spacer(minLength: 0)
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(note(for: entry) == nil)
   }
 
   // MARK: Week: a soft rhythm
@@ -1503,7 +1524,7 @@ struct ReflectionView: View {
         }
         .frame(width: 34, alignment: .leading)
         ForEach(weekDays, id: \.self) { day in
-          let isToday = calendar.isDateInToday(day)
+          let isSelected = calendar.isDate(day, inSameDayAs: focus)
           let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
             VStack(spacing: 0) {
               ForEach(parts, id: \.self) { part in
@@ -1526,15 +1547,18 @@ struct ReflectionView: View {
                 .frame(height: 40)
               }
               Text(day.formatted(.dateTime.weekday(.narrow)))
-                .font(.manrope(10, isToday ? .bold : .medium, relativeTo: .caption2))
-                .foregroundStyle(Palette.ink.opacity(isToday ? 0.7 : 0.4))
+                .font(.manrope(10, isSelected ? .bold : .medium, relativeTo: .caption2))
+                .foregroundStyle(Palette.ink.opacity(isSelected ? 0.7 : 0.4))
                 .frame(width: 22, height: 22)
                 .padding(.top, 4)
             }
             .frame(maxWidth: .infinity)
-            // Today's column holds a faint glow of the season.
+            .contentShape(.rect)
+            // Tap a day to bring it forward on the thread below.
+            .onTapGesture { select(day) }
+            // The chosen day (today, unless another is tapped) holds a faint glow of the season.
             .background {
-              if isToday {
+              if isSelected {
                 Capsule().fill(Season.at(.now).dosha.color.opacity(0.18)).padding(.horizontal, 4)
               }
             }
@@ -1549,7 +1573,10 @@ struct ReflectionView: View {
           timelinePart(day.formatted(.dateTime.weekday(.wide).day()),
                        feelings: entries(on: day).sorted { $0.date < $1.date },
                        notes: notesOn(day),
-                       isNow: calendar.isDateInToday(day), isAhead: false, isWeek: true)
+                       isNow: calendar.isDate(day, inSameDayAs: focus), isAhead: false, isWeek: true)
+            // Other days sit back, so the chosen one leads.
+            .opacity(calendar.isDate(day, inSameDayAs: focus) ? 1 : 0.4)
+            .animation(.easeInOut(duration: 0.5), value: focus)
             .id(Self.dayID(calendar.startOfDay(for: day)))
         }
       }
@@ -1563,6 +1590,12 @@ struct ReflectionView: View {
           .padding(.bottom, 6)
       }
     }
+  }
+
+  /// Brings a day of the week forward and scrolls to it on the thread.
+  private func select(_ day: Date) {
+    withAnimation(.easeInOut(duration: 0.5)) { focus = day }
+    scrollTarget = Self.dayID(Calendar.current.startOfDay(for: day))
   }
 
   /// Today's first check-in, which travels between levels.

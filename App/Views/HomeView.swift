@@ -15,7 +15,7 @@ struct HomeView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: isCompact ? 13 : 20) {
+      VStack(alignment: .leading, spacing: isCompact ? 10 : 20) {
         Eyebrow("What is my Dosha?")
         Text("Discover\nyour Dosha")
           .font(.fraunces(46, relativeTo: .largeTitle))
@@ -49,7 +49,7 @@ struct HomeView: View {
           .frame(height: 348 * LayoutScale.factor, alignment: .top)
           .frame(maxWidth: .infinity)
           // A little breathing room below the "What is a dosha?" button.
-          .padding(.top, isCompact ? 8 : 16)
+          .padding(.top, isCompact ? 2 : 16)
           .padding(.bottom, isCompact ? -6 : 4)
 
 
