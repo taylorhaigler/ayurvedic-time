@@ -326,6 +326,8 @@ struct ReflectionView: View {
   }
   /// How far back the page is looking: days, weeks, months, seasons or the year.
   @State private var zoom: Zoom = .days
+  /// The moment the Week and Season levels centre on: now, or a day or season tapped further out.
+  @State private var focus = Date.now
   @State private var lastZoom = Date.distantPast
   /// The live pinch, for a gentle sense of stepping back or in.
   @GestureState private var pinch: CGFloat = 1
@@ -338,13 +340,21 @@ struct ReflectionView: View {
   private static func weekID(_ start: Date) -> String { "week-\(Int(start.timeIntervalSince1970))" }
 
   /// Moves closer to a day: opens the Week level, unfolds the day and scrolls to it.
-  private func goCloser(to day: Date) {
+  private func goCloser(to day: Date, then note: ReflectionNote? = nil) {
     let day = Calendar.current.startOfDay(for: day)
-    withAnimation(.easeInOut(duration: 0.6)) { zoom = .weeks }
+    withAnimation(.easeInOut(duration: 0.6)) {
+      focus = day
+      zoom = .weeks
+    }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
       withAnimation(.easeInOut(duration: 0.4)) { _ = toggled.insert(day) }
       scrollTarget = Self.dayID(day)
+      // Then the reflection itself opens over its week.
+      if let note {
+        try? await Task.sleep(for: .milliseconds(500))
+        onRevisit(note)
+      }
     }
   }
 
@@ -357,7 +367,10 @@ struct ReflectionView: View {
   /// Moves closer to the week a day fell in.
   private func goCloser(toWeekOf day: Date) {
     guard let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: day)?.start else { return }
-    withAnimation(.easeInOut(duration: 0.6)) { zoom = .weeks }
+    withAnimation(.easeInOut(duration: 0.6)) {
+      focus = day
+      zoom = .weeks
+    }
     Task {
       try? await Task.sleep(for: .milliseconds(700))
       scrollTarget = Self.weekID(start)
@@ -422,12 +435,12 @@ struct ReflectionView: View {
     let now = Date.now
     switch zoom {
     case .days: return calendar.dateInterval(of: .day, for: now) ?? DateInterval(start: now, duration: 86_400)
-    case .weeks: return Self.weekCalendar.dateInterval(of: .weekOfYear, for: now) ?? DateInterval(start: now, duration: 604_800)
+    case .weeks: return Self.weekCalendar.dateInterval(of: .weekOfYear, for: focus) ?? DateInterval(start: focus, duration: 604_800)
     case .months: return calendar.dateInterval(of: .month, for: now) ?? DateInterval(start: now, duration: 2_592_000)
     case .seasons:
-      let months = Self.seasonMonths(of: now)
-      let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? now) ?? now
-      return DateInterval(start: months.first ?? now, end: end)
+      let months = Self.seasonMonths(of: focus)
+      let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? focus) ?? focus
+      return DateInterval(start: months.first ?? focus, end: end)
     case .year: return calendar.dateInterval(of: .year, for: now) ?? DateInterval(start: now, duration: 31_536_000)
     }
   }
@@ -853,7 +866,7 @@ struct ReflectionView: View {
   private func summaryTitles() -> (String, String) {
     let calendar = Calendar.current
     let now = Date.now
-    let season = Season.at(now)
+    let season = Season.at(focus)
     switch zoom {
     case .days:
       // Follows the clock, or the time of day previewed in Settings, like Today and the clock do.
@@ -862,8 +875,8 @@ struct ReflectionView: View {
         : Double(calendar.component(.hour, from: now)) + Double(calendar.component(.minute, from: now)) / 60
       return ("Today, so far", "\(Dosha.at(hour: hour).name) \(phase.name.lowercased())")
     case .weeks:
-      let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-      return ("My week", Self.weekRange(from: start))
+      let start = Self.weekCalendar.dateInterval(of: .weekOfYear, for: focus)?.start ?? focus
+      return ("My week", "Week of \(Self.ordinalDay(start))")
     case .months: return ("My month", now.formatted(.dateTime.month(.wide)))
     case .seasons: return ("My \(season.name.lowercased())", "\(season.dosha.name) season")
     case .year: return ("My year", String(calendar.component(.year, from: now)))
@@ -875,7 +888,7 @@ struct ReflectionView: View {
   /// feelings and words themselves live in the view below.
   @ViewBuilder
   private var levelSummary: some View {
-    let season = Season.at(.now)
+    let season = Season.at(focus)
     let span = summarySpan()
     let entries = store.entries.filter { span.contains($0.date) }
     let (_, subtitle) = summaryTitles()
@@ -1198,7 +1211,10 @@ struct ReflectionView: View {
           // One pinch, one step.
           guard let next, Date.now.timeIntervalSince(lastZoom) > 0.8 else { return }
           lastZoom = .now
-          withAnimation(.easeInOut(duration: 0.6)) { zoom = next }
+          withAnimation(.easeInOut(duration: 0.6)) {
+            focus = .now
+            zoom = next
+          }
         }
     )
     }
@@ -1229,7 +1245,10 @@ struct ReflectionView: View {
     HStack(spacing: 18) {
       ForEach(Zoom.allCases, id: \.self) { level in
         Button {
-          withAnimation(.easeInOut(duration: 0.6)) { zoom = level }
+          withAnimation(.easeInOut(duration: 0.6)) {
+            focus = .now
+            zoom = level
+          }
         } label: {
           // The level in view: darker and bolder; the rest soft.
           Text(level.name)
@@ -1297,6 +1316,14 @@ struct ReflectionView: View {
   }
 
   /// A week's dates, such as "October 5–11" or "September 28 – October 4".
+  /// "October 5th": the month and an ordinal day.
+  private static func ordinalDay(_ date: Date) -> String {
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .ordinal
+    let day = formatter.string(from: NSNumber(value: Calendar.current.component(.day, from: date))) ?? ""
+    return "\(date.formatted(.dateTime.month(.wide))) \(day)"
+  }
+
   private static func weekRange(from start: Date) -> String {
     let calendar = Calendar.current
     let end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
@@ -1305,6 +1332,10 @@ struct ReflectionView: View {
       return "\(startText)–\(end.formatted(.dateTime.day()))"
     }
     return "\(startText) – \(end.formatted(.dateTime.month(.wide).day()))"
+  }
+
+  private func notesOn(_ day: Date) -> [ReflectionNote] {
+    store.notes.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }.sorted { $0.date < $1.date }
   }
 
   private func entries(on day: Date) -> [EnergyEntry] {
@@ -1448,7 +1479,7 @@ struct ReflectionView: View {
   /// its place, so the week's rhythm shows at a glance. Tap a day to open it below.
   private var weeksView: some View {
     let calendar = Self.weekCalendar
-    let start = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+    let start = calendar.dateInterval(of: .weekOfYear, for: focus)?.start ?? focus
     let weekDays = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
     let parts = ["Morning", "Afternoon", "Evening"]
     let highlight = highlightedDays
@@ -1510,11 +1541,25 @@ struct ReflectionView: View {
             .animation(.easeInOut(duration: 0.5), value: isLit)
         }
       }
-      // The week's days, folded until opened.
-      VStack(alignment: .leading, spacing: 0) {
-        ForEach(days.filter { $0 >= start && $0 < (calendar.date(byAdding: .day, value: 7, to: start) ?? start) }, id: \.self) { day in
-          dayCard(day)
+      // The week's days on one faint thread, like the Day view: today, and earlier days that hold
+      // reflections, each with its feelings and words.
+      VStack(alignment: .leading, spacing: 18) {
+        ForEach(weekDays.filter { calendar.isDateInToday($0) || ($0 < .now && !(entries(on: $0).isEmpty && notesOn($0).isEmpty)) }, id: \.self) { day in
+          timelinePart(day.formatted(.dateTime.weekday(.wide).day()),
+                       feelings: entries(on: day).sorted { $0.date < $1.date },
+                       notes: notesOn(day),
+                       isNow: calendar.isDateInToday(day), isAhead: false)
+            .id(Self.dayID(calendar.startOfDay(for: day)))
         }
+      }
+      .padding(.top, 12)
+      .overlay(alignment: .topLeading) {
+        Capsule()
+          .fill(LinearGradient(colors: [Palette.ink.opacity(0.1), Palette.ink.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+          .frame(width: 1)
+          .padding(.leading, 7.5)
+          .padding(.top, 18)
+          .padding(.bottom, 6)
       }
     }
   }
@@ -1609,8 +1654,10 @@ struct ReflectionView: View {
                   let colors = dayColors(day)
                   let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
                   Button {
-                    // The orb opens that day's latest reflection, or the day itself.
-                    if let latest = entries(on: day).max(by: { $0.date < $1.date }) { open(latest) }
+                    // The orb steps into its week, then opens that day's latest reflection.
+                    if let latest = entries(on: day).max(by: { $0.date < $1.date }) {
+                      goCloser(to: day, then: note(for: latest))
+                    }
                   } label: {
                     ZStack {
                       if colors.isEmpty {
@@ -1666,8 +1713,8 @@ struct ReflectionView: View {
   /// to restless high.
   private var seasonsView: some View {
     let calendar = Calendar.current
-    let season = Season.at(.now)
-    let months = Self.seasonMonths(of: .now)
+    let season = Season.at(focus)
+    let months = Self.seasonMonths(of: focus)
     let start = months.first ?? .now
     let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? .now) ?? .now
     let length = end.timeIntervalSince(start)
@@ -1690,19 +1737,6 @@ struct ReflectionView: View {
             ], startPoint: .leading, endPoint: .trailing))
             .mask(LinearGradient(colors: [.black, .black.opacity(0.4), .clear], startPoint: .top, endPoint: .bottom))
             .blur(radius: 18)
-          // Quiet to restless, shaded right down the left edge, its words reaching out beside it.
-          Capsule()
-            .fill(LinearGradient(colors: Energy.allCases.reversed().map(\.color), startPoint: .top, endPoint: .bottom))
-            .frame(width: 3, height: height - 24)
-            .offset(y: 12)
-          Text("buzzing")
-            .font(.manrope(10, relativeTo: .caption2))
-            .foregroundStyle(Palette.softInk.opacity(0.75))
-            .offset(x: 8, y: 6)
-          Text("mellow")
-            .font(.manrope(10, relativeTo: .caption2))
-            .foregroundStyle(Palette.softInk.opacity(0.75))
-            .offset(x: 8, y: height - 22)
           ForEach(inSeason) { entry in
             let x = width * entry.date.timeIntervalSince(start) / length
             let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
@@ -1789,22 +1823,23 @@ struct ReflectionView: View {
                   ], startPoint: .leading, endPoint: .trailing)
                 }
                 .blur(radius: 8)
+                .contentShape(.rect)
+                // Tap anywhere along the year to step into that season.
+                .onTapGesture { location in
+                  let month = min(max(Int(location.x / max(width, 1) * 12), 0), 11)
+                  openSeason(containing: months[month])
+                }
             }
             .frame(height: 64)
             // The seasons as quiet chapters beneath their months, each in its dosha's colour; tap one
-            // to go to its pattern. December's sliver of winter carries no second label.
+            // to step into that season. December's sliver of winter carries no second label.
             GeometryReader { proxy in
               HStack(spacing: 0) {
-                ForEach(Array(Self.yearChapterSpans.enumerated()), id: \.offset) { _, span in
+                ForEach(Array(Self.yearChapterSpans.enumerated()), id: \.offset) { index, span in
                   let isNow = Season.at(.now) == span.0 && span.2
                   Button {
-                    if let index = visibleInsights.firstIndex(where: { $0.id == "season-\(year)-\(span.0.rawValue)" }) {
-                      withAnimation(.easeInOut(duration: 0.4)) {
-                        insightDirection = index >= insightPage ? 1 : -1
-                        insightPage = index
-                        openEvidence = nil
-                      }
-                    }
+                    let first = Self.yearChapterSpans.prefix(index).reduce(0) { $0 + $1.1 }
+                    openSeason(containing: months[min(first, 11)])
                   } label: {
                     Text(span.1 > 1 ? span.0.name : "")
                       .font(.fraunces(13, isNow ? .medium : .regular, relativeTo: .footnote))
@@ -1820,6 +1855,16 @@ struct ReflectionView: View {
             .frame(height: 20)
           }
         }
+    }
+  }
+
+  /// Steps from the year into the season a month belongs to.
+  private func openSeason(containing month: Date) {
+    withAnimation(.easeInOut(duration: 0.6)) {
+      focus = Calendar.current.date(byAdding: .day, value: 14, to: month) ?? month
+      insightPage = 0
+      openEvidence = nil
+      zoom = .seasons
     }
   }
 
