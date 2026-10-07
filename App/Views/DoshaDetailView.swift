@@ -11,22 +11,11 @@ struct DoshaDetailView: View {
   @State private var openSections: Set<String> = []
 
   var body: some View {
-    ScrollViewReader { reader in
-      ScrollView {
-        content {
-          // Opens the first section if none is open yet, then glides down to the chapters.
-          withAnimation(.easeInOut(duration: 0.45)) {
-            if openSections.isEmpty { openSections.insert("In the body") }
-          }
-          Task {
-            try? await Task.sleep(for: .milliseconds(150))
-            withAnimation(.easeInOut(duration: 0.7)) { reader.scrollTo("chapters", anchor: .top) }
-          }
-        }
+    ScrollView {
+      content
         .padding(.horizontal, 24)
         .padding(.bottom, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
-      }
     }
     .defaultScrollAnchor(.top)
     .background(Palette.cream.ignoresSafeArea())
@@ -42,7 +31,7 @@ struct DoshaDetailView: View {
     }
   }
 
-  private func content(goDeeper: @escaping () -> Void) -> some View {
+  private var content: some View {
     let profile = dosha.profile
     return VStack(alignment: .leading, spacing: 26) {
       // The essence: who this dosha is and its qualities.
@@ -76,19 +65,6 @@ struct DoshaDetailView: View {
         }
       }
 
-      // A quiet cue that there's more, gliding down to the chapters.
-      Button(action: goDeeper) {
-        HStack(spacing: 6) {
-          Text("Go deeper")
-            .font(.fraunces(16, .italic, relativeTo: .callout))
-          Image(systemName: "chevron.down")
-            .font(.system(size: 11, weight: .regular))
-        }
-        .foregroundStyle(Palette.accent.opacity(0.8))
-        .contentShape(.rect)
-      }
-      .buttonStyle(.plain)
-      .accessibilityHint("Moves to the sections below")
       }
 
       // Two short chapters, each a faint thread of sections that unfold in place.
@@ -105,20 +81,23 @@ struct DoshaDetailView: View {
           }
         }
         chapter("Finding balance") {
-          unfolding("When out of balance") { bullets(profile.imbalance) }
-          unfolding("Balance") {
-            VStack(alignment: .leading, spacing: 8) {
-              Text(profile.balanceWith)
-                .font(.fraunces(20, .italic, relativeTo: .title3))
-                .foregroundStyle(Palette.ink)
-              Text(profile.season)
-                .font(.manrope(14, relativeTo: .subheadline))
-                .foregroundStyle(Palette.softInk)
-                .lineSpacing(3)
+          unfolding("When out of balance") {
+            VStack(alignment: .leading, spacing: 16) {
+              bullets(profile.imbalance)
+              // A soft suggestion for coming back into balance.
+              VStack(alignment: .leading, spacing: 8) {
+                Text(profile.balanceWith)
+                  .font(.fraunces(18, .italic, relativeTo: .title3))
+                  .foregroundStyle(Palette.ink.opacity(0.85))
+                Text(profile.season)
+                  .font(.manrope(14, relativeTo: .subheadline))
+                  .foregroundStyle(Palette.softInk)
+                  .lineSpacing(3)
+              }
+              .padding(18)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .background(dosha.tint(0.1), in: .rect(cornerRadius: 20, style: .continuous))
             }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(dosha.tint(0.14), in: .rect(cornerRadius: 20, style: .continuous))
           }
           unfolding("Rituals for balance") {
             VStack(alignment: .leading, spacing: 18) {
@@ -129,7 +108,6 @@ struct DoshaDetailView: View {
           }
         }
       }
-      .id("chapters")
       .padding(.top, 6)
     }
   }
