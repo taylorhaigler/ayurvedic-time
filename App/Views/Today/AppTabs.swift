@@ -816,11 +816,10 @@ struct ReflectionView: View {
       .contentShape(.rect)
   }
 
-  /// "Vata afternoon" or "Vata season", dotted to show it opens the Āyurvedic clock.
   /// The time or season label, in its dosha's colour.
   private func clockLink(_ text: String, color: Color) -> some View {
     Text(text)
-      .font(.manrope(13, .medium, relativeTo: .footnote))
+      .font(.manrope(15, .medium, relativeTo: .subheadline))
       .foregroundStyle(color.opacity(0.9))
   }
 
@@ -871,7 +870,7 @@ struct ReflectionView: View {
             clockLink(subtitle, color: zoom == .days ? currentHourDosha.deepColor : season.dosha.deepColor)
           } else {
             Text(subtitle)
-              .font(.manrope(13, .medium, relativeTo: .footnote))
+              .font(.manrope(15, .medium, relativeTo: .subheadline))
               .foregroundStyle(Palette.softInk)
           }
         }
