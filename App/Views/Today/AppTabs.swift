@@ -678,17 +678,19 @@ struct ReflectionView: View {
 
       HStack(spacing: 16) {
         if answer == true {
-          Text("Feels true")
-            .font(.manrope(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
+          answerMark("checkmark", filled: true)
+            .accessibilityLabel("Feels true")
           // Noticing a pattern can be a moment to reflect.
           Button(action: onReflect) { dottedText("Reflect on this") }
             .buttonStyle(.plain)
         } else {
-          Button { respond(to: insight, true) } label: { dottedText("Feels true") }
+          // A soft check for "feels true" and a soft cross for "not quite", in muted tones.
+          Button { respond(to: insight, true) } label: { answerMark("checkmark", filled: false) }
             .buttonStyle(.plain)
-          Button { respond(to: insight, false) } label: { dottedText("Not quite") }
+            .accessibilityLabel("Feels true")
+          Button { respond(to: insight, false) } label: { answerMark("xmark", filled: false) }
             .buttonStyle(.plain)
+            .accessibilityLabel("Not quite")
         }
         Spacer()
         // The dots showing which pattern this is sit on the same line.
@@ -757,6 +759,16 @@ struct ReflectionView: View {
     .overlay(alignment: .leading) {
       Capsule().fill(insight.color.opacity(0.6)).frame(width: 1.5)
     }
+  }
+
+  /// A soft round mark for answering a pattern: a check or a cross, thin and muted.
+  private func answerMark(_ symbol: String, filled: Bool) -> some View {
+    Image(systemName: symbol)
+      .font(.system(size: 11, weight: .light))
+      .foregroundStyle(Palette.ink.opacity(filled ? 0.6 : 0.45))
+      .frame(width: 30, height: 30)
+      .background(Circle().fill(Palette.sand.opacity(filled ? 0.55 : 0.28)))
+      .contentShape(.circle)
   }
 
   private func dottedText(_ text: String) -> some View {
@@ -1451,7 +1463,6 @@ struct ReflectionView: View {
             .animation(.easeInOut(duration: 0.5), value: isLit)
         }
       }
-      feelingLegend
       // The week's days, folded until opened.
       VStack(alignment: .leading, spacing: 0) {
         ForEach(days.filter { $0 >= start && $0 < (calendar.date(byAdding: .day, value: 7, to: start) ?? start) }, id: \.self) { day in
@@ -1581,7 +1592,6 @@ struct ReflectionView: View {
           }
         }
       }
-      feelingLegend
     }
   }
 
