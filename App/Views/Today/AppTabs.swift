@@ -1360,6 +1360,7 @@ struct ReflectionView: View {
           .foregroundStyle(Palette.ink.opacity(isAhead ? 0.25 : (isNow ? 0.6 : 0.42)))
       }
       ForEach(feelings) { entry in
+        Button { if let note = note(for: entry) { onRevisit(note) } } label: {
         HStack(spacing: 14) {
           feelingOrb(entry.energy.color, size: 11, isTodayLead: entry.id == todayLeadID,
                      seed: entry.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
@@ -1368,7 +1369,12 @@ struct ReflectionView: View {
             + Text(entry.energy.rawValue).foregroundStyle(entry.energy.textColor)
             + Text("  ·  \(entry.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
             .font(.manrope(13, .medium, relativeTo: .footnote))
+          Spacer(minLength: 0)
         }
+        .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(note(for: entry) == nil)
       }
       ForEach(notes) { note in
         noteRow(note, caption: note.date.formatted(date: .omitted, time: .shortened))
@@ -1409,7 +1415,6 @@ struct ReflectionView: View {
         ForEach(weekDays, id: \.self) { day in
           let isToday = calendar.isDateInToday(day)
           let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
-          Button { if !entries(on: day).isEmpty { show(day) } } label: {
             VStack(spacing: 0) {
               ForEach(parts, id: \.self) { part in
                 let colors = entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part }.map(\.energy.color)
@@ -1418,8 +1423,13 @@ struct ReflectionView: View {
                     Circle().fill(Palette.ink.opacity(day > .now ? 0.05 : 0.1)).frame(width: 4, height: 4)
                   } else {
                     ForEach(Array(entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part }.enumerated()), id: \.offset) { index, entry in
-                      feelingOrb(entry.energy.color, size: 15, isTodayLead: entry.id == todayLeadID, seed: Double(index))
-                        .offset(x: CGFloat(index) * 5, y: CGFloat(index) * -3)
+                      // Each orb opens its reflection.
+                      Button { open(entry) } label: {
+                        feelingOrb(entry.energy.color, size: 15, isTodayLead: entry.id == todayLeadID, seed: Double(index))
+                          .contentShape(.circle)
+                      }
+                      .buttonStyle(.plain)
+                      .offset(x: CGFloat(index) * 5, y: CGFloat(index) * -3)
                     }
                   }
                 }
@@ -1441,9 +1451,6 @@ struct ReflectionView: View {
             }
             .opacity(isLit ? 1 : 0.45)
             .animation(.easeInOut(duration: 0.5), value: isLit)
-            .contentShape(.rect)
-          }
-          .buttonStyle(.plain)
         }
       }
       feelingLegend
@@ -1459,6 +1466,24 @@ struct ReflectionView: View {
   /// Today's first check-in, which travels between levels.
   private var todayLeadID: UUID? {
     entries(on: Calendar.current.startOfDay(for: .now)).min { $0.date < $1.date }?.id
+  }
+
+  /// The reflection kept with a check-in: from the same day and part of the day, or failing that,
+  /// the closest that day.
+  private func note(for entry: EnergyEntry) -> ReflectionNote? {
+    let calendar = Calendar.current
+    let sameDay = store.notes.filter { calendar.isDate($0.date, inSameDayAs: entry.date) }
+    return sameDay.first { $0.phase == entry.phase }
+      ?? sameDay.min { abs($0.date.timeIntervalSince(entry.date)) < abs($1.date.timeIntervalSince(entry.date)) }
+  }
+
+  /// Tapping an orb opens its reflection; with no words that day, it opens the day itself.
+  private func open(_ entry: EnergyEntry) {
+    if let note = note(for: entry) {
+      onRevisit(note)
+    } else {
+      goCloser(to: entry.date)
+    }
   }
 
   /// The same thin ring marks today on every level.
@@ -1527,7 +1552,10 @@ struct ReflectionView: View {
                 if let day {
                   let colors = dayColors(day)
                   let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
-                  Button { if !colors.isEmpty { goCloser(to: day) } } label: {
+                  Button {
+                    // The orb opens that day's latest reflection, or the day itself.
+                    if let latest = entries(on: day).max(by: { $0.date < $1.date }) { open(latest) }
+                  } label: {
                     ZStack {
                       if colors.isEmpty {
                         Circle().fill(Season.at(day).dosha.color.opacity(day > .now ? 0.1 : 0.22)).frame(width: 10, height: 10)
@@ -1622,7 +1650,12 @@ struct ReflectionView: View {
             let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
             let y = (height - 40) * (1 - level) + 12
             let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
-            feelingOrb(entry.energy.color, size: 12, isTodayLead: entry.id == todayLeadID, seed: x / 40)
+            Button { open(entry) } label: {
+              feelingOrb(entry.energy.color, size: 12, isTodayLead: entry.id == todayLeadID, seed: x / 40)
+                .frame(width: 28, height: 28)
+                .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
               .opacity(isLit ? 1 : 0.4)
               .animation(.easeInOut(duration: 0.5), value: isLit)
               .position(x: x, y: y)
