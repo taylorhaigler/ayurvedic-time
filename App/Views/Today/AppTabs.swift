@@ -736,51 +736,70 @@ struct ReflectionView: View {
   private func insightBlock(_ insight: Insight, text: String, isLead: Bool) -> some View {
     let answer = patternResponses[insight.id]
     let showsEvidence = openEvidence == insight.id
-    // The pattern as one sentence, its feeling and dosha words in their own colours.
-    let sentence = insight.parts.isEmpty
-      ? Text(text)
-      : insight.parts.reduce(Text("")) { line, part in
-          line + Text(part.0).foregroundStyle(part.1 ?? Palette.ink.opacity(0.85))
-        }
-    return VStack(alignment: .leading, spacing: 12) {
-      // Faint arrows on either side of the words step through the patterns.
-      HStack(alignment: .center, spacing: 6) {
-      patternArrow(-1)
+    let (headline, explanation) = Self.split(insight, text: text)
+    return VStack(alignment: .leading, spacing: 10) {
       Button {
         withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       } label: {
-        // Tap the pattern to see the reflections behind it.
-        sentence
-          .font(.fraunces(19, relativeTo: .title3))
-          .foregroundStyle(Palette.ink.opacity(0.92))
-          .lineSpacing(4)
-          .multilineTextAlignment(.leading)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(.rect)
+        // A short noticing, large, its feeling and dosha words in their colours.
+        VStack(alignment: .leading, spacing: 8) {
+          headline
+            .font(.fraunces(28, relativeTo: .largeTitle))
+            .foregroundStyle(Palette.ink.opacity(0.9))
+            .lineSpacing(2)
+          if let explanation {
+            Text(explanation)
+              .font(.fraunces(18, relativeTo: .body))
+              .foregroundStyle(Palette.ink.opacity(0.55))
+              .lineSpacing(3)
+          }
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
       }
       .buttonStyle(.plain)
       .accessibilityLabel(text)
       .accessibilityHint(showsEvidence ? "Hides the reflections behind this" : "Shows the reflections behind this")
-      patternArrow(1)
-      }
-      .padding(.horizontal, visibleInsights.count > 1 ? -14 : 0)
 
-      // The most relevant reflections behind the pattern, once, right beneath it.
       if showsEvidence {
         evidenceList(insight)
           .transition(.opacity.combined(with: .offset(y: 4)))
       }
 
-      HStack(spacing: 16) {
+      HStack(alignment: .top, spacing: 14) {
+        // Faint arrows through the patterns, quietly at the left.
+        if visibleInsights.count > 1 {
+          patternArrow(-1)
+          patternArrow(1)
+        }
         Spacer()
-        // Tap the check or the tilde; the one chosen deepens and names itself beside it.
         answerButton(insight, feelsTrue: true, answer: answer)
         answerButton(insight, feelsTrue: false, answer: answer)
       }
-      // Room for the dotted underlines within the pager's edge.
-      .padding(.bottom, 6)
     }
+  }
+
+  /// The pattern as a short headline and, when there is one, its dosha explanation beneath.
+  private static func split(_ insight: Insight, text: String) -> (Text, String?) {
+    guard !insight.parts.isEmpty else { return (Text(text), nil) }
+    var head = Text("")
+    var rest = ""
+    var splitDone = false
+    for part in insight.parts {
+      if splitDone { rest += part.0; continue }
+      if let range = part.0.range(of: ", when ") {
+        head = head + Text(String(part.0[..<range.lowerBound]) + ".").foregroundStyle(part.1 ?? Palette.ink.opacity(0.9))
+        rest = String(part.0[range.upperBound...])
+        splitDone = true
+      } else {
+        head = head + Text(part.0).foregroundStyle(part.1 ?? Palette.ink.opacity(0.9))
+      }
+    }
+    guard splitDone else { return (head, nil) }
+    let trimmed = rest.trimmingCharacters(in: .whitespaces)
+    return (head, trimmed.prefix(1).uppercased() + trimmed.dropFirst())
   }
 
   /// The pattern whose days are open, if any.
@@ -846,36 +865,29 @@ struct ReflectionView: View {
   private func answerButton(_ insight: Insight, feelsTrue: Bool, answer: Bool?) -> some View {
     let isChosen = answer == feelsTrue
     return Button { respond(to: insight, feelsTrue) } label: {
-      HStack(spacing: 6) {
-        answerMark(feelsTrue ? "checkmark" : "tilde", filled: isChosen)
-        if isChosen && namedAnswer == insight.id {
-          Text(feelsTrue ? "Feels true" : "Not quite")
-            .font(.manrope(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.softInk)
-            .transition(.opacity.combined(with: .offset(x: -4)))
+      VStack(spacing: 6) {
+        Group {
+          if feelsTrue {
+            Image(systemName: "checkmark").font(.system(size: 13, weight: .light))
+          } else {
+            Text("∼").font(.system(size: 18, weight: .light))
+          }
         }
+        .foregroundStyle(Palette.accent.opacity(isChosen ? 0.95 : 0.6))
+        .frame(width: 36, height: 36)
+        .overlay(Circle().stroke(Palette.ink.opacity(isChosen ? 0.2 : 0.1), lineWidth: 0.8))
+        // Its name shows beneath only once it's been tapped.
+        Text(feelsTrue ? "Feels right" : "Not quite")
+          .font(.manrope(12, relativeTo: .caption))
+          .foregroundStyle(Palette.softInk)
+          // Shows for a moment after the tap, then fades.
+          .opacity(isChosen && namedAnswer == insight.id ? 1 : 0)
       }
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(feelsTrue ? "Feels true" : "Not quite")
+    .accessibilityLabel(feelsTrue ? "Feels right" : "Not quite")
     .accessibilityAddTraits(isChosen ? .isSelected : [])
-  }
-
-  /// A soft mark for answering a pattern: a check or a tilde, thin and muted, with only a faint
-  /// wash behind it so it blends into the page.
-  private func answerMark(_ symbol: String, filled: Bool) -> some View {
-    Group {
-      if symbol == "tilde" {
-        Text("∼").font(.system(size: 17, weight: .light))
-      } else {
-        Image(systemName: symbol).font(.system(size: 12, weight: .light))
-      }
-    }
-    .foregroundStyle(Palette.accent.opacity(filled ? 0.9 : 0.55))
-    .frame(width: 30, height: 30)
-    // No wash at all: they rest on the sky like the arrows, the chosen one simply deeper.
-    .contentShape(.circle)
   }
 
   private func dottedText(_ text: String) -> some View {
@@ -953,6 +965,18 @@ struct ReflectionView: View {
       .padding(.top, 18)
       .padding(.bottom, 4)
       .frame(maxWidth: .infinity, alignment: .leading)
+      // The pattern's feeling glows softly behind its words.
+      .background(alignment: .topTrailing) {
+        if let insight = currentInsight {
+          Circle()
+            .fill(insight.color.opacity(0.4))
+            .frame(width: 160, height: 160)
+            .blur(radius: 45)
+            .offset(x: 40, y: -10)
+            .allowsHitTesting(false)
+            .animation(.easeInOut(duration: 0.6), value: insight.id)
+        }
+      }
   }
 
   /// A gentle sentence on how feelings gathered in each part of the day: "Generally lively in the
@@ -1197,15 +1221,13 @@ struct ReflectionView: View {
           .padding(.bottom, 10)
           .id(zoom)
           .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
-          periodArrows
+          reflectionDivider
           Group {
             switch zoom {
-            case .days:
-              // Just today; the rest of the week lives in Week. An open pattern's days come first.
-              dayTimeline
-            case .weeks: weeksView.onAppear { toggled.removeAll() }
+            case .days: dayPage
+            case .weeks: weekPage
             case .months: monthsView
-            case .seasons: seasonsView
+            case .seasons: seasonPage
             case .year: yearView
             }
           }
@@ -2211,5 +2233,370 @@ struct ProfileView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .background(Palette.cream.ignoresSafeArea())
+  }
+}
+
+// MARK: - Reflections, laid out as one calm page per level
+
+extension ReflectionView {
+  /// The parts of the day in order, with their sign and the dosha whose hours they mostly hold.
+  fileprivate static let dayParts: [(name: String, symbol: String, phase: DayPhase)] = [
+    ("Morning", "sunrise", .morning), ("Afternoon", "sun.max", .afternoon), ("Evening", "moon", .evening),
+  ]
+
+  /// A faint hairline between the pattern and the level below it.
+  var reflectionDivider: some View {
+    Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.5)
+  }
+
+  /// A section's eyebrow, with a quiet note on the right.
+  func reflectionHeader(_ title: String, note: String? = nil, @ViewBuilder trailing: () -> some View = { EmptyView() }) -> some View {
+    HStack(alignment: .center, spacing: 4) {
+      Eyebrow(title)
+      Spacer()
+      if let note {
+        Text(note)
+          .font(.manrope(13, relativeTo: .footnote))
+          .foregroundStyle(Palette.softInk)
+      }
+      trailing()
+    }
+  }
+
+  /// Faint arrows around a quiet label, for stepping to an earlier or later week or season.
+  func periodStepper(_ label: String, atNow: Bool) -> some View {
+    HStack(spacing: 0) {
+      faintArrowSmall("chevron.left", enabled: true) { step(-1) }
+      Text(label)
+        .font(.manrope(13, relativeTo: .footnote))
+        .foregroundStyle(Palette.softInk)
+      faintArrowSmall("chevron.right", enabled: !atNow) { step(1) }
+    }
+  }
+
+  func faintArrowSmall(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 11, weight: .light))
+        .foregroundStyle(Palette.ink.opacity(enabled ? 0.4 : 0.12))
+        .frame(width: 26, height: 26)
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(!enabled)
+    .accessibilityLabel(symbol == "chevron.left" ? "Earlier" : "Later")
+  }
+
+  /// One moment as a soft row: its feeling's orb, "Feeling lively", and a line of the words kept.
+  func feelingCard(_ moment: Moment, card: Bool = true) -> some View {
+    let energy = moment.entry?.energy ?? moment.note?.energy
+    return Button { if let note = moment.note { onRevisit(note) } } label: {
+      HStack(spacing: 14) {
+        feelingOrb(energy?.color ?? Palette.sand, size: 16,
+                   seed: moment.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
+          .frame(width: 26, height: 26)
+        VStack(alignment: .leading, spacing: 2) {
+          if let energy {
+            (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.85))
+              + Text(energy.rawValue).foregroundStyle(energy.textColor))
+              .font(.fraunces(18, relativeTo: .body))
+          }
+          if let note = moment.note {
+            Text(note.text)
+              .font(.manrope(13, relativeTo: .footnote))
+              .foregroundStyle(Palette.softInk)
+              .lineLimit(1)
+          }
+        }
+        Spacer(minLength: 8)
+        if moment.note != nil {
+          Image(systemName: "chevron.right")
+            .font(.system(size: 12, weight: .light))
+            .foregroundStyle(Palette.ink.opacity(0.35))
+        }
+      }
+      .padding(.horizontal, card ? 14 : 0)
+      .padding(.vertical, card ? 10 : 4)
+      .background {
+        if card { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.32)) }
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .allowsHitTesting(moment.note != nil)
+  }
+
+  // MARK: Day
+
+  var dayPage: some View {
+    let calendar = Calendar.current
+    let feelings = entries(on: calendar.startOfDay(for: .now))
+    let notes = notesOn(calendar.startOfDay(for: .now))
+    let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
+    let nowIndex = Self.dayParts.firstIndex { $0.name == nowPart } ?? 0
+    return VStack(alignment: .leading, spacing: 22) {
+      reflectionHeader("Your day", note: "Today")
+      VStack(alignment: .leading, spacing: 26) {
+        ForEach(Array(Self.dayParts.enumerated()), id: \.offset) { index, part in
+          let partMoments = moments(feelings.filter { DayPhase(rawValue: $0.phase)?.name == part.name },
+                                    notes.filter { DayPhase(rawValue: $0.phase)?.name == part.name })
+          dayPartBlock(part, moments: partMoments, isNow: index == nowIndex, isAhead: index > nowIndex)
+        }
+      }
+      .overlay(alignment: .topLeading) {
+        Capsule()
+          .fill(Palette.ink.opacity(0.08))
+          .frame(width: 1)
+          .padding(.leading, 11.5)
+          .padding(.vertical, 26)
+      }
+    }
+  }
+
+  func dayPartBlock(_ part: (name: String, symbol: String, phase: DayPhase), moments: [Moment],
+                    isNow: Bool, isAhead: Bool) -> some View {
+    let dosha = Dosha.at(hour: part.phase.representativeHour)
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 14) {
+        Image(systemName: part.symbol)
+          .font(.system(size: 15, weight: .light))
+          .foregroundStyle(isNow ? dosha.softInk : Palette.ink.opacity(0.45))
+          .frame(width: 24, height: 24)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(part.name.uppercased())
+            .font(.manrope(11, .semibold, relativeTo: .caption2))
+            .tracking(1.4)
+            .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
+          Text("\(dosha.name) time")
+            .font(.manrope(12, relativeTo: .caption))
+            .foregroundStyle(Palette.softInk)
+        }
+      }
+      .opacity(isAhead ? 0.5 : 1)
+      VStack(alignment: .leading, spacing: 10) {
+        ForEach(moments) { feelingCard($0) }
+        // The one place to add a reflection: in the part of the day you're in.
+        if isNow {
+          Button(action: onReflect) {
+            HStack(spacing: 14) {
+              Circle().stroke(Palette.ink.opacity(0.3), lineWidth: 1).frame(width: 12, height: 12)
+                .frame(width: 26)
+              Text("Add a reflection")
+                .font(.fraunces(17, .italic, relativeTo: .callout))
+                .foregroundStyle(Palette.ink.opacity(0.6))
+            }
+            .padding(.horizontal, 14)
+            .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .padding(.leading, 38)
+    }
+  }
+
+  // MARK: Week
+
+  var weekPage: some View {
+    let calendar = Self.weekCalendar
+    let start = calendar.dateInterval(of: .weekOfYear, for: focus)?.start ?? focus
+    let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    let weeksBack = calendar.dateComponents([.weekOfYear], from: calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now, to: start).weekOfYear ?? 0
+    let label = weeksBack == 0 ? "This week" : weeksBack == -1 ? "Last week" : "\(-weeksBack) weeks ago"
+    let chosen = days.first { calendar.isDate($0, inSameDayAs: focus) } ?? days[0]
+    return VStack(alignment: .leading, spacing: 22) {
+      reflectionHeader("Your week") { periodStepper(label, atNow: weeksBack == 0) }
+      weekGrid(days, chosen: chosen)
+      VStack(alignment: .leading, spacing: 14) {
+        Eyebrow(chosen.formatted(.dateTime.weekday(.wide)))
+        let dayMoments = Self.dayParts.compactMap { part -> (String, String, [Moment])? in
+          let m = moments(entries(on: chosen).filter { DayPhase(rawValue: $0.phase)?.name == part.name },
+                          notesOn(chosen).filter { DayPhase(rawValue: $0.phase)?.name == part.name })
+          return m.isEmpty ? nil : (part.name, part.symbol, m)
+        }
+        if dayMoments.isEmpty {
+          Text("Nothing kept this day.")
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.softInk)
+        }
+        ForEach(dayMoments, id: \.0) { name, symbol, items in
+          ForEach(items) { moment in
+            HStack(alignment: .center, spacing: 10) {
+              HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .light))
+                  .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
+                Text(name).font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk)
+              }
+              .frame(width: 96, alignment: .leading)
+              feelingCard(moment, card: false)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  func weekGrid(_ days: [Date], chosen: Date) -> some View {
+    let calendar = Calendar.current
+    let highlight = highlightedDays
+    return HStack(alignment: .top, spacing: 0) {
+      VStack(alignment: .leading, spacing: 0) {
+        Color.clear.frame(height: 26)
+        ForEach(Self.dayParts, id: \.name) { part in
+          HStack(spacing: 8) {
+            Image(systemName: part.symbol).font(.system(size: 13, weight: .light))
+              .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
+            Text(part.name).font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk)
+          }
+          .frame(height: 44)
+        }
+      }
+      .frame(width: 96, alignment: .leading)
+      ForEach(days, id: \.self) { day in
+        let isChosen = calendar.isDate(day, inSameDayAs: chosen)
+        let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
+        VStack(spacing: 0) {
+          Text(day.formatted(.dateTime.weekday(.narrow)))
+            .font(.manrope(11, isChosen ? .bold : .medium, relativeTo: .caption2))
+            .foregroundStyle(Palette.ink.opacity(isChosen ? 0.8 : 0.45))
+            .frame(height: 26)
+          ForEach(Self.dayParts, id: \.name) { part in
+            let felt = entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part.name }
+            ZStack {
+              if let last = felt.last {
+                feelingOrb(last.energy.color, size: 15, seed: Double(calendar.component(.day, from: day)))
+              } else {
+                Circle().fill(Palette.ink.opacity(day > .now ? 0.05 : 0.1)).frame(width: 4, height: 4)
+              }
+            }
+            .frame(height: 44)
+          }
+        }
+        .frame(maxWidth: .infinity)
+        .background {
+          if isChosen { Capsule().fill(Color.white.opacity(0.35)).padding(.horizontal, 3) }
+        }
+        .opacity(isLit ? 1 : 0.45)
+        .contentShape(.rect)
+        .onTapGesture { withAnimation(.easeInOut(duration: 0.5)) { focus = day } }
+      }
+    }
+  }
+
+  // MARK: Season
+
+  var seasonPage: some View {
+    let calendar = Calendar.current
+    let season = Season.at(focus)
+    let months = Self.seasonMonths(of: focus)
+    let start = months.first ?? .now
+    let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? .now) ?? .now
+    let atNow = Season.at(.now) == season && Date.now >= start && Date.now < end
+    let recent = store.notes.filter { $0.date >= start && $0.date < end }.sorted { $0.date > $1.date }.prefix(4)
+    return VStack(alignment: .leading, spacing: 22) {
+      reflectionHeader(season.name) {
+        HStack(spacing: 6) {
+          Button { onOpenClock(.year) } label: {
+            HStack(spacing: 4) {
+              Text("\(season.dosha.name) season")
+              Image(systemName: "info.circle").font(.system(size: 12, weight: .light))
+            }
+            .font(.manrope(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.softInk)
+          }
+          .buttonStyle(.plain)
+          periodStepper("", atNow: atNow)
+        }
+      }
+      seasonWave(start: start, end: end, months: months, season: season)
+      reflectionDivider
+      VStack(alignment: .leading, spacing: 14) {
+        Eyebrow("Recent reflections")
+        if recent.isEmpty {
+          Text("Words you keep this season will gather here.")
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.softInk)
+        }
+        ForEach(Array(recent)) { note in
+          feelingCard(Moment(id: note.id.uuidString, entry: nil, note: note), card: false)
+        }
+      }
+    }
+  }
+
+  func seasonWave(start: Date, end: Date, months: [Date], season: Season) -> some View {
+    let calendar = Calendar.current
+    let length = end.timeIntervalSince(start)
+    let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
+    let highlight = highlightedDays
+    let colors = [Self.neighbour(of: season, by: -1).dosha.color, season.dosha.color, Self.neighbour(of: season, by: 1).dosha.color]
+    return VStack(spacing: 10) {
+      GeometryReader { proxy in
+        let width = proxy.size.width
+        let height = proxy.size.height
+        ZStack(alignment: .topLeading) {
+          // Soft hills of the seasons' colours, like weather moving through.
+          ForEach(0..<3, id: \.self) { layer in
+            // Soft ribbons rather than filled hills, so the orbs float among them.
+            SeasonWaveShape(phase: Double(layer) * 1.9, amplitude: 16 + Double(layer) * 5, baseline: 0.3 + Double(layer) * 0.2, closed: false)
+              .stroke(LinearGradient(colors: colors.map { $0.opacity(0.35 - Double(layer) * 0.07) },
+                                     startPoint: .leading, endPoint: .trailing),
+                      style: StrokeStyle(lineWidth: 22, lineCap: .round))
+              .blur(radius: 10)
+          }
+          ForEach(inSeason) { entry in
+            let x = width * entry.date.timeIntervalSince(start) / length
+            let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
+            let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
+            Button { if let note = note(for: entry) { onRevisit(note) } } label: {
+              feelingOrb(entry.energy.color, size: 11, seed: x / 40)
+                .frame(width: 24, height: 24)
+                .contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .opacity(isLit ? 1 : 0.4)
+            .position(x: min(max(x, 12), width - 12), y: (height - 30) * (1 - level) + 15)
+          }
+        }
+      }
+      .frame(height: 150)
+      HStack(spacing: 0) {
+        ForEach(months, id: \.self) { month in
+          let isNow = calendar.isDate(month, equalTo: .now, toGranularity: .month)
+          Text(month.formatted(.dateTime.month(.wide)))
+            .font(.manrope(13, isNow ? .semibold : .regular, relativeTo: .caption))
+            .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.5))
+            .frame(maxWidth: .infinity)
+        }
+      }
+    }
+  }
+}
+
+/// A soft wave across its frame, for the season's weather.
+struct SeasonWaveShape: Shape {
+  var phase: Double
+  var amplitude: Double
+  /// Where the wave rests, as a fraction of the height.
+  var baseline: Double
+  /// Filled down to the bottom, or just the line of the wave.
+  var closed = true
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    let mid = rect.height * baseline
+    for step in stride(from: 0.0, through: 1.0, by: 0.02) {
+      let point = CGPoint(x: rect.width * step, y: mid + sin(step * .pi * 2.2 + phase) * amplitude)
+      if step == 0 {
+        if closed { path.move(to: CGPoint(x: 0, y: rect.maxY)); path.addLine(to: point) } else { path.move(to: point) }
+      } else {
+        path.addLine(to: point)
+      }
+    }
+    if closed {
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+      path.closeSubpath()
+    }
+    return path
   }
 }
