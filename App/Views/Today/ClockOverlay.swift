@@ -279,62 +279,26 @@ struct ClockOverlay: View {
         }
 
         // Go deeper dissolves once the last layer has been revealed.
-        if depth < layers.count && !isInline {
-          Button {
+        // More to read rests beneath, as a soft chevron; it leaves once everything is showing.
+        if depth < layers.count {
+          MoreChevron(color: ink) {
             withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
-          } label: {
-            Group {
-              if isInline {
-                // A soft round button with a plus: tap for more.
-                Image(systemName: "plus")
-                  .font(.system(size: 13, weight: .light))
-                  .foregroundStyle(ink.opacity(0.5))
-                  .frame(width: 32, height: 32)
-                  .background(Circle().fill(Color.white.opacity(0.12)))
-                  .overlay(Circle().stroke(ink.opacity(0.1), lineWidth: 0.6))
-              } else {
-                Label("Go deeper", systemImage: "chevron.down")
-                  .font(.manrope(15, .semibold, relativeTo: .subheadline))
-                  .foregroundStyle(ink.opacity(0.8))
-              }
-            }
-            .frame(minHeight: 32, alignment: .leading)
-            .contentShape(.rect)
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel("Learn more")
-          .transition(.opacity.combined(with: .offset(y: 4)))
+          .transition(.opacity)
         }
       }
   }
 
-  /// The invitation-sized words with a soft plus at their end; tapping reveals the next layer.
-  /// Once every layer is showing, the plus is gone and the words are just words.
-  @ViewBuilder
-  private func invitationWithPlus(_ words: String) -> some View {
-    let hasMore = depth < layers.count
-    // Once every layer is showing, the plus is left out entirely (an empty symbol would draw a placeholder).
-    let plus = hasMore
-      ? Text("  ") + Text(Image(systemName: "plus.circle"))
-          .font(.system(size: 20, weight: .ultraLight))
-          .foregroundStyle(ink.opacity(0.45))
-          .baselineOffset(-1)
-      : Text("")
-    let text = (Text(words).foregroundStyle(ink.opacity(0.88)) + plus)
+  /// The invitation-sized words, running the full width.
+  private func invitation(_ words: String) -> some View {
+    Text(words)
       .font(TodayType.invitation)
+      .foregroundStyle(ink.opacity(0.88))
       .lineSpacing(7)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
-    if hasMore {
-      Button {
-        withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
-      } label: { text.contentShape(.rect) }
-        .buttonStyle(.plain)
-        .accessibilityHint("Shows more")
-    } else {
-      text
-    }
   }
+
 
   /// One half of the summary line, which also switches the clock's view. The view in use is
   /// underlined; the other is softer, with a dotted line inviting a tap.
@@ -457,8 +421,7 @@ struct ClockOverlay: View {
           personal
             .padding(.top, 4)
             .padding(.bottom, 10)
-          // The words run the full width, with a soft plus resting after the last one.
-          invitationWithPlus(dosha.hoursFeel)
+          invitation(dosha.hoursFeel)
         } else {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text("\(dosha.name) time")
@@ -485,8 +448,7 @@ struct ClockOverlay: View {
           personal
             .padding(.top, 4)
             .padding(.bottom, 10)
-          // The words run the full width, with a soft plus resting after the last one.
-          invitationWithPlus(item.why)
+          invitation(item.why)
         } else {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(item.name)

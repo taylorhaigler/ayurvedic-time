@@ -301,16 +301,9 @@ struct DoshaLotus: View {
       .accessibilityLabel("Layer \(depth + 1) of \(all.count)")
 
       if depth < all.count - 1 {
-        Button {
+        MoreChevron {
           withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
-        } label: {
-          Label("Go deeper", systemImage: "chevron.down")
-            .font(.manrope(15, .semibold, relativeTo: .subheadline))
-            .foregroundStyle(selected.deepColor)
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
       } else {
         Button {
           onExplore(selected)

@@ -187,16 +187,9 @@ struct LearnOverlay: View {
         .fixedSize(horizontal: false, vertical: true)
 
         if depth < layers.count - 1 {
-          Button {
+          MoreChevron(color: ink) {
             withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
-          } label: {
-            Label("Go deeper", systemImage: "chevron.down")
-              .font(.manrope(15, .semibold, relativeTo: .subheadline))
-              .foregroundStyle(topic.dosha.deepColor)
-              .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-              .contentShape(.rect)
           }
-          .buttonStyle(.plain)
         } else {
           Button(action: link.action) {
             Label(link.title, systemImage: "arrow.right")

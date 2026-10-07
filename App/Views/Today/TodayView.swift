@@ -240,13 +240,6 @@ struct TodayView: View {
               .offset(y: 3)
               .foregroundStyle(ink.opacity(0.4))
           }
-        // Once open, the moment it was chosen for sits beside it: "for a Kapha morning".
-        if isDiscoveryOpen, let constitution = store.constitution {
-          Text(DailyDiscovery(doshas: constitution.dominant, phase: phase, season: season, date: now).moment(Dosha.at(hour: hour)))
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.5))
-            .transition(.opacity)
-        }
       }
       .contentShape(.rect)
     }
@@ -743,6 +736,24 @@ struct DoshaToken: View {
     }
     .opacity(style == .unchosen ? 0.55 : 1)
     .contentShape(.rect)
+  }
+}
+
+/// The one sign that there's more to read: a soft downward chevron resting beneath the words.
+struct MoreChevron: View {
+  var color: Color = Palette.ink
+  var action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: "chevron.down")
+        .font(.system(size: 15, weight: .light))
+        .foregroundStyle(color.opacity(0.55))
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Show more")
   }
 }
 
