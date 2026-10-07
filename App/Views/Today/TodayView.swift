@@ -203,7 +203,7 @@ struct TodayView: View {
     HStack(spacing: 4) {
       // Kapha morning · Vata autumn, each opening its pop-up.
       doshaWord(Dosha.at(hour: hour), moment: phase.name.lowercased(), topic: .time(phase, Dosha.at(hour: hour)))
-      Text("·").foregroundStyle(ink.opacity(0.35)).padding(.horizontal, 4)
+      Text("·").font(.manrope(16, .bold, relativeTo: .subheadline)).foregroundStyle(ink.opacity(0.5)).padding(.horizontal, 8)
       doshaWord(season.dosha, moment: season.name.lowercased(), topic: .season(season))
     }
     .font(TodayType.detail)
