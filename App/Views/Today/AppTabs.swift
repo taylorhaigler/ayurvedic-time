@@ -1335,7 +1335,7 @@ struct ReflectionView: View {
     let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
     let nowIndex = parts.firstIndex(of: nowPart) ?? 0
     return levelSection("") {
-      VStack(alignment: .leading, spacing: 18) {
+      VStack(alignment: .leading, spacing: 26) {
         // Only the part of the day you're in, and earlier parts that hold reflections.
         ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
           let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
@@ -1382,7 +1382,7 @@ struct ReflectionView: View {
 
   /// `isWeek` keeps the words smaller and leaves out the times, so a whole week sits calmly.
   private func timelinePart(_ part: String, feelings: [EnergyEntry], notes: [ReflectionNote], isNow: Bool, isAhead: Bool, isWeek: Bool = false) -> some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 14) {
       // The part of the day, marked on the thread.
       HStack(spacing: 14) {
         ZStack {
@@ -1398,28 +1398,33 @@ struct ReflectionView: View {
           .tracking(1.2)
           .foregroundStyle(Palette.ink.opacity(isAhead ? 0.25 : (isNow ? 0.6 : 0.42)))
       }
-      if isWeek {
-        // In a week, each part of the day that holds something is named softly above it.
-        ForEach(["Morning", "Afternoon", "Evening"], id: \.self) { part in
-          let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }
-          let partNotes = notes.filter { DayPhase(rawValue: $0.phase)?.name == part }
-          if !(partFeelings.isEmpty && partNotes.isEmpty) {
-            VStack(alignment: .leading, spacing: 10) {
-              Text(part)
-                .font(.fraunces(12, .italic, relativeTo: .caption))
-                .foregroundStyle(Palette.softInk.opacity(0.7))
-                .padding(.leading, 30)
-              ForEach(partFeelings) { feelingRow($0, showsTime: false) }
-              // Words in a softer ink, so they sit within the thread rather than above it.
-              ForEach(partNotes) { noteRow($0, caption: nil, size: 15, inkOpacity: 0.6) }
+      if isWeek && !(feelings.isEmpty && notes.isEmpty) {
+        // In a week, each part of the day that holds something is marked on the thread itself,
+        // with a little more space between parts than within them.
+        VStack(alignment: .leading, spacing: 22) {
+          ForEach(["Morning", "Afternoon", "Evening"], id: \.self) { part in
+            let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }
+            let partNotes = notes.filter { DayPhase(rawValue: $0.phase)?.name == part }
+            if !(partFeelings.isEmpty && partNotes.isEmpty) {
+              VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                  Image(systemName: part == "Morning" ? "sunrise" : part == "Afternoon" ? "sun.max" : "moon")
+                    .font(.system(size: 10, weight: .light))
+                    .foregroundStyle(Palette.softInk.opacity(0.7))
+                    .frame(width: 16, height: 14)
+                    .background(Circle().fill(Palette.cream).frame(width: 16, height: 16))
+                  Text(part.uppercased())
+                    .font(.manrope(9, .semibold, relativeTo: .caption2))
+                    .tracking(1.1)
+                    .foregroundStyle(Palette.softInk.opacity(0.6))
+                }
+                ForEach(moments(partFeelings, partNotes)) { momentRow($0, isWeek: true) }
+              }
             }
           }
         }
-      } else {
-        ForEach(feelings) { feelingRow($0, showsTime: true) }
-        ForEach(notes) { note in
-          noteRow(note, caption: note.date.formatted(date: .omitted, time: .shortened))
-        }
+      } else if !isWeek {
+        ForEach(moments(feelings, notes)) { momentRow($0, isWeek: false) }
       }
       if isAhead && feelings.isEmpty && notes.isEmpty {
         HStack(spacing: 14) {
@@ -1430,6 +1435,62 @@ struct ReflectionView: View {
         }
       }
     }
+  }
+
+  /// One moment on the thread: a feeling and the words kept with it, or either on its own.
+  struct Moment: Identifiable {
+    var id: String
+    var entry: EnergyEntry?
+    var note: ReflectionNote?
+    var date: Date { entry?.date ?? note?.date ?? .now }
+  }
+
+  /// Pairs each feeling with its reflection (the same feeling first, then the nearest in time), so a
+  /// moment shows as one orb; words or feelings without a partner stand on their own.
+  private func moments(_ feelings: [EnergyEntry], _ notes: [ReflectionNote]) -> [Moment] {
+    var unused = notes
+    var result: [Moment] = []
+    for entry in feelings.sorted(by: { $0.date < $1.date }) {
+      let match = unused.firstIndex { $0.energy == entry.energy }
+        ?? unused.indices.min { abs(unused[$0].date.timeIntervalSince(entry.date)) < abs(unused[$1].date.timeIntervalSince(entry.date)) }
+      let note = match.map { unused.remove(at: $0) }
+      result.append(Moment(id: entry.id.uuidString, entry: entry, note: note))
+    }
+    result += unused.map { Moment(id: $0.id.uuidString, entry: nil, note: $0) }
+    return result.sorted { $0.date < $1.date }
+  }
+
+  /// A moment as one orb: the feeling on a small line, and beneath it the person's own words.
+  private func momentRow(_ moment: Moment, isWeek: Bool) -> some View {
+    let energy = moment.entry?.energy ?? moment.note?.energy
+    let color = energy?.color ?? Palette.sand
+    return Button { if let note = moment.note { onRevisit(note) } } label: {
+      HStack(alignment: .top, spacing: 14) {
+        feelingOrb(color, size: 11, isTodayLead: moment.entry?.id == todayLeadID,
+                   seed: moment.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
+          .frame(width: 16, height: 16)
+        VStack(alignment: .leading, spacing: 3) {
+          if let energy {
+            (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.55))
+              + Text(energy.rawValue).foregroundStyle(energy.textColor)
+              + Text(isWeek ? "" : "  ·  \(moment.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
+              .font(.manrope(13, .medium, relativeTo: .footnote))
+          }
+          if let note = moment.note {
+            Text(note.text)
+              .font(.fraunces(isWeek ? 15 : 17, .italic, relativeTo: .body))
+              .foregroundStyle(Palette.ink.opacity(isWeek ? 0.6 : 0.75))
+              .lineLimit(2)
+              .multilineTextAlignment(.leading)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        Spacer(minLength: 0)
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .disabled(moment.note == nil)
   }
 
   /// A check-in on the thread; it opens its reflection when there is one.
