@@ -38,7 +38,8 @@ struct HomeView: View {
           .padding(.leading, 10)
           .padding(.trailing, 14)
           .padding(.vertical, 8)
-          .background(Palette.parchment, in: .capsule)
+          // A soft veil over the sky rather than a solid chip.
+          .background(Color.white.opacity(0.22), in: .capsule)
           .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -111,7 +112,7 @@ struct HomeView: View {
           }
           Spacer()
           Button("Continue", action: onResume)
-            .buttonStyle(SoftButtonStyle(prominent: true))
+            .buttonStyle(SoftButtonStyle())
         }
       } else {
         Button("Begin", action: onBegin)

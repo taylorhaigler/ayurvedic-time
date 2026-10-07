@@ -332,7 +332,7 @@ struct ClockOverlay: View {
                 Circle().fill(dosha.color).frame(width: 13, height: 13).blur(radius: 2)
               }
             }
-            Text("How this \(when == "this season" ? "season" : "time of day") impacts your \(doshas.count > 1 ? "doshas" : doshas[0].name)")
+            Text("How this \(when == "this season" ? "season" : "time of day") impacts your dosha")
               .font(.fraunces(isInline ? 16 : 15, .italic, relativeTo: .callout))
               .foregroundStyle(ink.opacity(0.75))
               .overlay(alignment: .bottom) {
@@ -471,7 +471,7 @@ struct ClockFace: View {
   ]
 
   /// The sky's colour at each hour, for the band around the day.
-  private static let skyStops: [Gradient.Stop] = [
+  static let skyStops: [Gradient.Stop] = [
     .init(color: Color(red: 0.55, green: 0.57, blue: 0.74), location: 0),
     .init(color: Color(red: 0.70, green: 0.66, blue: 0.80), location: 4 / 24),
     // Morning: soft rose and blush.
@@ -571,7 +571,7 @@ struct ClockFace: View {
 
         // Now: a small sun or moon on the band, gliding into place as the clock opens.
         RingMarker(degrees: Self.angle(hour: hasAppeared ? hour : hour - 3).degrees, radius: (band + face) / 2,
-                   center: center, isNight: isNight, ink: ink)
+                   center: center, color: ringColor(Self.skyStops, at: hour / 24))
       }
       .onAppear {
         if reduceMotion { hasAppeared = true } else {
@@ -628,7 +628,7 @@ struct YearFace: View {
   ]
 
   /// The seasons' colours round the year, from January.
-  private static let seasonStops: [Gradient.Stop] = [
+  static let seasonStops: [Gradient.Stop] = [
     .init(color: Color(red: 0.72, green: 0.80, blue: 0.90), location: 0),
     .init(color: Color(red: 0.76, green: 0.87, blue: 0.72), location: 3.5 / 12),
     .init(color: Color(red: 0.99, green: 0.86, blue: 0.58), location: 6.5 / 12),
@@ -718,7 +718,7 @@ struct YearFace: View {
 
         // Today: a small sun on the band, gliding into place as the clock opens.
         RingMarker(degrees: Self.angle(month: hasAppeared ? yearPosition : yearPosition - 1.5).degrees,
-                   radius: (band + face) / 2, center: center, isNight: false, ink: ink)
+                   radius: (band + face) / 2, center: center, color: ringColor(Self.seasonStops, at: yearPosition / 12))
       }
       .onAppear {
         if reduceMotion { hasAppeared = true } else {
@@ -831,12 +831,21 @@ private struct NowGlow: View {
 }
 
 /// A small sun or moon resting on a ring, gliding along the curve when its angle changes.
+/// The band's colour at a point around it (0 to 1), so the now mark can wear the ring's own colour.
+private func ringColor(_ stops: [Gradient.Stop], at location: Double) -> Color {
+  let location = min(max(location, 0), 1)
+  guard let after = stops.firstIndex(where: { $0.location >= location }), after > 0 else { return stops.first?.color ?? .white }
+  let from = stops[after - 1], to = stops[after]
+  let span = max(to.location - from.location, 0.0001)
+  return from.color.mix(with: to.color, by: (location - from.location) / span)
+}
+
 private struct RingMarker: View, Animatable {
   var degrees: Double
   var radius: CGFloat
   var center: CGPoint
-  var isNight: Bool
-  var ink: Color
+  /// The ring's colour where the mark rests.
+  var color: Color
 
   var animatableData: Double {
     get { degrees }
@@ -845,11 +854,12 @@ private struct RingMarker: View, Animatable {
 
   var body: some View {
     let a = degrees * .pi / 180
+    // The ring's own colour, with only a whisper of light around it.
     Circle()
-      .fill(isNight ? Color.white : Color(red: 0.98, green: 0.86, blue: 0.55))
+      .fill(color)
       .frame(width: 14, height: 14)
-      .overlay(Circle().stroke(isNight ? ink.opacity(0.3) : Color.white, lineWidth: 1.2))
-      .shadow(color: (isNight ? Color.white : Color.orange).opacity(0.6), radius: 5)
+      .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 0.8))
+      .shadow(color: color.opacity(0.7), radius: 5)
       .position(x: center.x + radius * cos(a), y: center.y + radius * sin(a))
       .allowsHitTesting(false)
   }

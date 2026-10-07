@@ -27,7 +27,8 @@ struct OptionCard: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-          .fill(Palette.cream.mix(with: Palette.sand, by: isSelected ? 0.55 : 0.22))
+          // A light veil over the sky; the chosen card warms to sand.
+          .fill(isSelected ? AnyShapeStyle(Palette.sand.opacity(0.55)) : AnyShapeStyle(Color.white.opacity(0.2)))
           .shadow(color: Palette.sandDeep.opacity(isSelected ? 0.16 : 0), radius: 12, y: 6)
       }
       .overlay {
@@ -47,6 +48,9 @@ struct OptionCard: View {
     VStack(spacing: 12) {
       VignetteView(option: option, isSelected: isSelected)
         .aspectRatio(0.545, contentMode: .fit)
+        // Lets the sky show through a little, so the scene belongs to the page.
+        .compositingGroup()
+        .opacity(isSelected ? 0.95 : 0.78)
       Text(option.quality.uppercased())
         .font(.manrope(10, .bold, relativeTo: .caption2))
         .tracking(1.2)
@@ -87,6 +91,8 @@ struct OptionCard: View {
     HStack(spacing: 14) {
       VignetteView(option: option, isSelected: isSelected)
         .frame(width: 72, height: 110)
+        .compositingGroup()
+        .opacity(isSelected ? 0.95 : 0.78)
       VStack(alignment: .leading, spacing: 4) {
         Text(option.quality.uppercased())
           .font(.manrope(10, .bold, relativeTo: .caption2))

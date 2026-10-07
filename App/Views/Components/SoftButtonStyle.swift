@@ -16,8 +16,9 @@ struct SoftButtonStyle: ButtonStyle {
       .frame(minHeight: LayoutScale.of(52))
       .background {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .fill(prominent ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Palette.parchment))
-          .shadow(color: Palette.ink.opacity(prominent ? 0.12 : 0.05), radius: 10, y: 4)
+          // The quiet style is a soft veil, so it sits within whatever sky or page is behind it.
+          .fill(prominent ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(Color.white.opacity(0.28)))
+          .shadow(color: Palette.ink.opacity(prominent ? 0.12 : 0.03), radius: 10, y: 4)
       }
       .opacity(isEnabled ? 1 : 0.4)
       .scaleEffect(configuration.isPressed ? 0.97 : 1)
