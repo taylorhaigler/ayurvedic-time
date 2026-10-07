@@ -40,9 +40,6 @@ struct TodayView: View {
     return Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
   }
 
-  /// Today's question leads the page until it has been answered or set aside today.
-  private var questionLeads: Bool { daily.answeredToday == 0 && !daily.isSkippedToday }
-
   /// The hour's text colour, deepened for reading.
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.4) }
 
@@ -59,13 +56,6 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 0) {
           header
             .padding(.bottom, 36)
-          // Until today's question is answered, it takes the first place beneath the header.
-          if store.constitution == nil && questionLeads {
-            DailyQuestionLink(ink: ink, onOpen: onOpenQuestion)
-              .skyObstacle()
-              .padding(.bottom, 32)
-              .opacity(hasArrived ? 1 : 0)
-          }
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
@@ -86,11 +76,9 @@ struct TodayView: View {
             } else {
               invitation
                 .padding(.bottom, 32)
-              // Once answered or set aside, the question steps aside beneath the invitation.
-              if !questionLeads {
-                DailyQuestionLink(ink: ink, onOpen: onOpenQuestion)
-                  .skyObstacle()
-              }
+              // Today's question and its lotuses rest beneath the invitation.
+              DailyQuestionLink(ink: ink, onOpen: onOpenQuestion)
+                .skyObstacle()
               Spacer(minLength: 48)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
                 .skyObstacle()
