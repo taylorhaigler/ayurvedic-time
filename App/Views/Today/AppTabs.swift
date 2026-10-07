@@ -243,8 +243,8 @@ struct FloatingTabBar: View {
     .padding(.horizontal, 10)
     .padding(.vertical, 4)
     .background {
-      // The hour's sky, like every page and pop-up.
-      PopupSky()
+      // The sky's own colour where the bar rests, so it melts into the page.
+      SkyFloor()
         .clipShape(.capsule)
         .overlay(Capsule().strokeBorder(Palette.line, lineWidth: 0.75))
         .shadow(color: Palette.ink.opacity(0.08), radius: 16, y: 6)

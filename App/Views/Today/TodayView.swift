@@ -739,6 +739,18 @@ struct PopupSky: View {
   }
 }
 
+/// The sky's colour at the very bottom of the screen, where the menu bar rests, so the bar melts
+/// into the page rather than sitting on it.
+struct SkyFloor: View {
+  @Environment(TuningSettings.self) private var settings
+
+  var body: some View {
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
+    let season = Season(rawValue: settings.seasonOverride) ?? .at()
+    phase.sky[1].mix(with: season.tint, by: 0.06)
+  }
+}
+
 /// Three text styles for Today: the phase name, the invitation, and small details.
 enum TodayType {
   static let phase = Font.fraunces(30, .regular, relativeTo: .title)
