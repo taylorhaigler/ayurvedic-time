@@ -1066,7 +1066,7 @@ struct ReflectionView: View {
 
   /// One reflection, the words first and aligned with their dot, the feeling and time softly beneath.
   /// A single fading line until tapped; then the full words, with Edit to the right.
-  private func noteRow(_ note: ReflectionNote, caption: String?, size: CGFloat = 19) -> some View {
+  private func noteRow(_ note: ReflectionNote, caption: String?, size: CGFloat = 19, inkOpacity: Double = 0.9) -> some View {
     let isOpen = expandedNotes.contains(note.id)
     return HStack(alignment: .top, spacing: 14) {
       // A small glowing orb carries the feeling, level with the first line of words.
@@ -1090,7 +1090,7 @@ struct ReflectionView: View {
             .overlay(alignment: .leading) {
               Text(note.text)
                 .font(.fraunces(size, .italic, relativeTo: .body))
-                .foregroundStyle(Palette.ink.opacity(0.9))
+                .foregroundStyle(Palette.ink.opacity(inkOpacity))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
             }
@@ -1455,7 +1455,8 @@ struct ReflectionView: View {
                 .foregroundStyle(Palette.softInk.opacity(0.7))
                 .padding(.leading, 30)
               ForEach(partFeelings) { feelingRow($0, showsTime: false) }
-              ForEach(partNotes) { noteRow($0, caption: nil, size: 16) }
+              // Words in a softer ink, so they sit within the thread rather than above it.
+              ForEach(partNotes) { noteRow($0, caption: nil, size: 15, inkOpacity: 0.6) }
             }
           }
         }
@@ -1570,13 +1571,17 @@ struct ReflectionView: View {
       // reflections, each with its feelings and words.
       VStack(alignment: .leading, spacing: 18) {
         ForEach(weekDays.filter { calendar.isDateInToday($0) || ($0 < .now && !(entries(on: $0).isEmpty && notesOn($0).isEmpty)) }, id: \.self) { day in
+          // Only the chosen day opens its feelings and words; the rest show just their names.
+          let isChosen = calendar.isDate(day, inSameDayAs: focus)
           timelinePart(day.formatted(.dateTime.weekday(.wide).day()),
-                       feelings: entries(on: day).sorted { $0.date < $1.date },
-                       notes: notesOn(day),
+                       feelings: isChosen ? entries(on: day).sorted { $0.date < $1.date } : [],
+                       notes: isChosen ? notesOn(day) : [],
                        isNow: calendar.isDate(day, inSameDayAs: focus), isAhead: false, isWeek: true)
             // Other days sit back, so the chosen one leads.
-            .opacity(calendar.isDate(day, inSameDayAs: focus) ? 1 : 0.4)
+            .opacity(isChosen ? 1 : 0.4)
             .animation(.easeInOut(duration: 0.5), value: focus)
+            .contentShape(.rect)
+            .onTapGesture { if !isChosen { select(day) } }
             .id(Self.dayID(calendar.startOfDay(for: day)))
         }
       }
