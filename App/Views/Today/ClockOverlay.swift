@@ -72,6 +72,8 @@ struct ClockOverlay: View {
   var constitution: Constitution?
   /// Which view opens first: the day from a time pop-up, the year from a season pop-up.
   var startingMode: ClockMode = .day
+  /// Unfolded within a page rather than floating over it: no dimming, card or title.
+  var isInline = false
   var onClose: () -> Void
 
   @State private var mode: ClockMode?
@@ -131,14 +133,31 @@ struct ClockOverlay: View {
   }
 
   var body: some View {
-    ZStack {
-      Palette.ink.opacity(0.22)
-        .ignoresSafeArea()
-        .onTapGesture(perform: onClose)
-        .accessibilityHidden(true)
+    if isInline {
+      content
+    } else {
+      ZStack {
+        Palette.ink.opacity(0.22)
+          .ignoresSafeArea()
+          .onTapGesture(perform: onClose)
+          .accessibilityHidden(true)
 
+        content
+          .padding(.horizontal, 24)
+          .padding(.vertical, 26)
+          .frame(maxWidth: 370)
+          .background(Palette.cream, in: .rect(cornerRadius: 28, style: .continuous))
+          .shadow(color: Palette.ink.opacity(0.16), radius: 28, y: 12)
+          .padding(.horizontal, 16)
+          .accessibilityAddTraits(.isModal)
+      }
+    }
+  }
+
+  private var content: some View {
       VStack(alignment: .leading, spacing: 18) {
         VStack(alignment: .leading, spacing: 8) {
+          if !isInline {
           HStack(alignment: .center) {
             Text("Āyurvedic clock")
               .font(.fraunces(22, .medium, relativeTo: .title2))
@@ -150,6 +169,7 @@ struct ClockOverlay: View {
               .foregroundStyle(ink.opacity(0.5))
               .frame(width: 36, height: 36)
               .contentShape(.rect)
+          }
           }
           // Where you are, plainly, and the switch between views: the day's part, or the season.
           HStack(spacing: 6) {
@@ -217,7 +237,8 @@ struct ClockOverlay: View {
           .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: 220)
+        // Inline, the page itself scrolls, so the words can run their full length.
+        .frame(maxHeight: isInline ? nil : 220)
         .fixedSize(horizontal: false, vertical: true)
         // Each new layer scrolls into view as it appears.
         .onChange(of: depth) { _, newDepth in
@@ -241,14 +262,6 @@ struct ClockOverlay: View {
           .transition(.opacity.combined(with: .offset(y: 4)))
         }
       }
-      .padding(.horizontal, 24)
-      .padding(.vertical, 26)
-      .frame(maxWidth: 370)
-      .background(Palette.cream, in: .rect(cornerRadius: 28, style: .continuous))
-      .shadow(color: Palette.ink.opacity(0.16), radius: 28, y: 12)
-      .padding(.horizontal, 16)
-      .accessibilityAddTraits(.isModal)
-    }
   }
 
   /// One half of the summary line, which also switches the clock's view. The view in use is

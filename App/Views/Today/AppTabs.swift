@@ -464,6 +464,8 @@ struct ReflectionView: View {
   @State private var insightDirection = 1
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
+  /// Whether the Āyurvedic clock is unfolded beneath the time or season label.
+  @State private var isClockOpen = false
   /// Matches the dosha page's tighter top margin on shorter screens.
   @State private var isCompact = false
   /// The pattern whose chosen mark is briefly naming itself ("Feels true" or "Not quite").
@@ -835,8 +837,11 @@ struct ReflectionView: View {
   }
 
   /// "Vata afternoon" or "Vata season", dotted to show it opens the Āyurvedic clock.
+  /// The time or season label, which unfolds the Āyurvedic clock just beneath it.
   private func clockLink(_ text: String, color: Color) -> some View {
-    Button { onOpenClock(zoom == .days ? .day : .year) } label: {
+    Button {
+      withAnimation(.easeInOut(duration: 0.5)) { isClockOpen.toggle() }
+    } label: {
       Text(text)
         .font(.manrope(13, .medium, relativeTo: .footnote))
         .foregroundStyle(color.opacity(0.9))
@@ -850,7 +855,21 @@ struct ReflectionView: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .accessibilityHint("Opens the Āyurvedic clock")
+    .accessibilityHint(isClockOpen ? "Folds the Āyurvedic clock" : "Unfolds the Āyurvedic clock")
+  }
+
+  /// The Āyurvedic clock unfolded within the page, on the day or the season in view.
+  private var inlineClock: some View {
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)
+    let hour = settings.phaseOverride >= 0 ? phase.representativeHour
+      : Double(Calendar.current.component(.hour, from: .now)) + Double(Calendar.current.component(.minute, from: .now)) / 60
+    let season = zoom == .seasons ? Season.at(focus) : (Season(rawValue: settings.seasonOverride) ?? .at(.now))
+    return ClockOverlay(phase: phase, season: season, hour: hour, constitution: store.constitution,
+                        startingMode: zoom == .days ? .day : .year, isInline: true,
+                        onClose: { withAnimation(.easeInOut(duration: 0.5)) { isClockOpen = false } })
+      .id(zoom)
+      .padding(.vertical, 6)
+      .transition(.opacity.combined(with: .offset(y: -8)))
   }
 
   /// The dosha of the hour we're in, following the Settings preview like the rest of the page.
@@ -904,6 +923,7 @@ struct ReflectionView: View {
               .foregroundStyle(Palette.softInk)
           }
         }
+        if isClockOpen && (zoom == .days || zoom == .seasons) { inlineClock }
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
         let insights = visibleInsights
         if insights.isEmpty {
@@ -1213,6 +1233,7 @@ struct ReflectionView: View {
           lastZoom = .now
           withAnimation(.easeInOut(duration: 0.6)) {
             focus = .now
+            isClockOpen = false
             zoom = next
           }
         }
@@ -1247,6 +1268,7 @@ struct ReflectionView: View {
         Button {
           withAnimation(.easeInOut(duration: 0.6)) {
             focus = .now
+            isClockOpen = false
             zoom = level
           }
         } label: {
