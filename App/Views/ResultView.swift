@@ -88,7 +88,9 @@ struct ResultView: View {
 
 
         // Two quiet links on one line, both dotted, with a dot between.
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
+          DoshaGlyph()
+            .padding(.trailing, -2)
           closingLink("Learn about all three doshas") { isShowingPrimer = true }
           Text("·")
             .font(.manrope(15, .bold, relativeTo: .subheadline))
@@ -97,7 +99,6 @@ struct ResultView: View {
           closingLink("Retake evaluation", action: onRetake)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity)
         .padding(.top, 40)
       }
@@ -119,7 +120,7 @@ struct ResultView: View {
   private func closingLink(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(title)
-        .font(.manrope(15, .semibold, relativeTo: .subheadline))
+        .font(.manrope(14, .semibold, relativeTo: .subheadline))
         .foregroundStyle(Palette.accent)
         .overlay(alignment: .bottom) {
           Line()
