@@ -115,7 +115,7 @@ struct AppRoot: View {
       isShowingClock = false
       // Once the evaluation is done, the lotus opens straight onto your dosha's reveal.
       if newTab == .dosha, path.isEmpty, let constitution = reflections.constitution {
-        path = [.result(constitution)]
+        path = [.revealed(constitution)]
       }
     }
     .overlay {

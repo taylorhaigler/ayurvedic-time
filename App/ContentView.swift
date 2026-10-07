@@ -33,6 +33,14 @@ struct ContentView: View {
           )
           // The result becomes the lens for Today.
           .onAppear { reflections.save(constitution) }
+        case .revealed(let constitution):
+          // Your dosha, already known: the reveal page with no tally first.
+          ResultView(
+            constitution: constitution,
+            onRetake: { path = [.evaluation(resuming: nil)] },
+            onDone: { path = [] },
+            startsRevealed: true
+          )
         case .explore(let constitution):
           // Straight to the lotus, without the tally and reveal.
           ResultView(
@@ -52,4 +60,5 @@ enum Route: Hashable {
   case evaluation(resuming: EvaluationProgress?)
   case result(Constitution)
   case explore(Constitution)
+  case revealed(Constitution)
 }

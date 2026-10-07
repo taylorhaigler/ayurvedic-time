@@ -7,6 +7,8 @@ struct ResultView: View {
   var onDone: () -> Void
   /// Opens already revealed and scrolled to the lotus, skipping the tally.
   var startsAtLotus = false
+  /// Opens already revealed at the top, skipping the tally, for a dosha that's already known.
+  var startsRevealed = false
 
   @State private var isRevealed = false
   @State private var exploring: Dosha?
@@ -34,12 +36,12 @@ struct ResultView: View {
         ToolbarItem(placement: .topBarTrailing) {
           ShareLink(item: keepsake,
                     preview: SharePreview("My Dosha constitution: \(constitution.title)", image: keepsake)) {
+            // Just the icon, resting on the sky.
             Image(systemName: "square.and.arrow.up")
-              .font(.system(size: 14, weight: .light))
-              .foregroundStyle(Palette.softInk.opacity(0.8))
+              .font(.system(size: 15, weight: .light))
+              .foregroundStyle(Palette.softInk.opacity(0.75))
               .frame(width: 32, height: 32)
-              .background(Circle().fill(Color.white.opacity(0.3)))
-              .overlay(Circle().stroke(Palette.ink.opacity(0.08), lineWidth: 0.6))
+              .contentShape(.rect)
           }
           .accessibilityLabel("Share your dosha")
         }
@@ -58,9 +60,9 @@ struct ResultView: View {
     .sheet(isPresented: $isShowingPrimer) {
       DoshaPrimerView()
     }
-    .onAppear { if startsAtLotus { isRevealed = true } }
+    .onAppear { if startsAtLotus || startsRevealed { isRevealed = true } }
     .task {
-      guard !startsAtLotus else { return }
+      guard !startsAtLotus, !startsRevealed else { return }
       try? await Task.sleep(for: .seconds(reduceMotion ? min(settings.tallyDuration, 0.8) : settings.tallyDuration))
       withAnimation(.smooth(duration: 0.8)) { isRevealed = true }
     }
