@@ -140,7 +140,7 @@ struct DailyQuestionOverlay: View {
       }
       .padding(22)
       .frame(maxWidth: 370)
-      .background(Palette.cream, in: .rect(cornerRadius: 28, style: .continuous))
+      .background { PopupSky().clipShape(.rect(cornerRadius: 28, style: .continuous)) }
       .shadow(color: Palette.ink.opacity(0.16), radius: 28, y: 12)
       .padding(.horizontal, 16)
       .accessibilityAddTraits(.isModal)

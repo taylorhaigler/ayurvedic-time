@@ -146,7 +146,7 @@ struct ClockOverlay: View {
           .padding(.horizontal, 24)
           .padding(.vertical, 26)
           .frame(maxWidth: 370)
-          .background(Palette.cream, in: .rect(cornerRadius: 28, style: .continuous))
+          .background { PopupSky().clipShape(.rect(cornerRadius: 28, style: .continuous)) }
           .shadow(color: Palette.ink.opacity(0.16), radius: 28, y: 12)
           .padding(.horizontal, 16)
           .accessibilityAddTraits(.isModal)
@@ -184,9 +184,10 @@ struct ClockOverlay: View {
             modeLink(.year, Text("\(season.name), ") + Text("\(season.dosha.name) season").foregroundStyle(season.dosha.deepColor))
             }
           }
-          .font(TodayType.detail)
+          .font(isInline ? .manrope(16, .medium, relativeTo: .callout) : TodayType.detail)
           .lineLimit(1)
           .minimumScaleFactor(0.85)
+          .padding(.top, isInline ? 12 : 0)
         }
 
         Group {
@@ -255,7 +256,7 @@ struct ClockOverlay: View {
         }
 
         // Go deeper dissolves once the last layer has been revealed.
-        if depth < layers.count {
+        if depth < layers.count && !isInline {
           Button {
             withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
           } label: {
@@ -284,6 +285,32 @@ struct ClockOverlay: View {
       }
   }
 
+  /// The invitation-sized words with a soft plus at their end; tapping reveals the next layer.
+  /// Once every layer is showing, the plus is gone and the words are just words.
+  @ViewBuilder
+  private func invitationWithPlus(_ words: String) -> some View {
+    let hasMore = depth < layers.count
+    let text = (Text(words).foregroundStyle(ink.opacity(0.88))
+      + Text(hasMore ? "  " : "")
+      + Text(hasMore ? Image(systemName: "plus.circle") : Image(systemName: ""))
+        .font(.system(size: 20, weight: .ultraLight))
+        .foregroundStyle(ink.opacity(0.45))
+        .baselineOffset(-1))
+      .font(TodayType.invitation)
+      .lineSpacing(7)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    if hasMore {
+      Button {
+        withAnimation(.easeInOut(duration: 0.6)) { depth += 1 }
+      } label: { text.contentShape(.rect) }
+        .buttonStyle(.plain)
+        .accessibilityHint("Shows more")
+    } else {
+      text
+    }
+  }
+
   /// One half of the summary line, which also switches the clock's view. The view in use is
   /// underlined; the other is softer, with a dotted line inviting a tap.
   private func modeLink(_ target: ClockMode, _ label: Text) -> some View {
@@ -297,16 +324,15 @@ struct ClockOverlay: View {
       }
     } label: {
       label
-        .foregroundStyle(ink.opacity(isOn ? (isInline ? 0.65 : 0.75) : 0.5))
-        .opacity(isOn ? 1 : (isInline ? 0.6 : 0.75))
+        .foregroundStyle(ink.opacity(isOn ? (isInline ? 0.8 : 0.75) : 0.5))
+        .opacity(isOn ? 1 : (isInline ? 0.5 : 0.75))
+        // The view in use carries a fine solid line; the other a dotted one, inviting a tap.
         .overlay(alignment: .bottom) {
-          if !(isInline && isOn) {
-            Line()
-              .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))
-              .frame(height: 1)
-              .offset(y: 3)
-              .foregroundStyle(ink.opacity(isOn ? 0.55 : 0.35))
-          }
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(ink.opacity(isOn ? 0.5 : 0.35))
         }
         .contentShape(.rect)
     }
@@ -384,11 +410,8 @@ struct ClockOverlay: View {
           Text(dosha.hours(atNight: isNight).prefix(1).uppercased() + dosha.hours(atNight: isNight).dropFirst())
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.55))
-          Text(dosha.hoursFeel)
-            .font(TodayType.invitation)
-            .foregroundStyle(ink.opacity(0.88))
-            .lineSpacing(7)
-            .fixedSize(horizontal: false, vertical: true)
+          // The words run the full width, with a soft plus resting after the last one.
+          invitationWithPlus(dosha.hoursFeel)
         } else {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text("\(dosha.name) time")
@@ -411,11 +434,8 @@ struct ClockOverlay: View {
           Text(item.name)
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.55))
-          Text(item.why)
-            .font(TodayType.invitation)
-            .foregroundStyle(ink.opacity(0.88))
-            .lineSpacing(7)
-            .fixedSize(horizontal: false, vertical: true)
+          // The words run the full width, with a soft plus resting after the last one.
+          invitationWithPlus(item.why)
         } else {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(item.name)

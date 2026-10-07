@@ -239,6 +239,14 @@ struct TodayView: View {
       Text(dosha.name)
         .fontWeight(.semibold)
         .foregroundStyle(dosha.deepColor.mix(with: dosha.color, by: 0.25))
+        // A dotted line in the dosha's colour, so it reads as something to tap.
+        .overlay(alignment: .bottom) {
+          Line()
+            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+            .frame(height: 1)
+            .offset(y: 3)
+            .foregroundStyle(dosha.deepColor.opacity(0.45))
+        }
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
@@ -714,6 +722,20 @@ struct TodaySky: View {
         now = .now
       }
     }
+  }
+}
+
+/// The hour's sky for pop-up cards, so they share the page's light rather than sitting on plain cream.
+struct PopupSky: View {
+  @Environment(TuningSettings.self) private var settings
+
+  var body: some View {
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
+    let season = Season(rawValue: settings.seasonOverride) ?? .at()
+    LinearGradient(
+      colors: [phase.sky[0].mix(with: season.tint, by: 0.18), phase.sky[1].mix(with: season.tint, by: 0.06)],
+      startPoint: .top, endPoint: .bottom
+    )
   }
 }
 
