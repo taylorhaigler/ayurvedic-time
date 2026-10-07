@@ -795,7 +795,7 @@ struct ReflectionView: View {
   private func clockLink(_ text: String, color: Color) -> some View {
     Button { onOpenClock(zoom == .days ? .day : .year) } label: {
       Text(text)
-        .font(.manrope(15, .medium, relativeTo: .subheadline))
+        .font(.manrope(13, .medium, relativeTo: .footnote))
         .foregroundStyle(color.opacity(0.9))
         .overlay(alignment: .bottom) {
           Line()
