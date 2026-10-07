@@ -502,13 +502,18 @@ struct ReflectionView: View {
       : repeated
     for group in ordered.prefix(3) {
       guard let sample = group.value.first else { continue }
-      let when = zoom == .days ? "Lately" : zoom == .weeks ? "These past two weeks" : "This \(zoom.name.lowercased())"
+      let lead: String
+      switch zoom {
+      case .days: lead = "Lately you seem to feel "
+      case .weeks: lead = "Over these two weeks, you've often felt "
+      default: lead = "This \(zoom.name.lowercased()), you seem to feel "
+      }
       insights.append(Insight(
         id: "time-\(group.key)",
-        text: "\(when) you've often felt \(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
+        text: "\(lead)\(sample.energy.rawValue) in \(hourDosha(sample).name) \(part(sample))s.",
         color: sample.energy.color,
         evidence: group.value.sorted { $0.date > $1.date },
-        parts: [("\(when) you've often felt ", nil),
+        parts: [(lead, nil),
                 (sample.energy.rawValue, sample.energy.textColor),
                 (" in ", nil),
                 (hourDosha(sample).name, hourDosha(sample).deepColor),
@@ -522,14 +527,14 @@ struct ReflectionView: View {
        let own = constitution.dominant.first {
       let around = best.key
       let meeting = around == own
-        ? "when its qualities match your own"
-        : "when \(around.name)'s \(Self.essence(around)) meets your \(Self.essence(own))"
+        ? "perhaps because they echo your own nature"
+        : "perhaps when their \(Self.essence(around)) meets your \(Self.essence(own))"
       insights.append(Insight(
         id: "dosha-\(constitution.title)-\(around.rawValue)",
-        text: "As \(constitution.title), you've felt most at ease in \(around.name) hours, \(meeting).",
+        text: "You seem to feel most at ease in \(around.name) hours, \(meeting).",
         color: around.color,
         evidence: best.value.sorted { $0.date > $1.date },
-        parts: [("As \(constitution.title), you've felt most at ease in ", nil),
+        parts: [("You seem to feel most at ease in ", nil),
                 (around.name, around.deepColor),
                 (" hours, \(meeting).", nil)]))
     }
@@ -1038,7 +1043,6 @@ struct ReflectionView: View {
             levelSummary
           }
           .padding(.bottom, 10)
-          .background { seasonGlow }
           .id(zoom)
           .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
           Group {
@@ -1046,12 +1050,7 @@ struct ReflectionView: View {
             case .days:
               // Just today; the rest of the week lives in Week. An open pattern's days come first.
               openEvidenceList.padding(.bottom, 12)
-              if days.contains(where: { Calendar.current.isDateInToday($0) }) {
-                dayCard(Calendar.current.startOfDay(for: .now))
-                  .onAppear { toggled.removeAll() }
-              } else {
-                addReflectionLink.padding(.top, 4)
-              }
+              dayTimeline
             case .weeks: weeksView.onAppear { toggled.removeAll() }
             case .months: monthsView
             case .seasons: seasonsView
@@ -1092,7 +1091,23 @@ struct ReflectionView: View {
         }
     )
     }
-    .background(Palette.cream.ignoresSafeArea())
+    // The season's colour as part of the page itself: a soft atmosphere drifting behind the top.
+    .background {
+      ZStack(alignment: .top) {
+        Palette.cream
+        Ellipse()
+          .fill(Season.at(.now).dosha.color.opacity(0.45))
+          .frame(width: 520, height: 420)
+          .blur(radius: 90)
+          .offset(x: 90, y: 160)
+        Ellipse()
+          .fill(Palette.sand.opacity(0.35))
+          .frame(width: 380, height: 300)
+          .blur(radius: 90)
+          .offset(x: -140, y: 420)
+      }
+      .ignoresSafeArea()
+    }
   }
 
   // MARK: Levels of time
@@ -1205,164 +1220,322 @@ struct ReflectionView: View {
       .animation(.easeInOut(duration: 0.4), value: isLit)
   }
 
-  /// Each week as a row of seven small skies, one for each day, washed in its feelings, with the
-  /// week's days beneath. Tap a sky to go down to its day.
+  // MARK: Day: a vertical timeline
+
+  /// Today as a vertical timeline through morning, afternoon and evening: each feeling and reflection
+  /// a moment on one thread, the part of the day we're in gently brighter, and the hours ahead quiet.
+  private var dayTimeline: some View {
+    let calendar = Calendar.current
+    let feelings = entries(on: calendar.startOfDay(for: .now))
+    let notes = store.notes.filter { calendar.isDateInToday($0.date) }
+    let parts = ["Morning", "Afternoon", "Evening"]
+    let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name
+    let nowIndex = parts.firstIndex(of: nowPart) ?? 0
+    return levelSection("Today") {
+      VStack(alignment: .leading, spacing: 18) {
+        ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+          let partFeelings = feelings.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
+          let partNotes = notes.filter { DayPhase(rawValue: $0.phase)?.name == part }.sorted { $0.date < $1.date }
+          timelinePart(part, feelings: partFeelings, notes: partNotes, isNow: index == nowIndex, isAhead: index > nowIndex)
+        }
+      }
+      // One faint thread through the whole day.
+      .overlay(alignment: .topLeading) {
+        Capsule()
+          .fill(LinearGradient(colors: [Palette.ink.opacity(0.1), Palette.ink.opacity(0.03)], startPoint: .top, endPoint: .bottom))
+          .frame(width: 1)
+          .padding(.leading, 7.5)
+          .padding(.vertical, 6)
+      }
+    }
+  }
+
+  private func timelinePart(_ part: String, feelings: [EnergyEntry], notes: [ReflectionNote], isNow: Bool, isAhead: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 16) {
+      // The part of the day, marked on the thread.
+      HStack(spacing: 14) {
+        Circle()
+          .stroke(Palette.ink.opacity(isNow ? 0.45 : 0.18), lineWidth: 1)
+          .background(Circle().fill(isNow ? Season.at(.now).dosha.color.opacity(0.6) : Palette.cream))
+          .frame(width: 9, height: 9)
+          .frame(width: 16)
+        Text(part.uppercased())
+          .font(.manrope(10, .semibold, relativeTo: .caption2))
+          .tracking(1.2)
+          .foregroundStyle(Palette.ink.opacity(isAhead ? 0.25 : (isNow ? 0.6 : 0.42)))
+      }
+      ForEach(feelings) { entry in
+        HStack(spacing: 14) {
+          LivingOrb(color: entry.energy.color, size: 11, isOpen: false, seed: entry.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
+            .frame(width: 16, height: 16)
+          (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.6))
+            + Text(entry.energy.rawValue).foregroundStyle(entry.energy.textColor)
+            + Text("  ·  \(entry.date.formatted(date: .omitted, time: .shortened))").foregroundStyle(Palette.softInk.opacity(0.7)))
+            .font(.manrope(13, .medium, relativeTo: .footnote))
+        }
+      }
+      ForEach(notes) { note in
+        noteRow(note, caption: note.date.formatted(date: .omitted, time: .shortened))
+      }
+      if isNow {
+        // The open step for whatever comes next.
+        Button(action: onReflect) {
+          HStack(spacing: 14) {
+            Circle()
+              .stroke(Palette.ink.opacity(0.3), lineWidth: 1)
+              .frame(width: 9, height: 9)
+              .frame(width: 16, height: 16)
+            Text("Add a reflection")
+              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .foregroundStyle(Palette.ink.opacity(0.5))
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+      } else if isAhead {
+        HStack(spacing: 14) {
+          Color.clear.frame(width: 16, height: 4)
+          Text("Still to come")
+            .font(.fraunces(14, .italic, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink.opacity(0.25))
+        }
+      }
+    }
+  }
+
+  // MARK: Week: a soft rhythm
+
+  /// The seven days of this week across morning, afternoon and evening: each feeling a soft orb in
+  /// its place, so the week's rhythm shows at a glance. Tap a day to open it below.
   private var weeksView: some View {
     let calendar = Self.weekCalendar
-    let thisWeek = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
-    // Just this week; earlier weeks gather in Month, Season and Year.
-    let starts = [thisWeek]
-    return VStack(alignment: .leading, spacing: 8) {
-      ForEach(starts, id: \.self) { start in
-        let ago = calendar.dateComponents([.weekOfYear], from: start, to: thisWeek).weekOfYear ?? 0
-        levelSection(ago == 0 ? Self.weekRange(from: start) : (ago == 1 ? "Last week" : "\(ago) weeks ago"),
-                     ago == 0 ? nil : Self.weekRange(from: start)) {
-          HStack(spacing: 0) {
-            ForEach(0..<7, id: \.self) { offset in
-              let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
-              VStack(spacing: 5) {
-                // Tap a day's sky to go down to it.
-                Button { if !entries(on: day).isEmpty { show(day) } } label: {
-                  dayWash(day)
-                    .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-w-\(day)") : AnyHashable(day), in: timeSpace)
-                    .frame(width: 22, height: 22)
-                }
-                .buttonStyle(.plain)
-                .disabled(entries(on: day).isEmpty)
-                Text(day.formatted(.dateTime.weekday(.narrow)))
-                  .font(.manrope(10, .medium, relativeTo: .caption2))
-                  .foregroundStyle(Palette.softInk)
-              }
-              .frame(maxWidth: .infinity)
-            }
-          }
-        }
-        .id(Self.weekID(start))
-        // The week's days, newest first, each with its feelings and words.
-        let weekDays = days.filter { $0 >= start && $0 < (calendar.date(byAdding: .day, value: 7, to: start) ?? start) }
+    let start = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+    let weekDays = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    let parts = ["Morning", "Afternoon", "Evening"]
+    let highlight = highlightedDays
+    return levelSection(Self.weekRange(from: start)) {
+      HStack(alignment: .top, spacing: 0) {
+        // The parts of the day, quietly down the side.
         VStack(alignment: .leading, spacing: 0) {
-          ForEach(weekDays, id: \.self) { day in
-            dayCard(day)
+          ForEach(parts, id: \.self) { part in
+            Text(part.lowercased())
+              .font(.manrope(10, relativeTo: .caption2))
+              .foregroundStyle(Palette.softInk.opacity(0.7))
+              .frame(height: 40)
           }
         }
-      }
-    }
-  }
-
-  /// Each month as a woven ribbon: a thin thread for every day, coloured by how it felt.
-  private var monthsView: some View {
-    let calendar = Calendar.current
-    let thisMonth = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
-    // Just this month; earlier months gather in Season and Year.
-    let starts = [thisMonth]
-    return VStack(alignment: .leading, spacing: 26) {
-      ForEach(starts, id: \.self) { start in
-        let ago = calendar.dateComponents([.month], from: start, to: thisMonth).month ?? 0
-        levelSection(ago == 0 ? start.formatted(.dateTime.month(.wide)) : start.formatted(.dateTime.month(.wide).year())) {
-          monthRibbon(start, height: 40, marksToday: true)
-        }
-      }
-    }
-  }
-
-  /// A month's days as threads side by side, each in the colours of how it felt. Days with a feeling
-  /// open when tapped, and travel between levels.
-  private func monthRibbon(_ start: Date, height: CGFloat, marksToday: Bool = false) -> some View {
-    let calendar = Calendar.current
-    let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
-    let tint = Season.at(start).dosha.color
-    return HStack(alignment: .top, spacing: height > 30 ? 2 : 1.5) {
-      ForEach(0..<count, id: \.self) { offset in
-        let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
-        VStack(spacing: 5) {
-          Button { if !entries(on: day).isEmpty { goCloser(to: day) } } label: {
-            dayWash(day, tint: tint)
-              .matchedGeometryEffect(id: entries(on: day).isEmpty ? AnyHashable("empty-\(day)") : AnyHashable(day), in: timeSpace)
-              .frame(height: height)
-              .clipShape(Capsule())
-              // Days still to come are the faintest.
-              .opacity(day > Date.now ? 0.5 : 1)
-              .contentShape(.rect)
-          }
-          .buttonStyle(.plain)
-          .disabled(entries(on: day).isEmpty)
-          // Today carries a small dot beneath its thread.
-          if marksToday {
-            Circle()
-              .fill(Palette.ink.opacity(calendar.isDateInToday(day) ? 0.55 : 0))
-              .frame(width: 4, height: 4)
-          }
-        }
-      }
-    }
-  }
-
-  /// Months stacked as a column of ribbons, each named in its season's dosha colour, drawn the same
-  /// way wherever they appear: the season shows its three months, the year all twelve.
-  private func monthColumn(_ months: [Date]) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      ForEach(months, id: \.self) { start in
-        HStack(alignment: .center, spacing: 12) {
-          Text(start.formatted(.dateTime.month(.abbreviated)))
-            .font(.fraunces(13, relativeTo: .footnote))
-            .foregroundStyle(Season.at(start).dosha.deepColor.opacity(Calendar.current.isDate(start, equalTo: .now, toGranularity: .month) ? 1 : 0.6))
-            .frame(width: 32, alignment: .leading)
-          monthRibbon(start, height: 16)
-        }
-      }
-    }
-  }
-
-  /// The season's dosha colour as a soft wash behind the summary and the first lines beneath it,
-  /// fading softly on every side so the page seems to emerge from it.
-  private var seasonGlow: some View {
-    let color = Season.at(.now).dosha.color
-    // Hugs the summary: only a little wider and taller than its words, softly feathered at the edges.
-    return GeometryReader { proxy in
-      RoundedRectangle(cornerRadius: 40, style: .continuous)
-        .fill(color.opacity(0.5))
-        .frame(width: proxy.size.width + 40, height: proxy.size.height + 24)
-        .blur(radius: 20)
-        .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-    }
-    .allowsHitTesting(false)
-  }
-
-
-
-
-  /// The season as its three months stacked in a column of ribbons, so the month's threads simply
-  /// gather into it. Earlier seasons follow, smaller, beside their look back.
-  private var seasonsView: some View {
-    let calendar = Calendar.current
-    return VStack(alignment: .leading, spacing: 30) {
-      if let current = seasonGroups.first {
-        levelSection(Season.at(current[0]).name) {
-          monthColumn(Self.seasonMonths(of: current[0]))
-        }
-      }
-      ForEach(seasonGroups.dropFirst(), id: \.first) { group in
-        let season = Season.at(group[0])
-        let entries = store.entries.filter { entry in group.contains { calendar.isDate(entry.date, inSameDayAs: $0) } }
-        VStack(alignment: .leading, spacing: 10) {
-          Button { goCloser(to: group[0]) } label: {
-            VStack(alignment: .leading, spacing: 4) {
-              Text("Your \(season.name.lowercased())")
-                .font(.fraunces(18, .medium, relativeTo: .headline))
-                .foregroundStyle(season.dosha.deepColor)
-              Text(Self.observation(entries))
-                .font(.fraunces(14, .italic, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink.opacity(0.7))
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 62, alignment: .leading)
+        ForEach(weekDays, id: \.self) { day in
+          let isToday = calendar.isDateInToday(day)
+          let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
+          Button { if !entries(on: day).isEmpty { show(day) } } label: {
+            VStack(spacing: 0) {
+              ForEach(parts, id: \.self) { part in
+                let colors = entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part }.map(\.energy.color)
+                ZStack {
+                  if colors.isEmpty {
+                    Circle().fill(Palette.ink.opacity(day > .now ? 0.05 : 0.1)).frame(width: 4, height: 4)
+                  } else {
+                    ForEach(Array(colors.enumerated()), id: \.offset) { index, color in
+                      Circle()
+                        .fill(color)
+                        .frame(width: 20, height: 20)
+                        .blur(radius: 2.5)
+                        .shadow(color: color.opacity(0.6), radius: 5)
+                        .offset(x: CGFloat(index) * 5, y: CGFloat(index) * -3)
+                    }
+                  }
+                }
+                .frame(height: 40)
+              }
+              Text(day.formatted(.dateTime.weekday(.narrow)))
+                .font(.manrope(10, isToday ? .bold : .medium, relativeTo: .caption2))
+                .foregroundStyle(Palette.ink.opacity(isToday ? 0.7 : 0.4))
+                .padding(.top, 6)
             }
+            .frame(maxWidth: .infinity)
+            // Today's column holds a faint glow of the season.
+            .background {
+              if isToday {
+                Capsule().fill(Season.at(.now).dosha.color.opacity(0.18)).padding(.horizontal, 4)
+              }
+            }
+            .opacity(isLit ? 1 : 0.3)
             .contentShape(.rect)
           }
           .buttonStyle(.plain)
-          monthColumn(Self.seasonMonths(of: group[0]))
-            .opacity(0.8)
         }
       }
+      feelingLegend
+      // The week's days, folded until opened.
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(days.filter { $0 >= start && $0 < (calendar.date(byAdding: .day, value: 7, to: start) ?? start) }, id: \.self) { day in
+          dayCard(day)
+        }
+      }
+    }
+  }
+
+  /// The five feelings in their order, from quiet to restless, so the colours always mean the same.
+  private var feelingLegend: some View {
+    HStack(spacing: 10) {
+      ForEach(Energy.allCases) { energy in
+        HStack(spacing: 4) {
+          Circle().fill(energy.color).frame(width: 7, height: 7)
+          Text(energy.rawValue)
+            .font(.manrope(10, relativeTo: .caption2))
+            .foregroundStyle(Palette.softInk.opacity(0.75))
+        }
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  // MARK: Month: a soft map
+
+  /// The month as a soft map rather than a calendar grid: each day a blurred orb in the colours it
+  /// felt, quiet days the faintest, days ahead barely there, today held in a thin ring.
+  private var monthsView: some View {
+    let calendar = Self.weekCalendar
+    let start = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
+    let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
+    let lead = (calendar.component(.weekday, from: start) + 5) % 7
+    let cells: [Date?] = Array(repeating: nil, count: lead) + (0..<count).map { calendar.date(byAdding: .day, value: $0, to: start) }
+    let rows = stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
+    let highlight = highlightedDays
+    return levelSection(start.formatted(.dateTime.month(.wide))) {
+      VStack(spacing: 6) {
+        HStack(spacing: 0) {
+          ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { index in
+            Text(["M", "T", "W", "T", "F", "S", "S"][index])
+              .font(.manrope(10, .medium, relativeTo: .caption2))
+              .foregroundStyle(Palette.softInk.opacity(0.6))
+              .frame(maxWidth: .infinity)
+          }
+        }
+        ForEach(rows.indices, id: \.self) { row in
+          HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { column in
+              let day: Date? = column < rows[row].count ? rows[row][column] : nil
+              ZStack {
+                if let day {
+                  let colors = dayColors(day)
+                  let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
+                  Button { if !colors.isEmpty { goCloser(to: day) } } label: {
+                    ZStack {
+                      if colors.isEmpty {
+                        Circle().fill(Season.at(day).dosha.color.opacity(day > .now ? 0.1 : 0.22)).frame(width: 10, height: 10)
+                      } else {
+                        Circle()
+                          .fill(RadialGradient(colors: colors.count == 1 ? [colors[0], colors[0].opacity(0.4)] : colors,
+                                               center: .center, startRadius: 1, endRadius: 15))
+                          .frame(width: 28, height: 28)
+                          .blur(radius: 2.5)
+                          .shadow(color: colors[0].opacity(0.5), radius: 5)
+                      }
+                      if calendar.isDateInToday(day) {
+                        Circle().stroke(Palette.ink.opacity(0.4), lineWidth: 0.8).frame(width: 34, height: 34)
+                      }
+                    }
+                    .opacity(isLit ? 1 : 0.3)
+                    .frame(width: 40, height: 40)
+                    .contentShape(.rect)
+                  }
+                  .buttonStyle(.plain)
+                  .disabled(colors.isEmpty)
+                }
+              }
+              .frame(maxWidth: .infinity)
+              .frame(height: 40)
+            }
+          }
+        }
+      }
+      feelingLegend
+    }
+  }
+
+  // MARK: Season: environmental
+
+  /// A few words on each season's qualities, as Ayurveda describes them.
+  private static func seasonQualities(_ season: Season) -> String {
+    switch season {
+    case .autumn: "Cool, dry, light and moving. The air and the mind may feel the same."
+    case .winter: "Cold, still and heavy. A time that draws you inward."
+    case .spring: "Moist, soft and waking. Steadiness loosening into growth."
+    case .summer: "Hot, bright and sharp. Energy at its most intense."
+    }
+  }
+
+  /// The season as a landscape: its three months running left to right through a wash of the
+  /// season's colour, each check-in an orb placed by when it came and how it felt, from quiet low
+  /// to restless high.
+  private var seasonsView: some View {
+    let calendar = Calendar.current
+    let season = Season.at(.now)
+    let months = Self.seasonMonths(of: .now)
+    let start = months.first ?? .now
+    let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? .now) ?? .now
+    let length = end.timeIntervalSince(start)
+    let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
+    let highlight = highlightedDays
+    return levelSection(season.name, "\(season.dosha.name) season") {
+      Text(Self.seasonQualities(season))
+        .font(.fraunces(15, .italic, relativeTo: .callout))
+        .foregroundStyle(Palette.ink.opacity(0.6))
+        .fixedSize(horizontal: false, vertical: true)
+      GeometryReader { proxy in
+        let width = proxy.size.width
+        let height = proxy.size.height
+        ZStack(alignment: .topLeading) {
+          // The season's air: a soft wash and a gentle horizon.
+          RoundedRectangle(cornerRadius: 40, style: .continuous)
+            .fill(LinearGradient(colors: [season.dosha.color.opacity(0.28), season.tint.opacity(0.12), .clear],
+                                 startPoint: .top, endPoint: .bottom))
+            .blur(radius: 18)
+          Path { path in
+            path.move(to: CGPoint(x: 0, y: height * 0.62))
+            path.addCurve(to: CGPoint(x: width, y: height * 0.55),
+                          control1: CGPoint(x: width * 0.35, y: height * 0.42),
+                          control2: CGPoint(x: width * 0.65, y: height * 0.75))
+          }
+          .stroke(season.dosha.deepColor.opacity(0.15), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+          // Now, as a faint line where the season has reached.
+          let nowX = width * min(max(Date.now.timeIntervalSince(start) / length, 0), 1)
+          Rectangle()
+            .fill(Palette.ink.opacity(0.12))
+            .frame(width: 0.8, height: height - 24)
+            .offset(x: nowX, y: 8)
+          ForEach(inSeason) { entry in
+            let x = width * entry.date.timeIntervalSince(start) / length
+            let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
+            let y = (height - 40) * (1 - level) + 12
+            let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
+            Circle()
+              .fill(entry.energy.color)
+              .frame(width: 14, height: 14)
+              .blur(radius: 1.5)
+              .shadow(color: entry.energy.color.opacity(0.7), radius: 5)
+              .opacity(isLit ? 1 : 0.25)
+              .position(x: x, y: y)
+          }
+        }
+      }
+      .frame(height: 190)
+      HStack(spacing: 0) {
+        ForEach(months, id: \.self) { month in
+          Text(month.formatted(.dateTime.month(.wide)))
+            .font(.manrope(11, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
+            .foregroundStyle(Palette.ink.opacity(calendar.isDate(month, equalTo: .now, toGranularity: .month) ? 0.6 : 0.35))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
+      HStack {
+        Text("quiet below").font(.manrope(10, relativeTo: .caption2))
+        Spacer()
+        Text("restless above").font(.manrope(10, relativeTo: .caption2))
+      }
+      .foregroundStyle(Palette.softInk.opacity(0.6))
     }
   }
 
@@ -1384,20 +1557,29 @@ struct ReflectionView: View {
     return (0..<3).compactMap { calendar.date(byAdding: .month, value: $0, to: start) }
   }
 
-  /// The year as its twelve months stacked in a column of thin ribbons, each named in its season's
-  /// dosha colour, so the year reads as one woven cloth of how it felt.
+  // MARK: Year: a narrative
+
+  /// The year as a story: one flowing ribbon of how each month felt, then a chapter for each season
+  /// lived so far, told in a sentence and one of your own reflections.
   private var yearView: some View {
     let calendar = Calendar.current
     let year = calendar.component(.year, from: .now)
     let january = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
     let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: january) }
-    // Months gathered into their seasons, in the order the year moves through them.
+    // Each month's colour: its most felt feeling, or a faint sand if quiet.
+    let monthColors: [Color] = months.map { month in
+      let felt = store.entries.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }
+      let top = Dictionary(grouping: felt, by: \.energy).max { $0.value.count < $1.value.count }?.key
+      return top?.color ?? Palette.sand.opacity(0.35)
+    }
+    let chapters: [Season] = [.winter, .spring, .summer, .autumn].filter { season in
+      store.entries.contains { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
+    }
     return levelSection(String(year)) {
-      // Months, or the year on the Āyurvedic clock.
       HStack(spacing: 16) {
         ForEach([false, true], id: \.self) { clock in
           Button { withAnimation(.easeInOut(duration: 0.5)) { yearAsClock = clock } } label: {
-            Text(clock ? "Clock" : "Months")
+            Text(clock ? "Clock" : "Story")
               .font(.fraunces(14, yearAsClock == clock ? .semibold : .regular, relativeTo: .footnote))
               .foregroundStyle(Palette.ink.opacity(yearAsClock == clock ? 0.85 : 0.4))
           }
@@ -1405,32 +1587,83 @@ struct ReflectionView: View {
         }
       }
       if yearAsClock {
-        ZStack {
-          YearFace(yearPosition: Self.yearPosition(.now), season: Season.at(.now), yours: store.constitution?.dominant ?? [],
-                   selected: .season(Season.at(.now)), ink: Palette.ink) { _ in }
-          // Each day you noticed, as a small orb where it fell in the year.
-          GeometryReader { proxy in
-            let size = min(proxy.size.width, proxy.size.height)
-            let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-            let radius = size * 0.48 * 0.62
-            ForEach(days.filter { calendar.component(.year, from: $0) == year }, id: \.self) { day in
-              let angle = (Self.yearPosition(day) - 6.5) / 12 * 2 * .pi - .pi / 2
-              Circle()
-                .fill(dayColors(day).first ?? Palette.sand)
-                .frame(width: 9, height: 9)
-                .shadow(color: (dayColors(day).first ?? Palette.sand).opacity(0.6), radius: 3)
-                .position(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+        YearFace(yearPosition: Self.yearPosition(.now), season: Season.at(.now), yours: store.constitution?.dominant ?? [],
+                 selected: .season(Season.at(.now)), ink: Palette.ink) { _ in }
+          .frame(height: 300)
+          .frame(maxWidth: .infinity)
+          .transition(.opacity)
+      } else {
+        VStack(alignment: .leading, spacing: 22) {
+          // The year's ribbon, flowing month to month, with a small mark for today.
+          VStack(spacing: 6) {
+            GeometryReader { proxy in
+              ZStack(alignment: .leading) {
+                Capsule()
+                  .fill(LinearGradient(colors: monthColors, startPoint: .leading, endPoint: .trailing))
+                  .blur(radius: 4)
+                Circle()
+                  .fill(Palette.ink.opacity(0.55))
+                  .frame(width: 5, height: 5)
+                  .offset(x: proxy.size.width * Self.yearPosition(.now) / 12 - 2.5, y: -22)
+              }
+            }
+            .frame(height: 26)
+            HStack(spacing: 0) {
+              ForEach(months, id: \.self) { month in
+                Text(month.formatted(.dateTime.month(.narrow)))
+                  .font(.manrope(10, relativeTo: .caption2))
+                  .foregroundStyle(Season.at(month).dosha.deepColor.opacity(0.6))
+                  .frame(maxWidth: .infinity)
+              }
             }
           }
-          .allowsHitTesting(false)
+          // A chapter for each season lived so far.
+          ForEach(chapters.reversed(), id: \.self) { season in
+            yearChapter(season, year: year)
+          }
+          if chapters.count < 2 {
+            Text("More chapters will gather as the year unfolds.")
+              .font(.fraunces(14, .italic, relativeTo: .footnote))
+              .foregroundStyle(Palette.softInk)
+          }
         }
-        .frame(height: 300)
-        .frame(maxWidth: .infinity)
-        .transition(.opacity)
-      } else {
-        monthColumn(months)
         .transition(.opacity)
       }
+    }
+  }
+
+  private func yearChapter(_ season: Season, year: Int) -> some View {
+    let calendar = Calendar.current
+    let felt = store.entries.filter { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
+    let words = store.notes.filter { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
+      .sorted { $0.date > $1.date }.first
+    return VStack(alignment: .leading, spacing: 8) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(season.name)
+          .font(.fraunces(20, .medium, relativeTo: .title3))
+          .foregroundStyle(season.dosha.deepColor)
+        Text("\(season.dosha.name) season")
+          .font(.manrope(12, relativeTo: .caption))
+          .foregroundStyle(season.dosha.deepColor.opacity(0.6))
+      }
+      Text(Self.observation(felt))
+        .font(.fraunces(16, relativeTo: .callout))
+        .foregroundStyle(Palette.ink.opacity(0.75))
+        .fixedSize(horizontal: false, vertical: true)
+      if let words {
+        Button { onRevisit(words) } label: {
+          Text("“\(words.text)”")
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.ink.opacity(0.6))
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(.leading, 14)
+    .overlay(alignment: .leading) {
+      Capsule().fill(season.dosha.color.opacity(0.7)).frame(width: 2)
     }
   }
 
