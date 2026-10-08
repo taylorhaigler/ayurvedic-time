@@ -195,7 +195,7 @@ struct TodayView: View {
         Text(phase.name)
           .font(TodayType.phase)
           .foregroundStyle(phase.ink)
-        momentLine
+        // The hour's and season's doshas rest for now (momentLine); the sun opens them in the clock.
       }
       .skyObstacle()
       .opacity(hasArrived ? 1 : 0)
