@@ -121,9 +121,10 @@ struct ResultView: View {
   /// One rhythm on a fine line in its dosha's colour: its name, its qualities, why, and how it meets you.
   private func rhythm(_ topic: LearnTopic, meeting: String) -> some View {
     VStack(alignment: .leading, spacing: 6) {
+      // In the dosha's own colour, like its qualities beneath.
       Text(topic.title)
         .font(.fraunces(21, relativeTo: .title3))
-        .headlineInk()
+        .foregroundStyle(topic.dosha.softInk)
       Text(topic.qualities)
         .font(.fraunces(16, .italic, relativeTo: .callout))
         .foregroundStyle(topic.dosha.softInk)
