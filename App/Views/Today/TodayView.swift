@@ -72,11 +72,7 @@ struct TodayView: View {
                 }
               }
               .skyObstacle()
-              // Once they've said how they feel: what might help, right now.
-              if let feeling = currentFeeling {
-                feelingSuggestion(feeling)
-                  .padding(.top, 22)
-              }
+
               // The check-in rests at the bottom of the screen, in its own quiet zone.
               Spacer(minLength: 56)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
@@ -295,13 +291,6 @@ struct TodayView: View {
       .skyObstacle()
   }
 
-  /// How the person feels this part of the day: just chosen on the slider, or kept earlier.
-  private var currentFeeling: Energy? {
-    if let pending = store.pendingEnergy { return pending }
-    guard let today = store.today, today.phase == phase.rawValue else { return nil }
-    return today.energy
-  }
-
   /// One line under the recommendation, in the person's own terms: their dosha's orbs, then how
   /// this hour meets them and one thing that may help.
   private func personalLine(_ constitution: Constitution) -> some View {
@@ -320,23 +309,6 @@ struct TodayView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
     .skyObstacle()
-  }
-
-  /// What may help with the feeling just chosen, on a fine line in its colour.
-  private func feelingSuggestion(_ feeling: Energy) -> some View {
-    (Text("Feeling \(feeling.rawValue): ").foregroundStyle(feeling.textColor)
-      + Text(Self.response(to: feeling, in: Dosha.at(hour: hour))).foregroundStyle(ink.opacity(0.85)))
-      .font(.manrope(16, relativeTo: .body))
-      .lineSpacing(5)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.leading, 14)
-      .overlay(alignment: .leading) {
-        Capsule().fill(feeling.color.opacity(0.8)).frame(width: 2)
-      }
-      .id(feeling)
-      .transition(.opacity)
-      .animation(.easeInOut(duration: 0.5), value: feeling)
-      .skyObstacle()
   }
 
   /// How this part of the day meets the person's dosha, and one thing that may help.

@@ -2306,6 +2306,14 @@ extension ReflectionView {
     }
   }
 
+  /// How the person feels this part of the day: just chosen on Today, or kept with a reflection.
+  var currentFeeling: Energy? {
+    if let pending = store.pendingEnergy { return pending }
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)
+    guard let today = store.today, today.phase == phase.rawValue else { return nil }
+    return today.energy
+  }
+
   func dayPartBlock(_ part: (name: String, symbol: String, phase: DayPhase), moments: [Moment],
                     isNow: Bool, isAhead: Bool, allowsAdding: Bool) -> some View {
     let dosha = Dosha.at(hour: part.phase.representativeHour)
@@ -2324,7 +2332,15 @@ extension ReflectionView {
       ForEach(moments) { moment in
         threadMoment(moment)
       }
-      // The one place to add a reflection, on the thread itself in the part of the day you're in.
+      // In the part of the day you're in: what may help with how you feel, then a place to reflect.
+      if allowsAdding, let feeling = currentFeeling {
+        (Text("Feeling \(feeling.rawValue): ").foregroundStyle(feeling.textColor)
+          + Text(TodayView.response(to: feeling, in: dosha)).foregroundStyle(Palette.ink.opacity(0.8)))
+          .font(.manrope(15, relativeTo: .subheadline))
+          .lineSpacing(4)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.leading, 44)
+      }
       if allowsAdding {
         // Hanging from the thread like the moments above it, a short line in from the thread.
         Button(action: onReflect) {
