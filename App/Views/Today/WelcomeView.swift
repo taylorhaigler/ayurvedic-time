@@ -55,7 +55,7 @@ struct WelcomeView: View {
 
       // Today's arc, with the sun or moon rising to where it is now. It stays put between pages.
       SunPath(phase: phase, hour: hour, rise: rise)
-        .frame(height: LayoutScale.of(exit == .today ? 216 : (isLast ? 150 : 130)))
+        .frame(height: LayoutScale.of(exit == .today ? 216 : 130))
         .offset(y: exit == .today ? -44 : 0)
         .opacity(hasArrived ? (exit == .discover ? 0.3 : 0.9) : 0)
         .accessibilityHidden(true)
@@ -171,7 +171,7 @@ struct WelcomeView: View {
 
   /// The second page's words, with "dosha" a gentle link to what a dosha is.
   private var dosha: AttributedString {
-    var start = AttributedString("Āyurveda recognizes that the same qualities of nature come together in each person, known as a ")
+    var start = AttributedString("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a ")
     start.font = .manrope(17, relativeTo: .body)
     var word = AttributedString("dosha")
     word.font = .manrope(17, .medium, relativeTo: .body)
