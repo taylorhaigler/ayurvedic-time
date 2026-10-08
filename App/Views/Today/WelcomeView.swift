@@ -234,6 +234,8 @@ struct WelcomeView: View {
           Text(detail)
             .font(.manrope(15, relativeTo: .subheadline))
             .foregroundStyle(ink.opacity(0.85))
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
         }
         Spacer(minLength: 8)
         Image(systemName: "arrow.right")

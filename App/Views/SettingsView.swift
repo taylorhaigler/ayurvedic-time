@@ -49,7 +49,7 @@ struct SettingsView: View {
         } header: {
           Text("Reflections")
         } footer: {
-          Text("Sample reflections replace what's there with three weeks of check-ins, ending yesterday, so patterns have something to notice.")
+          Text("Sample reflections replace what's there with a year of check-ins and reflections, up to this morning, so patterns have something to notice.")
         }
 
         Section {

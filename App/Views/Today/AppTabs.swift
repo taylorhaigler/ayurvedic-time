@@ -671,7 +671,7 @@ struct ReflectionView: View {
       let around = nowDosha
       insights.append(insight(
         "day-\(nowPart)-\(top.rawValue)",
-        "\(top.name) has met you in \(count * 2 > recent.count ? "most" : "many") of your recent \(around.name) \(nowPart)s.",
+        "Lately, \(around.name) \(nowPart)s have \(count * 2 > recent.count ? "mostly" : "often") left you feeling \(top.rawValue).",
         Self.meaning(of: top, in: around),
         color: top.color, evidence: recent.filter { $0.energy == top }))
     }
@@ -681,12 +681,12 @@ struct ReflectionView: View {
       let id = "today-\(calendar.startOfDay(for: .now).timeIntervalSince1970)-\(today.count)"
       if first.energy != last.energy {
         insights.append(insight(id,
-          "Today has moved from \(first.energy.rawValue) in the \(partName(first)) to \(last.energy.rawValue) in the \(partName(last)).",
+          "You started today feeling \(first.energy.rawValue), and now feel \(last.energy.rawValue).",
           "What shifted in between? Naming it may help you find your way back, or keep it.",
           color: last.energy.color, evidence: today))
       } else {
         insights.append(insight(id,
-          "You've stayed \(first.energy.rawValue) all day so far.",
+          "You've felt \(first.energy.rawValue) all day so far.",
           "A steady thread through changing hours. Notice what's holding it.",
           color: first.energy.color, evidence: today))
       }
@@ -707,7 +707,7 @@ struct ReflectionView: View {
       let around = dosha(of: calmest.value)
       insights.append(insight(
         "week-calm-\(calmest.key)-\(top.rawValue)",
-        "Your \(calmest.key)s have been your calmest hours these two weeks, often \(top.rawValue).",
+        "These past two weeks, you've felt most at peace in the \(calmest.key)s, often \(top.rawValue).",
         "\(around.name)'s \(Self.essence(around)) may be helping you settle. Whatever you do then is worth protecting.",
         color: top.color, evidence: calmest.value))
     }
@@ -718,7 +718,7 @@ struct ReflectionView: View {
       let day = calendar.weekdaySymbols[busiest.key - 1]
       insights.append(insight(
         "week-day-\(busiest.key)-\(top.rawValue)",
-        "\(day)s have been your most stirred day, often \(top.rawValue).",
+        "\(day)s seem to stir you the most, often leaving you \(top.rawValue).",
         "What fills them? A small pause there might soften the whole week.",
         color: top.color, evidence: busiest.value))
     }
@@ -775,7 +775,8 @@ struct ReflectionView: View {
     }
     return insight(
       "change-\(zoom.rawValue)-\(span.start.timeIntervalSince1970)-\(energy.rawValue)",
-      "\(this) has brought more \(energy.rawValue) than \(that)" + (part.map { ", mostly in the \($0)s." } ?? "."),
+      "You've felt \(energy.rawValue) more often \(this.lowercased()) than \(zoom == .seasons ? "in " : "")\(that)"
+        + (part.map { ", especially in the \($0)s." } ?? "."),
       meaning, color: energy.color, evidence: felt)
   }
 
@@ -796,7 +797,7 @@ struct ReflectionView: View {
       let around = dosha(of: group.value)
       return insight(
         "time-\(zoom.rawValue)-\(group.key)",
-        "\(sample.energy.name) keeps returning in your \(around.name) \(part)s this \(zoom.name.lowercased()).",
+        "This \(zoom.name.lowercased()), \(around.name) \(part)s have often left you feeling \(sample.energy.rawValue).",
         Self.meaning(of: sample.energy, in: around),
         color: sample.energy.color, evidence: group.value)
     }
@@ -813,7 +814,7 @@ struct ReflectionView: View {
       : "Their \(Self.essence(around)) may balance your \(own.name) \(Self.essence(own)). Plan what matters into them."
     return insight(
       "dosha-\(constitution.title)-\(around.rawValue)",
-      "\(around.name) hours are where you've settled most this \(zoom.name.lowercased()).",
+      "This \(zoom.name.lowercased()), you've felt most at ease in \(around.name) hours.",
       meaning, color: around.color, evidence: best.value)
   }
 
