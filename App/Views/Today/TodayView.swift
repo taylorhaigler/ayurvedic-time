@@ -188,7 +188,8 @@ struct TodayView: View {
         .padding(.horizontal, -26)
         // The sun rises gently into place as the page arrives.
         .opacity(hasArrived ? 0.9 : 0)
-        .offset(y: hasArrived ? 0 : 36)
+        // Sitting a little lower, so the sun clears the status bar.
+        .offset(y: hasArrived ? 22 : 58)
         .animation(.easeOut(duration: 1.6), value: hasArrived)
       VStack(alignment: .leading, spacing: 2) {
         Text(phase.name)
