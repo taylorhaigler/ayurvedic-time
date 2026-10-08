@@ -433,17 +433,6 @@ struct EnergyCheckIn: View {
   @Environment(ReflectionStore.self) private var store
   @Environment(DailyQuestions.self) private var daily
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.openReflections) private var openReflections
-
-  /// Where check-ins go, with "Reflections" as a dotted link to the tab.
-  private var reflectionsCaption: AttributedString {
-    var link = AttributedString("Reflections")
-    link.link = URL(string: "svara://reflections")
-    link.font = .manrope(14, .semibold, relativeTo: .footnote)
-    link.underlineStyle = Text.LineStyle(pattern: .dot, color: ink.opacity(0.5))
-    return AttributedString("Check-ins gather in ") + link + AttributedString(", where patterns appear over time.")
-  }
-
   /// Where the orb sits along the spectrum, from 0 (quiet) to 1 (restless).
   @State private var position = 0.5
   /// The measured centre of each feeling word, so the orb's stops rest right over the words.
@@ -515,7 +504,7 @@ struct EnergyCheckIn: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           // Styled like "Today's discovery": a quiet italic with a dotted underline.
           Button(action: onReflect) {
-            Text("Add a reflection")
+            Text("Reflect")
               .font(.fraunces(16, .italic, relativeTo: .callout))
               .foregroundStyle(ink.opacity(0.75))
               .overlay(alignment: .bottom) {
@@ -537,22 +526,6 @@ struct EnergyCheckIn: View {
           }
         }
         .transition(.opacity)
-        // Where a check-in goes, so it never feels like it disappears.
-        if isSettled {
-          // "Reflections" is a way there.
-          Text(reflectionsCaption)
-            .font(.manrope(14, relativeTo: .footnote))
-            .foregroundStyle(ink.opacity(0.85))
-            .tint(ink.opacity(0.85))
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 2)
-            .environment(\.openURL, OpenURLAction { _ in
-              openReflections?()
-              return .handled
-            })
-            .accessibilityAction(named: "Open Reflections") { openReflections?() }
-            .transition(.opacity)
-        }
       }
     }
     // Today's feeling is already known: show it resting as the orb.

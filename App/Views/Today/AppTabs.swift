@@ -105,9 +105,6 @@ struct AppRoot: View {
     .environment(\.openToday) {
       withAnimation(.easeInOut(duration: 0.5)) { tab = .today }
     }
-    .environment(\.openReflections) {
-      withAnimation(.easeInOut(duration: 0.5)) { tab = .reflection }
-    }
     // From any dosha page: back to Today, turned into the clock's day.
     .environment(\.openAyurvedicClock) {
       Task {
