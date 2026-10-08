@@ -56,7 +56,7 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 0) {
           // The recommendation follows the hour and season closely, as one thought.
           header
-            .padding(.bottom, 18)
+            .padding(.bottom, 10)
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
@@ -189,7 +189,7 @@ struct TodayView: View {
         // The sun rises gently into place as the page arrives.
         .opacity(hasArrived ? 0.9 : 0)
         // Sitting a little lower, so the sun clears the status bar.
-        .offset(y: hasArrived ? 22 : 58)
+        .offset(y: hasArrived ? 26 : 62)
         .animation(.easeOut(duration: 1.6), value: hasArrived)
       VStack(alignment: .leading, spacing: 2) {
         Text(phase.name)
@@ -202,7 +202,7 @@ struct TodayView: View {
       .animation(.easeOut(duration: 1).delay(0.3), value: hasArrived)
     }
     // A shorter sky lets the invitation sit nearer the middle of the screen, as the page's hero.
-    .frame(height: LayoutScale.of(216))
+    .frame(height: LayoutScale.of(196))
   }
 
   // MARK: With a dosha
