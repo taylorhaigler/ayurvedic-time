@@ -239,15 +239,7 @@ struct TodayView: View {
     } label: {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
         Text("Today's discovery")
-          .font(.fraunces(16, .italic, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.75))
-          .overlay(alignment: .bottom) {
-            Line()
-              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-              .frame(height: 1)
-              .offset(y: 3)
-              .foregroundStyle(ink.opacity(0.4))
-          }
+          .linkStyle(ink.opacity(0.75), size: 16)
       }
       .contentShape(.rect)
     }
@@ -256,19 +248,14 @@ struct TodayView: View {
     .accessibilityHint(isDiscoveryOpen ? "Hides today's discovery" : "Reveals today's discovery")
   }
 
-  /// Today's discovery, unfolded: one small idea, something to notice in your own day, and a way to
-  /// learn more about it, only if you'd like to.
+  /// Today's discovery, unfolded: one thing worth knowing, and a way to learn more, only if you'd like to.
   private func discovery(_ discovery: DailyDiscovery) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      // Along a thin thread in the dosha's colour: the idea, then the invitation.
+      // Along a thin thread in the dosha's colour: one thing worth knowing.
       VStack(alignment: .leading, spacing: 8) {
         Text(discovery.concept)
-          .font(.manrope(17, .medium, relativeTo: .body))
-          .foregroundStyle(ink.opacity(0.9))
-          .lineSpacing(4)
-        Text(discovery.notice)
           .font(.manrope(16, relativeTo: .body))
-          .foregroundStyle(ink.opacity(0.85))
+          .foregroundStyle(ink.opacity(0.9))
           .lineSpacing(5)
       }
       .fixedSize(horizontal: false, vertical: true)
@@ -277,16 +264,16 @@ struct TodayView: View {
         Capsule().fill(discovery.dosha.color.opacity(0.8)).frame(width: 2)
       }
       Button { learningDosha = discovery.dosha } label: {
-        Label("Learn more", systemImage: "arrow.right")
-          .labelStyle(TrailingIconLabelStyle())
-          .font(.fraunces(16, .italic, relativeTo: .callout))
-          .foregroundStyle(discovery.dosha.deepColor)
+        Text("Learn more")
+          .linkStyle(discovery.dosha.deepColor, size: 15)
           .contentShape(.rect)
       }
       .buttonStyle(.plain)
       .tapTarget()
       .accessibilityLabel("Learn more about \(discovery.dosha.name)")
       .padding(.top, 2)
+      // In line with the words above it, inside the thread.
+      .padding(.leading, 14)
     }
     .transition(.opacity.combined(with: .offset(y: -4)))
   }
@@ -499,15 +486,7 @@ struct EnergyCheckIn: View {
           // Styled like "Today's discovery": a quiet italic with a dotted underline.
           Button(action: onReflect) {
             Text("Reflect")
-              .font(.fraunces(16, .italic, relativeTo: .callout))
-              .foregroundStyle(ink.opacity(0.75))
-              .overlay(alignment: .bottom) {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .foregroundStyle(ink.opacity(0.4))
-              }
+              .linkStyle(ink.opacity(0.75), size: 16)
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
@@ -856,7 +835,7 @@ struct SkyFloor: View {
 enum TodayType {
   static let phase = Font.fraunces(30, .regular, relativeTo: .title)
   static let invitation = Font.fraunces(25, .regular, relativeTo: .title2)
-  static let detail = Font.manrope(14, .medium, relativeTo: .subheadline)
+  static let detail = Font.manrope(15, .medium, relativeTo: .subheadline)
   /// The check-in's question, in the serif voice so it reads as an invitation of its own.
   static let question = Font.fraunces(21, .regular, relativeTo: .title3)
 }
@@ -895,41 +874,28 @@ struct DailyDiscovery {
     return doshas[day % doshas.count]
   }
 
-  private var idea: (concept: String, notice: String) {
+  /// Today's nugget: one specific thing Āyurveda holds about the dosha.
+  var concept: String {
     let ideas = Self.ideas(for: dosha)
     return ideas[(day / 3) % ideas.count]
   }
 
-  /// The small idea: "Vata is associated with movement and change."
-  var concept: String { idea.concept }
-  /// Something to notice in your own day.
-  var notice: String { idea.notice }
-
-  private static func ideas(for dosha: Dosha) -> [(concept: String, notice: String)] {
+  private static func ideas(for dosha: Dosha) -> [String] {
     switch dosha {
     case .vata: [
-      ("Vata is associated with movement and change.",
-       "Notice what feels in motion today—your thoughts, plans, energy or surroundings."),
-      ("Vata is often described as light and airy.",
-       "You might notice moments today that feel quick, open or easily scattered."),
-      ("Vata is traditionally linked with creativity.",
-       "Notice where new ideas arrive today, and what helps you catch them."),
+      "Āyurveda holds that Vata moves everything in the body, from breath and heartbeat to the flow of thought. When Vata is steady, the other doshas are said to follow.",
+      "Vata's hours, roughly 2 to 6 in the afternoon and before dawn, are traditionally thought best for creative and reflective work.",
+      "Āyurveda describes five forms of Vata, each moving a different way: prana is the one drawn in with every breath.",
     ]
     case .pitta: [
-      ("Pitta is associated with warmth and transformation.",
-       "Notice where you feel focused or driven today, and where things begin to heat up."),
-      ("Pitta is often described as sharp and clear.",
-       "You might notice moments of clarity today, or a sense of urgency."),
-      ("Pitta is traditionally linked with digestion, of food and of ideas.",
-       "Notice how you take things in today, and what you make of them."),
+      "Āyurveda calls the digestive fire agni, and sees it as Pitta at work: turning food into energy and experience into understanding.",
+      "Pitta peaks around midday, which is why Āyurveda traditionally makes lunch the largest meal of the day.",
+      "Pitta is linked with the eyes. In Āyurveda, seeing clearly, in sight and in judgement, is one of Pitta's gifts.",
     ]
     case .kapha: [
-      ("Kapha is associated with steadiness and structure.",
-       "Notice what feels grounded today—your routines, relationships or surroundings."),
-      ("Kapha is often described as calm and slow.",
-       "You might notice moments today when you want to pause, rest or stay put."),
-      ("Kapha is traditionally linked with care and nourishment.",
-       "Notice what feels nourishing today, and who or what you hold close."),
+      "Āyurveda calls Kapha the body's glue: it holds tissues together, cushions the joints and keeps everything moist.",
+      "Kapha's morning hours, roughly 6 to 10, feel slow and heavy, which is why Āyurveda suggests rising before 6 to start the day lighter.",
+      "Āyurveda links Kapha with ojas, the essence said to sustain immunity, steadiness and contentment.",
     ]
     }
   }

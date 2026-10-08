@@ -85,10 +85,6 @@ struct DoshaDetailView: View {
       }
 
       plainChapter(DoshaChapter.qualities.title) {
-        Text("How \(dosha.name) feels, described as you might describe the weather. Similar qualities strengthen it; opposites soften it.")
-          .font(.manrope(15, relativeTo: .subheadline))
-          .foregroundStyle(Palette.softInk)
-          .lineSpacing(4)
         FlowLayout(spacing: 8) {
           ForEach(profile.qualities, id: \.self) { quality in
             QualityChip(quality: quality, dosha: dosha)
@@ -121,10 +117,8 @@ struct DoshaDetailView: View {
                   dismiss()
                   openClock()
                 } label: {
-                  Label("View the Āyurvedic clock", systemImage: "arrow.right")
-                    .labelStyle(TrailingIconLabelStyle())
-                    .font(.manrope(16, .medium, relativeTo: .callout))
-                    .foregroundStyle(dosha.deepColor)
+                  Text("View the Āyurvedic clock")
+                    .linkStyle(dosha.deepColor, size: 15)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -176,10 +170,8 @@ struct DoshaDetailView: View {
                 Button {
                   withAnimation(.easeInOut(duration: 0.5)) { showsPractices = true }
                 } label: {
-                  Label("Explore \(profile.balancing) practices", systemImage: "arrow.right")
-                    .labelStyle(TrailingIconLabelStyle())
-                    .font(.manrope(15, .medium, relativeTo: .subheadline))
-                    .foregroundStyle(dosha.deepColor)
+                  Text("Explore \(profile.balancing) practices")
+                    .linkStyle(dosha.deepColor, size: 15)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -293,7 +285,7 @@ struct DoshaDetailView: View {
     FlowLayout(spacing: 8) {
       ForEach(items, id: \.self) { item in
         Text(item)
-          .font(.manrope(14, .semibold, relativeTo: .subheadline))
+          .font(.manrope(15, .semibold, relativeTo: .subheadline))
           .foregroundStyle(dosha.deepColor)
           .padding(.horizontal, 14)
           .padding(.vertical, 8)

@@ -170,7 +170,7 @@ struct EvaluationView: View {
           .font(.fraunces(16, .medium, relativeTo: .headline))
           .foregroundStyle(Palette.sandDeep)
         Text(option.detail)
-          .font(.manrope(14, relativeTo: .subheadline))
+          .font(.manrope(15, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink.opacity(0.8))
           .lineSpacing(2)
           .fixedSize(horizontal: false, vertical: true)

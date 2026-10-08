@@ -916,15 +916,7 @@ struct ReflectionView: View {
 
   private func dottedText(_ text: String) -> some View {
     Text(text)
-      .font(.fraunces(14, .italic, relativeTo: .footnote))
-      .foregroundStyle(Palette.ink.opacity(0.75))
-      .overlay(alignment: .bottom) {
-        Line()
-          .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-          .frame(height: 1)
-          .offset(y: 3)
-          .foregroundStyle(Palette.ink.opacity(0.35))
-      }
+      .linkStyle(Palette.ink.opacity(0.75), size: 15)
       .contentShape(.rect)
   }
 
@@ -1215,15 +1207,7 @@ struct ReflectionView: View {
           if isOpen {
             Button { onRevisit(note) } label: {
               Text("Edit")
-                .font(.fraunces(14, .italic, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink.opacity(0.6))
-                .overlay(alignment: .bottom) {
-                  Line()
-                    .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                    .frame(height: 1)
-                    .offset(y: 3)
-                    .foregroundStyle(Palette.ink.opacity(0.35))
-                }
+                .linkStyle(Palette.ink.opacity(0.6), size: 15)
                 .padding(.leading, 12)
                 .contentShape(.rect)
             }
@@ -1255,12 +1239,15 @@ struct ReflectionView: View {
           VStack(alignment: .leading, spacing: 20) {
           // A look back over the time in view, changing with the level.
           // What you've noticed: the summary and its patterns, held in one soft wash.
-          VStack(alignment: .leading, spacing: 14) {
-            levelSummary
+          // On Day, Noticing waits until something's been kept today; every other view keeps it.
+          if !(zoom == .days && visibleInsights.isEmpty && store.todayNotes.isEmpty) {
+            VStack(alignment: .leading, spacing: 14) {
+              levelSummary
+            }
+            .id(zoom)
+            .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
+            reflectionDivider
           }
-          .id(zoom)
-          .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
-          reflectionDivider
           Group {
             switch zoom {
             case .days: dayPage
@@ -1378,7 +1365,7 @@ struct ReflectionView: View {
   private func levelHeading(_ lead: String, _ detail: String? = nil) -> some View {
     (Text(lead).foregroundStyle(Palette.ink.opacity(0.6))
       + Text(detail.map { "  ·  \($0)" } ?? "").foregroundStyle(Palette.softInk.opacity(0.75)))
-      .font(.manrope(13, .medium, relativeTo: .footnote))
+      .font(.manrope(15, .medium, relativeTo: .footnote))
       .tracking(0.3)
   }
 
@@ -1472,15 +1459,7 @@ struct ReflectionView: View {
               .frame(width: 9, height: 9)
               .frame(width: 16, height: 16)
             Text("Add a reflection")
-              .font(.fraunces(17, .italic, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.6))
-              .overlay(alignment: .bottom) {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .foregroundStyle(Palette.ink.opacity(0.35))
-              }
+              .linkStyle(Palette.ink.opacity(0.6), size: 16)
           }
           .padding(.bottom, 4)
           .contentShape(.rect)
@@ -1589,7 +1568,7 @@ struct ReflectionView: View {
             (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.7))
               + Text(energy.rawValue).foregroundStyle(energy.textColor)
               )
-              .font(.manrope(14, .medium, relativeTo: .footnote))
+              .font(.manrope(15, .medium, relativeTo: .footnote))
           }
           if let note = moment.note {
             Text(note.text)
@@ -1623,7 +1602,7 @@ struct ReflectionView: View {
         (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.6))
           + Text(entry.energy.rawValue).foregroundStyle(entry.energy.textColor)
           + Text(showsTime ? "  ·  \(entry.date.formatted(date: .omitted, time: .shortened))" : "").foregroundStyle(Palette.softInk.opacity(0.7)))
-          .font(.manrope(13, .medium, relativeTo: .footnote))
+          .font(.manrope(15, .medium, relativeTo: .footnote))
         Spacer(minLength: 0)
       }
       .contentShape(.rect)
@@ -1943,7 +1922,7 @@ struct ReflectionView: View {
       HStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
           Text(month.formatted(.dateTime.month(.wide)))
-            .font(.manrope(13, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
+            .font(.manrope(12, calendar.isDate(month, equalTo: .now, toGranularity: .month) ? .semibold : .regular, relativeTo: .caption))
             .foregroundStyle(Palette.ink.opacity(calendar.isDate(month, equalTo: .now, toGranularity: .month) ? 0.8 : 0.55))
             .frame(maxWidth: .infinity)
         }
@@ -2215,7 +2194,7 @@ extension ReflectionView {
       Spacer()
       if let note {
         Text(note)
-          .font(.manrope(13, relativeTo: .footnote))
+          .font(.manrope(15, relativeTo: .footnote))
           .foregroundStyle(Palette.softInk)
       }
       trailing()
@@ -2357,15 +2336,7 @@ extension ReflectionView {
             Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 8, height: 1)
               .padding(.trailing, 12)
             Text("Add a reflection")
-              .font(.fraunces(16, .italic, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.75))
-              .overlay(alignment: .bottom) {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .foregroundStyle(Palette.ink.opacity(0.35))
-              }
+              .linkStyle(Palette.ink.opacity(0.75), size: 16)
           }
           .contentShape(.rect)
         }
@@ -2671,7 +2642,7 @@ extension ReflectionView {
               Button { onMonth(month) } label: {
                 // Each month in the colour of its season's dosha, as the seasons are in the year.
                 Text(month.formatted(.dateTime.month(.wide)))
-                  .font(.manrope(13, isChosen ? .semibold : .regular, relativeTo: .caption))
+                  .font(.manrope(12, isChosen ? .semibold : .regular, relativeTo: .caption))
                   .foregroundStyle(Season.at(month).dosha.softInk)
                   .frame(maxWidth: .infinity)
                   .padding(.vertical, 6)

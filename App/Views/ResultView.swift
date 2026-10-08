@@ -88,9 +88,7 @@ struct ResultView: View {
       Eyebrow("Your rhythms")
         // The words sit close beneath their title, as under "Your blend".
         .padding(.bottom, -8)
-      Text(constitution.dominant.count > 1
-           ? "How your doshas relate to the time of day and the seasons, and how each meets you."
-           : "How your dosha relates to the time of day and the seasons, and how each meets you.")
+      Text("How this hour and season meet you.")
         .font(.manrope(16, relativeTo: .body))
         .foregroundStyle(Palette.ink.opacity(0.85))
         .lineSpacing(5)
@@ -187,9 +185,7 @@ struct ResultView: View {
   private func onwardLink(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(title)
-        .font(.manrope(16, .bold, relativeTo: .callout))
-        .foregroundStyle(Palette.accent)
-        .dottedUnderline(Palette.accent.opacity(0.45))
+        .linkStyle(Palette.accent)
         .contentShape(.rect)
     }
     .buttonStyle(.plain)

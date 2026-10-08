@@ -82,7 +82,7 @@ private struct DoshaRow: View {
               .foregroundStyle(Palette.accent.opacity(0.4))
           }
         Text("\(dosha.elements) · \(dosha.tagline)")
-          .font(.manrope(13, relativeTo: .footnote))
+          .font(.manrope(15, relativeTo: .footnote))
           .foregroundStyle(Palette.softInk)
       }
       Spacer(minLength: 0)

@@ -296,10 +296,8 @@ struct ClockOverlay: View {
           case .season(let season): season.dosha
           }
           Button { onLearnDosha(dosha) } label: {
-            Label("Learn more about \(dosha.name)", systemImage: "arrow.right")
-              .labelStyle(TrailingIconLabelStyle())
-              .font(.fraunces(17, .italic, relativeTo: .callout))
-              .foregroundStyle(dosha.deepColor)
+            Text("Learn more about \(dosha.name)")
+              .linkStyle(dosha.deepColor, size: 15)
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
@@ -389,15 +387,7 @@ struct ClockOverlay: View {
               }
             }
             Text("How this \(when == "this season" ? "season" : "time of day") impacts your dosha")
-              .font(.fraunces(isInline ? 16 : 15, .italic, relativeTo: .callout))
-              .foregroundStyle(ink.opacity(0.75))
-              .overlay(alignment: .bottom) {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .foregroundStyle(ink.opacity(0.4))
-              }
+              .linkStyle(ink.opacity(0.75), size: 15)
             if !isInline {
               Image(systemName: isShowingPersonal ? "chevron.up" : "chevron.down")
                 .font(.system(size: 10, weight: .medium))
@@ -1040,7 +1030,7 @@ struct RhythmArc: View {
         }
         // Now in words, just inside the arc beside the bloom.
         label
-          .font(.manrope(14, .medium, relativeTo: .footnote))
+          .font(.manrope(15, .medium, relativeTo: .footnote))
           .foregroundStyle(ink.opacity(0.85))
           .fixedSize()
           .position(x: center.x + radius * 0.36 * cos(nowAngle.radians),

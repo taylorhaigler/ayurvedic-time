@@ -21,12 +21,12 @@ struct RitualRow: View {
             .foregroundStyle(Palette.ink)
           if let sanskrit = ritual.sanskrit {
             Text(sanskrit)
-              .font(.manrope(14, relativeTo: .subheadline))
+              .font(.manrope(15, relativeTo: .subheadline))
               .foregroundStyle(dosha.deepColor)
           }
         }
         Text(ritual.detail)
-          .font(.manrope(14, relativeTo: .subheadline))
+          .font(.manrope(15, relativeTo: .subheadline))
           .foregroundStyle(Palette.softInk)
           .lineSpacing(2)
           .fixedSize(horizontal: false, vertical: true)

@@ -32,7 +32,7 @@ struct HomeView: View {
             DoshaGlyph()
             Text("What is a dosha?")
           }
-          .font(.manrope(14, .semibold, relativeTo: .subheadline))
+          .font(.manrope(15, .semibold, relativeTo: .subheadline))
           .foregroundStyle(Palette.accent)
           // A dotted line, like every quiet link in the app, rather than a chip.
           .overlay(alignment: .bottom) {
@@ -105,13 +105,13 @@ struct HomeView: View {
               .font(.fraunces(17, .italic, relativeTo: .headline))
               .foregroundStyle(Palette.ink)
             Text("Resume question \(saved.index + 1) of \(QuizQuestion.evaluation.count)")
-              .font(.manrope(13, relativeTo: .footnote))
+              .font(.manrope(15, relativeTo: .footnote))
               .foregroundStyle(Palette.softInk)
             // Clears the saved progress but stays here, so Begin can be pressed when ready.
             Button("Start over") {
               withAnimation(.smooth) { store.clear() }
             }
-              .font(.manrope(14, .semibold, relativeTo: .subheadline))
+              .font(.manrope(15, .semibold, relativeTo: .subheadline))
               .foregroundStyle(Palette.accent)
               .padding(.top, 6)
           }

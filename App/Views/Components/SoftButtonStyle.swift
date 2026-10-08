@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The quiet button: italic serif with a soft arrow, like every link in the app. The prominent style
+/// The quiet button: sans words on a dotted line, like every link in the app. The prominent style
 /// keeps a gold fill for the one big moment, revealing a dosha.
 struct SoftButtonStyle: ButtonStyle {
   var prominent = false
@@ -10,14 +10,9 @@ struct SoftButtonStyle: ButtonStyle {
     if prominent {
       filled(configuration)
     } else {
-      HStack(spacing: 8) {
-        configuration.label
-        Image(systemName: "arrow.right")
-          .font(.system(size: 14, weight: .light))
-      }
-      .font(.fraunces(20, .italic, relativeTo: .title3))
-      .foregroundStyle(Palette.accent)
-      .padding(.vertical, 10)
+      configuration.label
+        .linkStyle(Palette.accent, size: 17)
+        .padding(.vertical, 10)
       .contentShape(.rect)
       .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
       .animation(.snappy, value: configuration.isPressed)
@@ -91,6 +86,13 @@ extension View {
 }
 
 extension View {
+  /// The app's one link style: plain sans words on a fine dotted line, wherever something can be opened.
+  func linkStyle(_ color: Color, size: CGFloat = 16) -> some View {
+    font(.manrope(size, .medium, relativeTo: size > 16 ? .body : .callout))
+      .foregroundStyle(color)
+      .dottedUnderline(color.opacity(0.45))
+  }
+
   /// The app's quiet link mark: a fine dotted line just beneath the words.
   func dottedUnderline(_ color: Color) -> some View {
     overlay(alignment: .bottom) {

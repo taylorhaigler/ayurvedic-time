@@ -96,7 +96,7 @@ struct WelcomeView: View {
           Spacer(minLength: 24)
           // The quiet instruction for moving on.
           Text("Tap to continue")
-            .font(.manrope(14, relativeTo: .footnote))
+            .font(.manrope(15, relativeTo: .footnote))
             .foregroundStyle(ink.opacity(0.85))
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
@@ -174,7 +174,7 @@ struct WelcomeView: View {
     var start = AttributedString("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a ")
     start.font = .manrope(17, relativeTo: .body)
     var word = AttributedString("dosha")
-    word.font = .fraunces(18, .italic, relativeTo: .body)
+    word.font = .manrope(17, .medium, relativeTo: .body)
     word.link = URL(string: "svara://what-is-a-dosha")
     word.underlineStyle = Text.LineStyle(pattern: .dot, color: ink.opacity(0.5))
     var end = AttributedString(".\n\nDiscover yours, then notice how the changing rhythms of time meet you.")
@@ -232,7 +232,7 @@ struct WelcomeView: View {
             .font(.fraunces(20, .italic, relativeTo: .title3))
             .foregroundStyle(Palette.accent)
           Text(detail)
-            .font(.manrope(14, relativeTo: .subheadline))
+            .font(.manrope(15, relativeTo: .subheadline))
             .foregroundStyle(ink.opacity(0.85))
         }
         Spacer(minLength: 8)

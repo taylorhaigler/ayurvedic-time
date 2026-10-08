@@ -194,7 +194,7 @@ struct LearnOverlay: View {
             Eyebrow(topic.eyebrow)
             Text(topic.title)
               .font(.fraunces(26, relativeTo: .title2))
-              .headlineInk()
+              .foregroundStyle(topic.dosha.softInk)
             Text(topic.qualities)
               .font(.fraunces(18, .italic, relativeTo: .body))
               .foregroundStyle(topic.dosha.softInk)
@@ -219,10 +219,8 @@ struct LearnOverlay: View {
 
         // Understand: the way deeper, only when asked for.
         Button(action: onOpenClock) {
-          Label(topic.exploreTitle, systemImage: "arrow.right")
-            .labelStyle(TrailingIconLabelStyle())
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(topic.dosha.deepColor)
+          Text(topic.exploreTitle)
+            .linkStyle(topic.dosha.deepColor, size: 15)
             .frame(minHeight: 36)
             .contentShape(.rect)
         }

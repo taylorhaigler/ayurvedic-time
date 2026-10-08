@@ -23,7 +23,7 @@ struct DoshaSummaryCard: View {
             .font(.fraunces(22, .medium, relativeTo: .title3))
             .foregroundStyle(Palette.accent)
           Text(dosha.elements)
-            .font(.manrope(13, relativeTo: .footnote))
+            .font(.manrope(15, relativeTo: .footnote))
             .foregroundStyle(Palette.softInk)
         }
         .accessibilityElement(children: .combine)
@@ -49,7 +49,7 @@ struct DoshaSummaryCard: View {
               SpringKeyframe(0, duration: 0.5, spring: .bouncy)
             }
         }
-        .font(.manrope(14, .bold, relativeTo: .subheadline))
+        .font(.manrope(15, .bold, relativeTo: .subheadline))
         .foregroundStyle(dosha.deepColor)
         .frame(minHeight: 44)
         .contentShape(.rect)

@@ -25,15 +25,7 @@ struct DailyQuestionLink: View {
         LotusProgress(ink: ink)
         HStack(spacing: 10) {
           Text(title)
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.8))
-            .overlay(alignment: .bottom) {
-              Line()
-                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                .frame(height: 1)
-                .offset(y: 3)
-                .foregroundStyle(ink.opacity(0.4))
-            }
+            .linkStyle(ink.opacity(0.8), size: 16)
           Text("\(answered) of \(total)")
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.85))
@@ -178,8 +170,8 @@ struct DailyQuestionOverlay: View {
         .tapTarget()
         Spacer()
         Button(action: onFullEvaluation) {
-          Label("Full evaluation", systemImage: "arrow.right")
-            .labelStyle(TrailingIconLabelStyle())
+          Text("Full evaluation")
+            .linkStyle(ink.opacity(0.85), size: 15)
         }
         .tapTarget()
       }
@@ -240,10 +232,8 @@ struct DailyQuestionOverlay: View {
       if !evaluation.isComplete && answered >= 5 { lean }
       if evaluation.isComplete {
         Button { justAnswered = false } label: {
-          Label("See what's next", systemImage: "arrow.right").labelStyle(TrailingIconLabelStyle())
+          Text("See what's next").linkStyle(ink.opacity(0.8), size: 15)
         }
-        .font(TodayType.detail)
-        .foregroundStyle(ink.opacity(0.8))
         .buttonStyle(.plain)
         .tapTarget()
       }
@@ -264,10 +254,8 @@ struct DailyQuestionOverlay: View {
         Button {
           withAnimation(.easeInOut(duration: 0.5)) { daily.unskipToday() }
         } label: {
-          Label("Ask me today after all", systemImage: "arrow.right")
-            .labelStyle(TrailingIconLabelStyle())
-            .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.8))
+          Text("Ask me today after all")
+            .linkStyle(ink.opacity(0.8), size: 15)
         }
         .buttonStyle(.plain)
         .tapTarget()
@@ -280,26 +268,18 @@ struct DailyQuestionOverlay: View {
   /// Keep going one question at a time, or open the whole evaluation.
   private var continueRow: some View {
     HStack(spacing: 16) {
-      // A quiet pill, so the choice to continue never feels like a push.
       Button {
         keepGoing = true
         justAnswered = false
       } label: {
-        Label("Next question", systemImage: "arrow.right")
-          .labelStyle(TrailingIconLabelStyle())
-          .font(TodayType.detail)
-          .foregroundStyle(ink.opacity(0.85))
-          .padding(.horizontal, 16)
-          .padding(.vertical, 10)
-          .background(Palette.sand.opacity(0.45), in: .capsule)
+        Text("Next question")
+          .linkStyle(ink.opacity(0.85), size: 15)
       }
       .buttonStyle(.plain)
       .tapTarget()
       Button(action: onFullEvaluation) {
-        Label("Full evaluation", systemImage: "arrow.right")
-          .labelStyle(TrailingIconLabelStyle())
-          .font(TodayType.detail)
-          .foregroundStyle(ink.opacity(0.75))
+        Text("Full evaluation")
+          .linkStyle(ink.opacity(0.75), size: 15)
       }
       .buttonStyle(.plain)
       .tapTarget()
