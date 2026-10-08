@@ -60,7 +60,7 @@ struct WelcomeView: View {
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 16) {
-        Eyebrow(eyebrow)
+        if let eyebrow { Eyebrow(eyebrow) }
         headline
           .font(.fraunces(32, relativeTo: .title))
           .headlineInk()
@@ -133,12 +133,9 @@ struct WelcomeView: View {
 
   // MARK: Words
 
-  private var eyebrow: String {
-    switch page {
-    case 0: "Welcome to Svara"
-    case 1: "Rhythms"
-    default: "And you"
-    }
+  /// Only the first page carries a small title; the others let the headline speak.
+  private var eyebrow: String? {
+    page == 0 ? "Welcome to Svara" : nil
   }
 
   /// A dosha's name in its own colour, as it appears across the app.
@@ -159,10 +156,10 @@ struct WelcomeView: View {
     case 0:
       Text("Āyurveda pays attention to the qualities of the day and the seasons—such as light and dark, warmth and coolness, movement and stillness.")
     case 1:
-      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons. Svara helps you explore these rhythms and notice how they shape your experience of the day.")
+      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
       Text("Āyurveda describes three doshas—") + name(.vata) + Text(", ") + name(.pitta) + Text(" and ") + name(.kapha)
-        + Text("—as qualities that come together uniquely in each person. Discover yours, then use it as a lens to notice how you experience the changing rhythms of your day.")
+        + Text("—as qualities that come together uniquely in each person.\nDiscover yours, then use it as a lens to notice how you experience the changing rhythms of your day.")
     }
   }
 
