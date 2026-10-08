@@ -78,7 +78,13 @@ struct ResultView: View {
 
   /// The bridge from a result to a day: what the rhythms are, and the clear ways onward.
   private var meaning: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
+    let season = Season(rawValue: settings.seasonOverride) ?? .at()
+    let hour = settings.phaseOverride >= 0 ? phase.representativeHour
+      : Double(Calendar.current.component(.hour, from: .now)) + Double(Calendar.current.component(.minute, from: .now)) / 60
+    let own = constitution.dominant.first ?? .vata
+    let now = Dosha.at(hour: hour)
+    return VStack(alignment: .leading, spacing: 18) {
       Eyebrow("Your rhythms")
       Text(constitution.dominant.count > 1
            ? "How your doshas relate to the time of day and the seasons, and how each meets you."
@@ -87,17 +93,58 @@ struct ResultView: View {
         .foregroundStyle(Palette.ink.opacity(0.85))
         .lineSpacing(5)
         .fixedSize(horizontal: false, vertical: true)
+      // This hour and this season, told as their pop-ups on Today tell them, then how each meets you.
+      VStack(alignment: .leading, spacing: 22) {
+        rhythm(.time(phase, now), meeting: LearnTopic.briefMeeting(now, with: own))
+        rhythm(.season(season), meeting: LearnTopic.seasonMeeting(season.dosha, with: own))
+      }
+      .padding(.top, 6)
       // The ways onward, set apart from the words above them.
-      VStack(alignment: .leading, spacing: 16) {
+      HStack(spacing: 10) {
         onwardLink("Explore your day") { openToday?() }
           .accessibilityHint("Goes to Today")
+        Text("·")
+          .font(.manrope(16, .bold, relativeTo: .callout))
+          .foregroundStyle(Palette.accent.opacity(0.5))
+          .accessibilityHidden(true)
         onwardLink(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha") {
           isExploringDoshas = true
         }
         .accessibilityHint("Opens the full page for your dosha")
       }
+      .lineLimit(1)
+      .minimumScaleFactor(0.85)
       .padding(.top, 14)
     }
+  }
+
+  /// One rhythm on a fine line in its dosha's colour: its name, its qualities, why, and how it meets you.
+  private func rhythm(_ topic: LearnTopic, meeting: String) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(topic.title)
+        .font(.fraunces(21, relativeTo: .title3))
+        .headlineInk()
+      Text(topic.qualities)
+        .font(.fraunces(16, .italic, relativeTo: .callout))
+        .foregroundStyle(topic.dosha.softInk)
+      Text(topic.explanation)
+        .font(.manrope(15, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink.opacity(0.85))
+        .lineSpacing(4)
+        .padding(.top, 4)
+      Text(meeting)
+        .font(.manrope(15, relativeTo: .subheadline))
+        .foregroundStyle(Palette.softInk)
+        .lineSpacing(4)
+        .padding(.top, 4)
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(.leading, 14)
+    .overlay(alignment: .leading) {
+      Capsule().fill(topic.dosha.color.opacity(0.8)).frame(width: 2)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
   }
 
   private var revealed: some View {
@@ -137,7 +184,7 @@ struct ResultView: View {
   private func onwardLink(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(title)
-        .font(.manrope(17, .medium, relativeTo: .body))
+        .font(.manrope(16, .medium, relativeTo: .callout))
         .foregroundStyle(Palette.accent)
         .dottedUnderline(Palette.accent.opacity(0.45))
         .contentShape(.rect)
