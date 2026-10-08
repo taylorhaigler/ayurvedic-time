@@ -2462,11 +2462,7 @@ extension ReflectionView {
           scrollTarget = Self.threadID(month)
         }
         reflectionDivider
-        if notes.isEmpty {
-          Text("Words you keep this season will gather here.")
-            .font(.fraunces(15, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.softInk)
-        } else {
+        if !notes.isEmpty {
           // Each month a title, its weeks the stops along the thread.
           sectionedThread(notes,
             section: { calendar.dateInterval(of: .month, for: $0)?.start ?? $0 },
@@ -2528,11 +2524,7 @@ extension ReflectionView {
           .padding(.leading, 34)
         }
         reflectionDivider
-        if notes.isEmpty {
-          Text("Words you keep this year will gather here.")
-            .font(.fraunces(15, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.softInk)
-        } else {
+        if !notes.isEmpty {
           // Each season a title, its months the stops, a few words from each.
           sectionedThread(notes,
             section: { Self.seasonMonths(of: $0).first ?? $0 },

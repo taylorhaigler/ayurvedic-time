@@ -178,7 +178,7 @@ struct DoshaDetailView: View {
                 } label: {
                   Label("Explore \(profile.balancing) practices", systemImage: "arrow.right")
                     .labelStyle(TrailingIconLabelStyle())
-                    .font(.manrope(16, .medium, relativeTo: .callout))
+                    .font(.manrope(15, .medium, relativeTo: .subheadline))
                     .foregroundStyle(dosha.deepColor)
                     .contentShape(.rect)
                 }
@@ -244,7 +244,7 @@ struct DoshaDetailView: View {
             .frame(width: 9, height: 9)
             .frame(width: 16)
         Text(title)
-          .font(.manrope(17, isOpen ? .semibold : .medium, relativeTo: .body))
+          .font(.manrope(15, isOpen ? .semibold : .medium, relativeTo: .subheadline))
           .foregroundStyle(Palette.accent)
           .overlay(alignment: .bottom) {
             if !isOpen {
