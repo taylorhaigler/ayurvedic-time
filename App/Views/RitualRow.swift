@@ -17,11 +17,11 @@ struct RitualRow: View {
       VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
           Text(ritual.name)
-            .font(.fraunces(17, .medium, relativeTo: .headline))
+            .font(.manrope(16, .semibold, relativeTo: .headline))
             .foregroundStyle(Palette.ink)
           if let sanskrit = ritual.sanskrit {
             Text(sanskrit)
-              .font(.fraunces(15, .italic, relativeTo: .subheadline))
+              .font(.manrope(14, relativeTo: .subheadline))
               .foregroundStyle(dosha.deepColor)
           }
         }

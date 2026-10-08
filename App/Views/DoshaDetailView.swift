@@ -61,9 +61,7 @@ struct DoshaDetailView: View {
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
         VStack(alignment: .leading, spacing: 10) {
-          Text("Its gifts")
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.accent)
+          Eyebrow("Its gifts")
           FlowLayout(spacing: 8) {
             ForEach(profile.gifts, id: \.self) { gift in
               QualityChip(quality: gift, dosha: dosha)
@@ -104,7 +102,7 @@ struct DoshaDetailView: View {
                 } label: {
                   Label("View the Āyurvedic clock", systemImage: "arrow.right")
                     .labelStyle(TrailingIconLabelStyle())
-                    .font(.fraunces(17, .italic, relativeTo: .callout))
+                    .font(.manrope(16, .medium, relativeTo: .callout))
                     .foregroundStyle(dosha.deepColor)
                     .contentShape(.rect)
                 }
@@ -130,17 +128,26 @@ struct DoshaDetailView: View {
           unfolding("Explore what feels \(profile.balancing)") {
             VStack(alignment: .leading, spacing: 18) {
               Text(profile.balanceIntro)
-                .font(.fraunces(18, .italic, relativeTo: .title3))
+                .font(.manrope(16, relativeTo: .body))
                 .foregroundStyle(Palette.ink.opacity(0.85))
+                .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
               .padding(18)
               .frame(maxWidth: .infinity, alignment: .leading)
               .background(dosha.tint(0.1), in: .rect(cornerRadius: 20, style: .continuous))
 
               if showsPractices {
-                VStack(alignment: .leading, spacing: 18) {
-                  ForEach(profile.rituals) { ritual in
-                    RitualRow(ritual: ritual, dosha: dosha)
+                VStack(alignment: .leading, spacing: 22) {
+                  ForEach(Ritual.Moment.allCases, id: \.self) { moment in
+                    let kept = profile.rituals.filter { $0.moment == moment }
+                    if !kept.isEmpty {
+                      VStack(alignment: .leading, spacing: 14) {
+                        Eyebrow(moment.title, color: dosha.deepColor)
+                        ForEach(kept) { ritual in
+                          RitualRow(ritual: ritual, dosha: dosha)
+                        }
+                      }
+                    }
                   }
                 }
                 .transition(.opacity.combined(with: .offset(y: -6)))
@@ -150,7 +157,7 @@ struct DoshaDetailView: View {
                 } label: {
                   Label("Explore \(profile.balancing) practices", systemImage: "arrow.right")
                     .labelStyle(TrailingIconLabelStyle())
-                    .font(.fraunces(17, .italic, relativeTo: .callout))
+                    .font(.manrope(16, .medium, relativeTo: .callout))
                     .foregroundStyle(dosha.deepColor)
                     .contentShape(.rect)
                 }
@@ -216,8 +223,7 @@ struct DoshaDetailView: View {
             .frame(width: 9, height: 9)
             .frame(width: 16)
         Text(title)
-          .font(.fraunces(isOpen ? 20 : 18, isOpen ? .medium : .regular, relativeTo: .title3))
-          .italic(!isOpen)
+          .font(.manrope(17, isOpen ? .semibold : .medium, relativeTo: .body))
           .foregroundStyle(Palette.accent)
           .overlay(alignment: .bottom) {
             if !isOpen {

@@ -295,7 +295,7 @@ struct DoshaLotus: View {
         if let label = note.label {
           Text(label)
             .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.accent)
+            .foregroundStyle(selected.deepColor)
         }
         if let text = note.text, !text.isEmpty {
           Text(text)
