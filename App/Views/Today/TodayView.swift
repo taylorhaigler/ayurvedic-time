@@ -61,11 +61,9 @@ struct TodayView: View {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
                 .padding(.bottom, 12)
-              // Beneath it, one line for this person: how the hour meets their dosha, or, once
-              // they've said how they feel, what might help right now.
+              // Beneath it, the same hour in this person's own terms.
               personalLine(constitution)
                 .padding(.bottom, 24)
-                .animation(.easeInOut(duration: 0.5), value: currentFeeling)
               // A quiet second thought beneath the invitation; a tap unfolds it.
               VStack(alignment: .leading, spacing: 12) {
                 discoveryLabel
@@ -74,6 +72,11 @@ struct TodayView: View {
                 }
               }
               .skyObstacle()
+              // Once they've said how they feel: what might help, right now.
+              if let feeling = currentFeeling {
+                feelingSuggestion(feeling)
+                  .padding(.top, 22)
+              }
               // The check-in rests at the bottom of the screen, in its own quiet zone.
               Spacer(minLength: 56)
               EnergyCheckIn(phase: phase, season: season, ink: ink, onReflect: onReflect)
@@ -299,39 +302,61 @@ struct TodayView: View {
     return today.energy
   }
 
-  /// One line under the recommendation, in the person's own terms.
+  /// One line under the recommendation, in the person's own terms: their dosha's orbs, then how
+  /// this hour meets them and one thing that may help.
   private func personalLine(_ constitution: Constitution) -> some View {
-    let around = Dosha.at(hour: hour)
-    return Group {
-      if let feeling = currentFeeling {
-        (Text("Feeling \(feeling.rawValue): ").foregroundStyle(feeling.textColor)
-          + Text(Self.response(to: feeling, in: around)).foregroundStyle(ink.opacity(0.85)))
-      } else {
-        Text(Self.meeting(around, constitution: constitution, part: phase.name.lowercased()))
-          .foregroundStyle(ink.opacity(0.8))
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      HStack(spacing: -5) {
+        ForEach(constitution.dominant) { dosha in
+          Circle().fill(dosha.color).frame(width: 12, height: 12).blur(radius: 1.5)
+        }
       }
+      .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+      .accessibilityHidden(true)
+      Text(Self.meeting(Dosha.at(hour: hour), constitution: constitution, part: phase.name.lowercased()))
+        .font(.manrope(16, relativeTo: .body))
+        .foregroundStyle(ink.opacity(0.85))
+        .lineSpacing(5)
+        .fixedSize(horizontal: false, vertical: true)
     }
-    .font(.manrope(16, relativeTo: .body))
-    .lineSpacing(5)
-    .fixedSize(horizontal: false, vertical: true)
-    .id(currentFeeling)
-    .transition(.opacity)
     .skyObstacle()
   }
 
-  /// How this part of the day meets the person's dosha, in one line.
+  /// What may help with the feeling just chosen, on a fine line in its colour.
+  private func feelingSuggestion(_ feeling: Energy) -> some View {
+    (Text("Feeling \(feeling.rawValue): ").foregroundStyle(feeling.textColor)
+      + Text(Self.response(to: feeling, in: Dosha.at(hour: hour))).foregroundStyle(ink.opacity(0.85)))
+      .font(.manrope(16, relativeTo: .body))
+      .lineSpacing(5)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.leading, 14)
+      .overlay(alignment: .leading) {
+        Capsule().fill(feeling.color.opacity(0.8)).frame(width: 2)
+      }
+      .id(feeling)
+      .transition(.opacity)
+      .animation(.easeInOut(duration: 0.5), value: feeling)
+      .skyObstacle()
+  }
+
+  /// How this part of the day meets the person's dosha, and one thing that may help.
   static func meeting(_ around: Dosha, constitution: Constitution, part: String) -> String {
     let own = constitution.dominant.first ?? .vata
     if constitution.dominant.contains(around) {
-      return "As \(constitution.title), you may feel this \(part) more strongly than most."
+      let help = switch around {
+      case .vata: "A warm drink and a steady pace may keep you anchored."
+      case .pitta: "Leave space to cool off between tasks."
+      case .kapha: "Moving early may keep the heaviness from settling in."
+      }
+      return "As \(constitution.title), you may feel this \(part) more strongly than most. \(help)"
     }
     switch (around, own) {
-    case (.vata, .pitta): return "As Pitta, you may find this \(part)'s cool, light air eases your heat."
-    case (.vata, .kapha): return "As Kapha, you may find this \(part)'s lightness lifts you."
-    case (.pitta, .vata): return "As Vata, you may find this \(part)'s warmth steadying."
-    case (.pitta, .kapha): return "As Kapha, you may find this \(part)'s warmth wakes you up."
-    case (.kapha, .vata): return "As Vata, you may find this \(part)'s steadiness grounding."
-    case (.kapha, .pitta): return "As Pitta, you may find this \(part)'s calm softens your fire."
+    case (.vata, .pitta): return "As Pitta, this \(part)'s cool, light air may ease your heat. A good time for ideas over pushing."
+    case (.vata, .kapha): return "As Kapha, this \(part)'s lightness may lift you. Follow the urge to move."
+    case (.pitta, .vata): return "As Vata, this \(part)'s warmth may steady you. A good time to finish what you've started."
+    case (.pitta, .kapha): return "As Kapha, this \(part)'s warmth may wake you up. Use it for the task you've been putting off."
+    case (.kapha, .vata): return "As Vata, this \(part)'s steadiness may ground you. Let a slower rhythm hold you."
+    case (.kapha, .pitta): return "As Pitta, this \(part)'s calm may soften your fire. Let things take the time they take."
     default: return ""
     }
   }
@@ -339,7 +364,7 @@ struct TodayView: View {
   /// What might help, given how the person feels and the hour's dosha.
   static func response(to feeling: Energy, in around: Dosha) -> String {
     switch (feeling, around) {
-    case (.buzzing, .vata): "something warm and slow may help you settle."
+    case (.buzzing, .vata): "a few slow breaths before the next thing may help you settle."
     case (.buzzing, .pitta): "something cooling and unhurried may soften the edge."
     case (.buzzing, .kapha): "let this steady hour help you settle."
     case (.lively, .vata): "put that spark into one thing, rather than many."
