@@ -43,9 +43,6 @@ struct WelcomeView: View {
         Button("Skip") { leave(to: .today) }
           .font(.manrope(16, .medium, relativeTo: .callout))
           .foregroundStyle(ink)
-          .padding(.horizontal, 14)
-          .padding(.vertical, 7)
-          .background(Palette.cream.opacity(0.55), in: .capsule)
           .buttonStyle(.plain)
           .tapTarget()
           .accessibilityHint("Goes to Today")
@@ -87,14 +84,16 @@ struct WelcomeView: View {
       .transition(.opacity)
       .opacity(isLeaving ? 0 : 1)
 
-      Spacer(minLength: 24)
-
       Group {
         if isLast {
+          // The two ways in follow the words closely, so the page reads as one piece.
           choices
             .padding(.horizontal, 28)
+            .padding(.top, 36)
             .transition(.opacity)
+          Spacer(minLength: 24)
         } else {
+          Spacer(minLength: 24)
           // The quiet instruction for moving on.
           Text("Tap to continue")
             .font(.manrope(14, relativeTo: .footnote))
