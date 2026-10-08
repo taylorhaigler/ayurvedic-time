@@ -27,8 +27,8 @@ struct DoshaDetailView: View {
               DoshaGlyph()
               Text("Learn about all three doshas")
                 .font(.manrope(16, .medium, relativeTo: .callout))
-                .foregroundStyle(Palette.ink.opacity(0.8))
-                .dottedUnderline(Palette.ink.opacity(0.4))
+                .foregroundStyle(Palette.accent)
+                .dottedUnderline(Palette.accent.opacity(0.45))
             }
             .contentShape(.rect)
           }

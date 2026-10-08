@@ -93,7 +93,7 @@ struct ResultView: View {
        LearnTopic.meeting(season.dosha, with: own, during: "this season")),
     ]
     let moment = moments[momentPage]
-    return VStack(alignment: .leading, spacing: 14) {
+    return VStack(alignment: .leading, spacing: 18) {
       Eyebrow("What this means")
       Text("Your dosha is your own blend of nature's qualities. It becomes a way to notice how different times, seasons and places meet you.")
         .font(.manrope(16, relativeTo: .body))
@@ -132,6 +132,7 @@ struct ResultView: View {
         .padding(.leading, 14)
         .accessibilityHidden(true)
       }
+      .padding(.top, 4)
       .contentShape(.rect)
       .gesture(
         DragGesture(minimumDistance: 20)
@@ -146,7 +147,8 @@ struct ResultView: View {
         withAnimation { momentPage = 1 - momentPage }
       }
 
-      VStack(alignment: .leading, spacing: 14) {
+      // The ways onward, set apart from the words above them.
+      VStack(alignment: .leading, spacing: 16) {
         onwardLink("Explore your day") { openToday?() }
           .accessibilityHint("Goes to Today")
         onwardLink(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha") {
@@ -154,13 +156,15 @@ struct ResultView: View {
         }
         .accessibilityHint("Opens the full page for your dosha")
       }
+      .padding(.top, 14)
     }
   }
 
   private var revealed: some View {
     ScrollViewReader { proxy in
     ScrollView {
-      VStack(alignment: .leading, spacing: 28) {
+      // One even rhythm between the sections, so each has room of its own.
+      VStack(alignment: .leading, spacing: 44) {
         header
         ConstitutionBreakdown(constitution: constitution)
           .doshaAppearance(entrance, order: 2)
@@ -169,14 +173,13 @@ struct ResultView: View {
           .doshaAppearance(entrance, order: 3)
         // The lotus (DoshaLotus) rests for now; it may return on the dosha's full page.
 
-
         // All three doshas now wait at the foot of each dosha's full page.
         closingLink("Retake evaluation", action: onRetake)
           .frame(maxWidth: .infinity)
-        .padding(.top, 40)
+          .padding(.top, 8)
       }
       .padding(.horizontal, 28)
-      .padding(.bottom, 32)
+      .padding(.bottom, 48)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .background(TodaySky(obstacles: []))
