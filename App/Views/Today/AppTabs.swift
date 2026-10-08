@@ -524,8 +524,6 @@ struct ReflectionView: View {
   @State private var isCompact = false
   /// The pattern whose chosen mark is briefly naming itself ("Feels true" or "Not quite").
   @State private var namedAnswer: String?
-  /// When an answer was last tapped, so the same tap doesn't also open the pattern's days.
-  @State private var answeredAt = Date.distantPast
   /// Patterns just answered "Not quite", lingering a moment before they fade away.
   @State private var settingAside: Set<String> = []
 
@@ -746,50 +744,41 @@ struct ReflectionView: View {
     let answer = patternResponses[insight.id]
     let showsEvidence = openEvidence == insight.id
     let (headline, explanation) = Self.split(text)
-    // The answers live inside the words, so a tap on the words waits a beat and steps aside if it
-    // was really a tap on an answer.
-    let toggle = {
-      Task {
-        try? await Task.sleep(for: .milliseconds(120))
-        guard Date.now.timeIntervalSince(answeredAt) > 0.5 else { return }
-        withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
-      }
+    let toggle = { withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id } }
+    let answers = HStack(spacing: 0) {
+      answerButton(insight, feelsTrue: true, answer: answer)
+      answerButton(insight, feelsTrue: false, answer: answer)
     }
     return VStack(alignment: .leading, spacing: 10) {
-      // A short noticing, large, then its dosha explanation across the full width, the answers
-      // resting at the end of the last line like a soft reply.
+      // A short noticing, large, then its dosha explanation with the answers resting just after it.
       VStack(alignment: .leading, spacing: 8) {
-        Text(explanation == nil ? withAnswers(headline, insight, answer) : AttributedString(headline))
-          .font(.fraunces(22, relativeTo: .title2))
-          .foregroundStyle(Palette.ink.opacity(0.9))
-          .lineSpacing(2)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(.rect)
-          .simultaneousGesture(TapGesture().onEnded { toggle() })
-        if let explanation {
-          Text(withAnswers(explanation, insight, answer))
-            .font(.fraunces(16, relativeTo: .callout))
-            .foregroundStyle(Palette.ink.opacity(0.55))
-            .lineSpacing(3)
+        HStack(alignment: .bottom, spacing: 2) {
+          Text(headline)
+            .font(.fraunces(22, relativeTo: .title2))
+            .foregroundStyle(Palette.ink.opacity(0.9))
+            .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-            .simultaneousGesture(TapGesture().onEnded { toggle() })
+            .onTapGesture(perform: toggle)
+          if explanation == nil { answers }
+        }
+        if let explanation {
+          HStack(alignment: .bottom, spacing: 2) {
+            Text(explanation)
+              .font(.fraunces(16, relativeTo: .callout))
+              .foregroundStyle(Palette.ink.opacity(0.55))
+              .lineSpacing(3)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(.rect)
+              .onTapGesture(perform: toggle)
+            answers
+          }
         }
       }
       .multilineTextAlignment(.leading)
-      .tint(Palette.accent.opacity(0.6))
-      .environment(\.openURL, OpenURLAction { url in
-        answeredAt = .now
-        respond(to: insight, url.host == "feels-right")
-        return .handled
-      })
       .accessibilityHint(showsEvidence ? "Tap the words to hide the reflections behind this" : "Tap the words to show the reflections behind this")
-      .accessibilityActions {
-        Button("Feels right") { respond(to: insight, true) }
-        Button("Not quite") { respond(to: insight, false) }
-      }
 
       if showsEvidence {
         evidenceList(insight)
@@ -799,28 +788,33 @@ struct ReflectionView: View {
     .padding(.bottom, 14)
   }
 
-  /// The words with "✓  ∼" at their end, each a tap away; the chosen one darker, its name showing
-  /// for a moment after the tap.
-  private func withAnswers(_ words: String, _ insight: Insight, _ answer: Bool?) -> AttributedString {
-    var result = AttributedString(words + "\u{2002}\u{2002}")
-    for feelsTrue in [true, false] {
-      var mark = AttributedString(feelsTrue ? "✓" : "∼")
-      mark.font = .system(size: feelsTrue ? 14 : 17, weight: .light)
-      if answer == feelsTrue {
-        mark.foregroundColor = Palette.accent.opacity(0.95)
-      } else {
-        mark.link = URL(string: "svara-answer://\(feelsTrue ? "feels-right" : "not-quite")")
+  /// A quiet ✓ or ∼ beside the pattern; its name shows just beneath for a moment after the tap.
+  private func answerButton(_ insight: Insight, feelsTrue: Bool, answer: Bool?) -> some View {
+    let isChosen = answer == feelsTrue
+    return Button { respond(to: insight, feelsTrue) } label: {
+      Group {
+        if feelsTrue {
+          Image(systemName: "checkmark").font(.system(size: 12, weight: .light))
+        } else {
+          Text("∼").font(.system(size: 16, weight: .light))
+        }
       }
-      result += mark
-      if feelsTrue { result += AttributedString("\u{2002}\u{2002}") }
+      .foregroundStyle(Palette.accent.opacity(isChosen ? 0.9 : 0.45))
+      .frame(width: 24, height: 24)
+      .contentShape(.rect)
+      .overlay(alignment: .bottom) {
+        Text(feelsTrue ? "Feels right" : "Not quite")
+          .font(.manrope(11, relativeTo: .caption2))
+          .foregroundStyle(Palette.softInk)
+          .fixedSize()
+          .offset(y: 16)
+          .opacity(isChosen && namedAnswer == insight.id ? 1 : 0)
+      }
     }
-    if namedAnswer == insight.id, let answer {
-      var name = AttributedString("\u{2002}\u{2002}" + (answer ? "Feels right" : "Not quite"))
-      name.font = .manrope(12, relativeTo: .caption)
-      name.foregroundColor = Palette.softInk
-      result += name
-    }
-    return result
+    .buttonStyle(.plain)
+    .offset(y: 2)
+    .accessibilityLabel(feelsTrue ? "Feels right" : "Not quite")
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 
   /// The pattern as a short headline and, when there is one, its dosha explanation beneath.
@@ -2493,6 +2487,7 @@ extension ReflectionView {
             }
           }
           .frame(height: 20)
+          .padding(.leading, 34)
         }
         reflectionDivider
         if notes.isEmpty {
@@ -2546,8 +2541,12 @@ extension ReflectionView {
                        onStop: @escaping (Date, [ReflectionNote]) -> Void) -> some View {
     // Newest first, kept in order: sections, then their stops.
     var sections: [(Date, [(Date, [ReflectionNote])])] = []
+    // A stop belongs to the section it begins in (a week that starts in September stays there),
+    // unless that section falls outside the time in view.
+    let inView = Set(notes.map { section($0.date) })
     for note in notes {
-      let key = section(note.date), stopKey = stop(note.date)
+      let stopKey = stop(note.date)
+      let key = inView.contains(section(stopKey)) ? section(stopKey) : section(note.date)
       if sections.last?.0 != key { sections.append((key, [])) }
       if sections[sections.count - 1].1.last?.0 != stopKey { sections[sections.count - 1].1.append((stopKey, [])) }
       let last = sections[sections.count - 1].1.count - 1
@@ -2601,54 +2600,67 @@ extension ReflectionView {
     }
   }
 
-  /// The time in view as a field of feelings: each check-in a small orb, higher the livelier,
-  /// with its months beneath. Tap a month to step into it.
+  /// The time in view as a field of feelings: each check-in a small orb in the row of its part of
+  /// the day, like the week's grid, with the months beneath when there's room. Tap a month to open it.
   func timeChart(start: Date, end: Date, months: [Date], chosen: Date?, narrow: Bool,
                  onMonth: @escaping (Date) -> Void) -> some View {
     let calendar = Calendar.current
     let length = end.timeIntervalSince(start)
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
     let highlight = highlightedDays
-    return VStack(spacing: 10) {
-      GeometryReader { proxy in
-        let width = proxy.size.width
-        let height = proxy.size.height
-        ZStack(alignment: .topLeading) {
-          ForEach(inSeason) { entry in
-            let x = width * entry.date.timeIntervalSince(start) / length
-            let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
-            let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
-            Button { if let note = note(for: entry) { onRevisit(note) } } label: {
-              Circle()
-                .fill(entry.energy.color)
-                .frame(width: narrow ? 7 : 9, height: narrow ? 7 : 9)
-                .shadow(color: entry.energy.color.opacity(0.5), radius: 2.5)
-                .frame(width: 24, height: 24)
-                .contentShape(.circle)
-            }
-            .buttonStyle(.plain)
-            .opacity(isLit ? 1 : 0.4)
-            .position(x: min(max(x, 12), width - 12), y: (height - 30) * (1 - level) + 15)
-          }
+    let rowHeight: CGFloat = 44
+    return HStack(alignment: .top, spacing: 0) {
+      // The parts of the day, as in the week.
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(Self.dayParts, id: \.name) { part in
+          Image(systemName: part.symbol).font(.system(size: 13, weight: .light))
+            .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
+            .frame(height: rowHeight)
+            .accessibilityLabel(part.name)
         }
       }
-      .frame(height: 150)
-      HStack(spacing: 0) {
-        ForEach(months, id: \.self) { month in
-          let isChosen = chosen.map { calendar.isDate(month, equalTo: $0, toGranularity: .month) } ?? false
-          Button { onMonth(month) } label: {
-            Text(month.formatted(.dateTime.month(narrow ? .narrow : .wide)))
-              .font(.manrope(13, isChosen ? .semibold : .regular, relativeTo: .caption))
-              .foregroundStyle(Palette.ink.opacity(isChosen ? 0.8 : 0.5))
-              .frame(maxWidth: .infinity)
-              .padding(.vertical, 6)
-              .contentShape(.rect)
+      .frame(width: 34, alignment: .leading)
+      VStack(spacing: 10) {
+        GeometryReader { proxy in
+          let width = proxy.size.width
+          ZStack(alignment: .topLeading) {
+            ForEach(inSeason) { entry in
+              let x = width * entry.date.timeIntervalSince(start) / length
+              let row = Self.dayParts.firstIndex { $0.name == DayPhase(rawValue: entry.phase)?.name } ?? 1
+              let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
+              Button { if let note = note(for: entry) { onRevisit(note) } } label: {
+                Circle()
+                  .fill(entry.energy.color)
+                  .frame(width: narrow ? 7 : 9, height: narrow ? 7 : 9)
+                  .shadow(color: entry.energy.color.opacity(0.5), radius: 2.5)
+                  .frame(width: 24, height: 24)
+                  .contentShape(.circle)
+              }
+              .buttonStyle(.plain)
+              .opacity(isLit ? 1 : 0.4)
+              .position(x: min(max(x, 6), width - 6), y: rowHeight * (CGFloat(row) + 0.5))
+            }
           }
-          .buttonStyle(.plain)
-          .disabled(month > .now)
-          .accessibilityLabel(month.formatted(.dateTime.month(.wide)))
-          .accessibilityHint("Opens this month")
-          .accessibilityAddTraits(isChosen ? .isSelected : [])
+        }
+        .frame(height: rowHeight * CGFloat(Self.dayParts.count))
+        if !narrow {
+          HStack(spacing: 0) {
+            ForEach(months, id: \.self) { month in
+              let isChosen = chosen.map { calendar.isDate(month, equalTo: $0, toGranularity: .month) } ?? false
+              Button { onMonth(month) } label: {
+                Text(month.formatted(.dateTime.month(.wide)))
+                  .font(.manrope(13, isChosen ? .semibold : .regular, relativeTo: .caption))
+                  .foregroundStyle(Palette.ink.opacity(isChosen ? 0.8 : 0.5))
+                  .frame(maxWidth: .infinity)
+                  .padding(.vertical, 6)
+                  .contentShape(.rect)
+              }
+              .buttonStyle(.plain)
+              .disabled(month > .now)
+              .accessibilityHint("Opens this month")
+              .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+          }
         }
       }
     }
