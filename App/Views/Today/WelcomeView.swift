@@ -30,6 +30,10 @@ struct WelcomeView: View {
   private var isLast: Bool { page == pageCount - 1 }
   /// Once a way in is chosen, the words fade first and the sky melts into the page beneath.
   @State private var isLeaving = false
+  /// Where the welcome is heading, so the sky can answer: the sun glides into Today, or the doshas bloom.
+  @State private var exit: Exit?
+
+  private enum Exit { case today, discover }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -37,7 +41,7 @@ struct WelcomeView: View {
       HStack {
         Spacer()
         if !isLast {
-          Button("Skip") { leave(onToday) }
+          Button("Skip") { leave(to: .today) }
             .font(.manrope(16, .medium, relativeTo: .callout))
             .foregroundStyle(ink.opacity(0.85))
             .buttonStyle(.plain)
@@ -52,8 +56,9 @@ struct WelcomeView: View {
 
       // Today's arc, with the sun or moon rising to where it is now. It stays put between pages.
       SunPath(phase: phase, hour: hour, rise: rise)
-        .frame(height: LayoutScale.of(290))
-        .opacity(hasArrived ? 0.9 : 0)
+        .frame(height: LayoutScale.of(exit == .today ? 256 : (isLast ? 220 : 290)))
+        .offset(y: exit == .today ? -44 : 0)
+        .opacity(hasArrived ? (exit == .discover ? 0.3 : 0.9) : 0)
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 16) {
@@ -97,6 +102,7 @@ struct WelcomeView: View {
     .padding(.bottom, 36)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background { TodaySky(obstacles: []) }
+    .overlay { if exit == .discover { DoshaBloom() } }
     .contentShape(.rect)
     .onTapGesture { advance() }
     .accessibilityElement(children: .contain)
@@ -115,12 +121,15 @@ struct WelcomeView: View {
   }
 
   /// Fades the words, then hands over to Today or the evaluation as the sky melts away.
-  private func leave(_ action: @escaping () -> Void) {
+  private func leave(to destination: Exit) {
     guard !isLeaving else { return }
-    withAnimation(.easeInOut(duration: 0.5)) { isLeaving = true }
+    withAnimation(.easeInOut(duration: 0.9)) {
+      isLeaving = true
+      exit = destination
+    }
     Task {
-      try? await Task.sleep(for: .milliseconds(450))
-      action()
+      try? await Task.sleep(for: .milliseconds(850))
+      destination == .today ? onToday() : onDiscover()
     }
   }
 
@@ -199,25 +208,93 @@ struct WelcomeView: View {
   // MARK: The two ways in
 
   private var choices: some View {
-    VStack(alignment: .leading, spacing: 22) {
-      VStack(alignment: .leading, spacing: 2) {
-        Button("Discover my dosha") { leave(onDiscover) }
-          .buttonStyle(SoftButtonStyle())
-        Text("A few minutes of questions about your body, mind and rhythms.")
-          .font(.manrope(15, relativeTo: .subheadline))
-          .foregroundStyle(ink.opacity(0.85))
-          .fixedSize(horizontal: false, vertical: true)
+    let questions = QuizQuestion.evaluation.count
+    let weeks = max(1, Int((Double(questions) / 7).rounded()))
+    return VStack(alignment: .leading, spacing: 12) {
+      Eyebrow("How would you like to begin?")
+        .padding(.bottom, 4)
+      wayIn("Discover my dosha", "\(questions) questions · about 5 minutes", hint: "Begins the dosha evaluation") {
+        leave(to: .discover)
+      } mark: {
+        LotusShape().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 27, height: 18)
       }
-      VStack(alignment: .leading, spacing: 2) {
-        Button("Begin with Today") { leave(onToday) }
-          .buttonStyle(SoftButtonStyle())
-        Text("Answer one question a day, and your dosha takes shape over time.")
-          .font(.manrope(15, relativeTo: .subheadline))
-          .foregroundStyle(ink.opacity(0.85))
-          .fixedSize(horizontal: false, vertical: true)
+      wayIn("Begin with Today", "1 question a day · about \(weeks) \(weeks == 1 ? "week" : "weeks")", hint: "Goes to Today, with a question each day") {
+        leave(to: .today)
+      } mark: {
+        Group {
+          if phase.isMoon {
+            MoonMark().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 19, height: 19)
+          } else {
+            SunMark().stroke(style: StrokeStyle(lineWidth: 1.1, lineCap: .round)).frame(width: 24, height: 24)
+          }
+        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
+
+  /// One way in as a soft card: the tab's own mark, the choice, and what it asks of you.
+  private func wayIn(_ title: String, _ detail: String, hint: String, action: @escaping () -> Void,
+                     @ViewBuilder mark: () -> some View) -> some View {
+    Button(action: action) {
+      HStack(spacing: 16) {
+        mark()
+          .foregroundStyle(Palette.accent)
+          .frame(width: 30)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(title)
+            .font(.fraunces(20, .italic, relativeTo: .title3))
+            .foregroundStyle(Palette.accent)
+          Text(detail)
+            .font(.manrope(14, relativeTo: .subheadline))
+            .foregroundStyle(ink.opacity(0.85))
+        }
+        Spacer(minLength: 8)
+        Image(systemName: "arrow.right")
+          .font(.system(size: 14, weight: .light))
+          .foregroundStyle(Palette.accent)
+      }
+      .padding(.horizontal, 18)
+      .padding(.vertical, 16)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+          .fill(Color.white.opacity(0.3))
+          .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+              .strokeBorder(Palette.ink.opacity(0.08), lineWidth: 0.75)
+          }
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(SoftPressStyle())
+    .accessibilityHint(hint)
+  }
 }
 
+/// Three dosha orbs blooming open, the sky's answer to beginning the evaluation.
+private struct DoshaBloom: View {
+  @State private var isOpen = false
+
+  var body: some View {
+    GeometryReader { proxy in
+      let centre = CGPoint(x: proxy.size.width / 2, y: proxy.size.height * 0.45)
+      let spread: CGFloat = isOpen ? 62 : 8
+      ZStack {
+        ForEach(Array([Dosha.pitta, .vata, .kapha].enumerated()), id: \.offset) { index, dosha in
+          let angle = Angle.degrees(-90 + Double(index) * 120)
+          Circle()
+            .fill(dosha.color)
+            .frame(width: 150, height: 150)
+            .blur(radius: 18)
+            .scaleEffect(isOpen ? 1 : 0.2)
+            .opacity(isOpen ? 0.85 : 0)
+            .position(x: centre.x + spread * cos(angle.radians), y: centre.y + spread * sin(angle.radians))
+        }
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+    .onAppear { withAnimation(.easeOut(duration: 0.9)) { isOpen = true } }
+  }
+}
