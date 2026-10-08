@@ -120,8 +120,9 @@ struct AppRoot: View {
       if !hasSeenWelcome {
         WelcomeView(
           onDiscover: {
+            // Into the Discover your dosha page, where the evaluation begins.
             tab = .dosha
-            path = [.evaluation(resuming: evaluationStore.saved)]
+            path = []
             withAnimation(.easeInOut(duration: 1.0)) { hasSeenWelcome = true }
           },
           onToday: {

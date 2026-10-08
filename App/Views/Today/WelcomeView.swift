@@ -16,7 +16,7 @@ struct WelcomeView: View {
   @State private var rise = 0.0
   @State private var hasArrived = false
 
-  private let pageCount = 3
+  private let pageCount = 2
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at() }
   private var hour: Double {
@@ -40,7 +40,10 @@ struct WelcomeView: View {
         Spacer()
         Button("Skip") { leave(to: .today) }
           .font(.manrope(16, .medium, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.85))
+          .foregroundStyle(ink)
+          .padding(.horizontal, 14)
+          .padding(.vertical, 7)
+          .background(Palette.cream.opacity(0.55), in: .capsule)
           .buttonStyle(.plain)
           .tapTarget()
           .accessibilityHint("Goes to Today")
@@ -48,6 +51,8 @@ struct WelcomeView: View {
       .frame(height: 44)
       .padding(.horizontal, 28)
       .opacity(isLeaving ? 0 : 1)
+      // Always drawn above the sun.
+      .zIndex(1)
 
       // Today's arc, with the sun or moon rising to where it is now. It stays put between pages.
       SunPath(phase: phase, hour: hour, rise: rise)
@@ -153,7 +158,6 @@ struct WelcomeView: View {
   private var headline: Text {
     switch page {
     case 0: Text("In Āyurveda, time is shaped by nature")
-    case 1: Text("Time follows natural rhythms")
     default: Text("Notice what is unique to you")
     }
   }
@@ -161,9 +165,7 @@ struct WelcomeView: View {
   private var words: Text {
     switch page {
     case 0:
-      Text("Āyurveda pays attention to the qualities of the day and the seasons—such as light and dark, warmth and coolness, movement and stillness.")
-    case 1:
-      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
+      Text("Āyurveda pays attention to the qualities of the day and the seasons—such as light and dark, warmth and coolness, movement and stillness.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
       Text("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a dosha.\n\nDiscover yours, then notice how the changing rhythms of time meet you: what steadies you, and what stirs you.")
     }
@@ -177,7 +179,7 @@ struct WelcomeView: View {
     return VStack(alignment: .leading, spacing: 12) {
       Eyebrow("How would you like to begin?")
         .padding(.bottom, 4)
-      wayIn("Discover my dosha", "\(questions) questions · about 5 minutes", hint: "Begins the dosha evaluation") {
+      wayIn("Discover my dosha", "\(questions) questions · about 5 minutes", hint: "Opens Discover your dosha") {
         leave(to: .discover)
       } mark: {
         LotusShape().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 27, height: 18)
