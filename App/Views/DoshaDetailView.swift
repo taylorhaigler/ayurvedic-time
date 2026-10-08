@@ -327,6 +327,8 @@ extension EnvironmentValues {
   @Entry var openAyurvedicClock: (() -> Void)? = nil
   /// Takes the person to Today, from wherever they are.
   @Entry var openToday: (() -> Void)? = nil
+  /// Takes the person to Reflections, where their check-ins gather.
+  @Entry var openReflections: (() -> Void)? = nil
 }
 
 /// The person's own doshas in full: one page at a time, with a quiet switch between them when

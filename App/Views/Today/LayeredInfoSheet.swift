@@ -87,6 +87,23 @@ enum LearnTopic: Identifiable, Equatable {
   var exploreTitle: String { "View the Āyurvedic clock" }
 
   /// How a surrounding dosha (of the season or hour) meets one of the person's own.
+  /// How a moment's dosha meets the person's, in a single short line.
+  static func briefMeeting(_ around: Dosha, with own: Dosha) -> String {
+    if around == own {
+      let qualities = own.profile.qualities.prefix(3).map { $0.name.lowercased() }.joined(separator: ", ")
+      return "Its qualities are yours too: \(qualities). You may feel them more strongly than most."
+    }
+    switch (around, own) {
+    case (.vata, .pitta): return "Its cool, light air may ease your heat, though its movement can unsettle."
+    case (.vata, .kapha): return "Its lightness and movement may lift your steadiness."
+    case (.pitta, .vata): return "Its warmth may comfort your cool nature, though its intensity can tire."
+    case (.pitta, .kapha): return "Its warmth and brightness may energise your calm."
+    case (.kapha, .vata): return "Its steadiness may ground your restlessness."
+    case (.kapha, .pitta): return "Its coolness and calm may soften your fire."
+    default: return ""
+    }
+  }
+
   static func meeting(_ around: Dosha, with own: Dosha, during when: String) -> String {
     if around == own {
       let qualities = own.profile.qualities.prefix(3).map { $0.name.lowercased() }.joined(separator: ", ")

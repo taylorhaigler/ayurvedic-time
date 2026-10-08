@@ -12,8 +12,6 @@ struct ResultView: View {
 
   @State private var isRevealed = false
   @State private var exploring: Dosha?
-  /// Which moment the bridge shows: the hour (0) or the season (1).
-  @State private var momentPage = 0
   /// The person's own dosha pages, opened from "Explore your doshas".
   @State private var isExploringDoshas = false
   /// Takes the person to Today, when the app offers it.
@@ -78,74 +76,28 @@ struct ResultView: View {
     }
   }
 
-  /// The bridge from a result to a day: what the blend is for, how this very moment meets it (the
-  /// hour, or swipe to the season), and the clear ways onward.
+  /// The bridge from a result to a day: what the blend is for, how the hour and the season meet
+  /// it right now, and the clear ways onward.
   private var meaning: some View {
     let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
     let season = Season(rawValue: settings.seasonOverride) ?? .at()
     let hour = settings.phaseOverride >= 0 ? phase.representativeHour
       : Double(Calendar.current.component(.hour, from: .now)) + Double(Calendar.current.component(.minute, from: .now)) / 60
     let own = constitution.dominant.first ?? .vata
-    let moments: [(around: Dosha, title: String, meeting: String)] = [
-      (Dosha.at(hour: hour), "Right now, it's a \(Dosha.at(hour: hour).name) \(phase.name.lowercased()).",
-       LearnTopic.meeting(Dosha.at(hour: hour), with: own, during: "these hours")),
-      (season.dosha, "Right now, it's \(season.dosha.name) \(season.name.lowercased()).",
-       LearnTopic.meeting(season.dosha, with: own, during: "this season")),
-    ]
-    let moment = moments[momentPage]
+    let now = Dosha.at(hour: hour)
     return VStack(alignment: .leading, spacing: 18) {
       Eyebrow("What this means")
-      Text("Your dosha is your own blend of nature's qualities. It becomes a way to notice how different times, seasons and places meet you.")
+      Text("Your dosha becomes a way to notice how different times, seasons and places meet you.")
         .font(.manrope(16, relativeTo: .body))
         .foregroundStyle(Palette.ink.opacity(0.85))
         .lineSpacing(5)
         .fixedSize(horizontal: false, vertical: true)
-      // How this moment meets the person: the hour, or swipe across to the season.
-      VStack(alignment: .leading, spacing: 10) {
-        VStack(alignment: .leading, spacing: 6) {
-          Text(moment.title)
-            .font(.fraunces(18, .italic, relativeTo: .body))
-            .foregroundStyle(moment.around.softInk)
-          Text(moment.meeting)
-            .font(.manrope(15, relativeTo: .subheadline))
-            .foregroundStyle(Palette.softInk)
-            .lineSpacing(4)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.leading, 14)
-        .overlay(alignment: .leading) {
-          Capsule().fill(moment.around.color.opacity(0.8)).frame(width: 2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .id(momentPage)
-        .transition(.asymmetric(
-          insertion: .opacity.combined(with: .offset(x: momentPage == 1 ? 30 : -30)),
-          removal: .opacity.combined(with: .offset(x: momentPage == 1 ? -30 : 30))))
-        // Two small marks: which moment is showing, and that there's another.
-        HStack(spacing: 6) {
-          ForEach(moments.indices, id: \.self) { index in
-            Circle()
-              .fill(index == momentPage ? moments[index].around.softInk : Palette.ink.opacity(0.2))
-              .frame(width: 6, height: 6)
-          }
-        }
-        .padding(.leading, 14)
-        .accessibilityHidden(true)
+      // The hour and the season, side by side in time: how each meets the person right now.
+      VStack(alignment: .leading, spacing: 16) {
+        moment(now, "Right now, it's a \(now.name) \(phase.name.lowercased()).", LearnTopic.briefMeeting(now, with: own))
+        moment(season.dosha, "And it's \(season.dosha.name) \(season.name.lowercased()).", LearnTopic.briefMeeting(season.dosha, with: own))
       }
       .padding(.top, 4)
-      .contentShape(.rect)
-      .gesture(
-        DragGesture(minimumDistance: 20)
-          .onEnded { value in
-            guard abs(value.translation.width) > abs(value.translation.height) else { return }
-            withAnimation(.easeInOut(duration: 0.4)) { momentPage = value.translation.width < 0 ? 1 : 0 }
-          }
-      )
-      .accessibilityElement(children: .combine)
-      .accessibilityHint("Swipe to switch between the time of day and the season")
-      .accessibilityAction(named: momentPage == 0 ? "Show the season" : "Show the time of day") {
-        withAnimation { momentPage = 1 - momentPage }
-      }
 
       // The ways onward, set apart from the words above them.
       VStack(alignment: .leading, spacing: 16) {
@@ -158,6 +110,26 @@ struct ResultView: View {
       }
       .padding(.top, 14)
     }
+  }
+
+  /// One moment, the hour or the season, on a fine line in its dosha's colour.
+  private func moment(_ around: Dosha, _ title: String, _ line: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(title)
+        .font(.fraunces(18, .italic, relativeTo: .body))
+        .foregroundStyle(around.softInk)
+      Text(line)
+        .font(.manrope(15, relativeTo: .subheadline))
+        .foregroundStyle(Palette.softInk)
+        .lineSpacing(4)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.leading, 14)
+    .overlay(alignment: .leading) {
+      Capsule().fill(around.color.opacity(0.8)).frame(width: 2)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
   }
 
   private var revealed: some View {
@@ -230,7 +202,7 @@ struct ResultView: View {
         // A few faint arcs rather than many.
         NestedArches(count: 3, spacing: 16)
           .stroke((constitution.dominant.first ?? .vata).deepColor.opacity(0.09), lineWidth: 0.8)
-          .frame(width: LayoutScale.of(280), height: LayoutScale.of(170))
+          .frame(width: LayoutScale.of(210), height: LayoutScale.of(128))
         HStack(alignment: .bottom, spacing: 12) {
           ForEach(Array(constitution.dominant.enumerated()), id: \.element) { offset, dosha in
             DoshaEmblem(dosha: dosha, size: emblemSize, twinkles: true, isAlive: true)
@@ -266,7 +238,7 @@ struct ResultView: View {
             .font(.fraunces(18, .italic, relativeTo: .headline))
             .foregroundStyle(Palette.softInk)
         }
-        Text(constitution.overview)
+        Text(constitution.brief)
           .font(.manrope(16, relativeTo: .body))
           .foregroundStyle(Palette.softInk)
           .multilineTextAlignment(.center)
@@ -308,9 +280,9 @@ struct ResultView: View {
 
   private var emblemSize: CGFloat {
     switch constitution.dominant.count {
-    case 3: LayoutScale.of(60)
-    case 2: LayoutScale.of(76)
-    default: LayoutScale.of(96)
+    case 3: LayoutScale.of(45)
+    case 2: LayoutScale.of(57)
+    default: LayoutScale.of(72)
     }
   }
 }

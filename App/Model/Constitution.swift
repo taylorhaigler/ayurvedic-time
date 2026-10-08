@@ -80,6 +80,26 @@ struct Constitution: Codable, Hashable {
     }
   }
 
+  /// The overview in brief, for the reveal: the elements and one image of the blend.
+  var brief: String {
+    switch kind {
+    case .single:
+      switch dominant[0] {
+      case .vata: return "Vata is the energy of air and space, often described as light, quick to imagine and quick to change, like the wind."
+      case .pitta: return "Pitta is the energy of fire and water, often described as focused, warm and driven, like the midday sun."
+      case .kapha: return "Kapha is the energy of earth and water, often described as calm, patient and steady, like fertile ground."
+      }
+    case .dual:
+      switch Set(dominant) {
+      case [.vata, .pitta]: return "Your blend carries the air of Vata and the fire of Pitta, often described as imagination paired with focus, like wind fanning a flame."
+      case [.pitta, .kapha]: return "Your blend carries the fire of Pitta and the earth of Kapha, often described as sharp focus paired with deep endurance, like sun on fertile soil."
+      default: return "Your blend carries the air of Vata and the earth of Kapha, often described as light one moment and steady the next, like mist settling over hills."
+      }
+    case .tridoshic:
+      return "All three doshas meet in near-equal measure in your blend, drawing on creativity, focus and steadiness as each moment calls for it."
+    }
+  }
+
   enum Kind {
     case single
     case dual
