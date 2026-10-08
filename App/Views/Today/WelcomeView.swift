@@ -185,7 +185,7 @@ struct WelcomeView: View {
   private var words: Text {
     switch page {
     case 0:
-      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
+      Text("Svara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
       Text(dosha)
     }
