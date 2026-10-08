@@ -42,6 +42,7 @@ struct DailyQuestionLink: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityHint("Opens today's question")
   }
 }
@@ -120,6 +121,7 @@ struct DailyQuestionOverlay: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
+            .tapTarget()
             .contentShape(.rect)
         }
 
@@ -173,11 +175,13 @@ struct DailyQuestionOverlay: View {
           daily.skipToday()
           onClose()
         }
+        .tapTarget()
         Spacer()
         Button(action: onFullEvaluation) {
           Label("Full evaluation", systemImage: "arrow.right")
             .labelStyle(TrailingIconLabelStyle())
         }
+        .tapTarget()
       }
       .font(TodayType.detail)
       .foregroundStyle(ink.opacity(0.85))
@@ -193,7 +197,7 @@ struct DailyQuestionOverlay: View {
         VignetteView(option: option, isSelected: isChosen)
           .frame(width: 84, height: 124)
         Text(option.quality.uppercased())
-          .font(.manrope(9, .bold, relativeTo: .caption2))
+          .font(.manrope(12, .bold, relativeTo: .caption2))
           .tracking(1)
           .foregroundStyle(Palette.sandDeep)
         Text(option.title)
@@ -208,6 +212,7 @@ struct DailyQuestionOverlay: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .opacity(selected == nil || isChosen ? 1 : 0.4)
     .accessibilityLabel(option.title)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -240,6 +245,7 @@ struct DailyQuestionOverlay: View {
         .font(TodayType.detail)
         .foregroundStyle(ink.opacity(0.8))
         .buttonStyle(.plain)
+        .tapTarget()
       }
 
       if !evaluation.isComplete { continueRow }
@@ -264,6 +270,7 @@ struct DailyQuestionOverlay: View {
             .foregroundStyle(ink.opacity(0.8))
         }
         .buttonStyle(.plain)
+        .tapTarget()
       }
       // For anyone who'd rather not wait for tomorrow.
       if !daily.isSkippedToday { continueRow }
@@ -287,6 +294,7 @@ struct DailyQuestionOverlay: View {
           .background(Palette.sand.opacity(0.45), in: .capsule)
       }
       .buttonStyle(.plain)
+      .tapTarget()
       Button(action: onFullEvaluation) {
         Label("Full evaluation", systemImage: "arrow.right")
           .labelStyle(TrailingIconLabelStyle())
@@ -294,6 +302,7 @@ struct DailyQuestionOverlay: View {
           .foregroundStyle(ink.opacity(0.75))
       }
       .buttonStyle(.plain)
+      .tapTarget()
     }
     .padding(.top, 4)
   }

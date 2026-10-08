@@ -77,6 +77,7 @@ struct EvaluationView: View {
         .font(.system(size: 17, weight: .semibold))
         .foregroundStyle(Palette.accent)
         .frame(width: 32, height: 44)
+        .tapTarget()
         .contentShape(.rect)
         .opacity(evaluation.isFirst ? 0 : 1)
         .disabled(evaluation.isFirst)
@@ -89,7 +90,7 @@ struct EvaluationView: View {
             Text(evaluation.current.category.uppercased())
               .tracking(1.4)
           }
-          .font(.manrope(11, .semibold, relativeTo: .caption))
+          .font(.manrope(12, .semibold, relativeTo: .caption))
           .foregroundStyle(Palette.accent)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel("Question \(evaluation.index + 1) of \(evaluation.questions.count), \(evaluation.current.category)")

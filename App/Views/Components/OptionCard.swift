@@ -52,7 +52,7 @@ struct OptionCard: View {
         .compositingGroup()
         .opacity(isSelected ? 0.95 : 0.78)
       Text(option.quality.uppercased())
-        .font(.manrope(10, .bold, relativeTo: .caption2))
+        .font(.manrope(12, .bold, relativeTo: .caption2))
         .tracking(1.2)
         .foregroundStyle(Palette.sandDeep)
         .lineLimit(1)
@@ -95,7 +95,7 @@ struct OptionCard: View {
         .opacity(isSelected ? 0.95 : 0.78)
       VStack(alignment: .leading, spacing: 4) {
         Text(option.quality.uppercased())
-          .font(.manrope(10, .bold, relativeTo: .caption2))
+          .font(.manrope(12, .bold, relativeTo: .caption2))
           .tracking(1.2)
           .foregroundStyle(Palette.sandDeep)
         Text(option.title)

@@ -81,7 +81,7 @@ struct FiveElementsView: View {
             .blur(radius: 4)
         }
       Text(element.name)
-        .font(.manrope(11, .semibold, relativeTo: .caption))
+        .font(.manrope(12, .semibold, relativeTo: .caption))
         .foregroundStyle(Palette.softInk)
         .opacity(isLabeled ? 1 : 0)
     }

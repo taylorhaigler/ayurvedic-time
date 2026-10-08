@@ -16,7 +16,7 @@ struct KeepsakeCard: View {
       PaperGrain(ink: Palette.accent, seed: 7)
       VStack(spacing: 16) {
         Text("PRANA · YOUR CONSTITUTION")
-          .font(.manrope(10, .bold))
+          .font(.manrope(11, .bold))
           .tracking(2)
           .foregroundStyle(Palette.accent)
         archArt

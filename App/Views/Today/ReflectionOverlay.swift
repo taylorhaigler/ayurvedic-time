@@ -58,6 +58,7 @@ struct ReflectionOverlay: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
+            .tapTarget()
             .contentShape(.rect)
         }
 
@@ -110,6 +111,7 @@ struct ReflectionOverlay: View {
           .font(TodayType.detail)
           .foregroundStyle(ink.opacity(0.85))
           .buttonStyle(.plain)
+          .tapTarget()
         Spacer()
         Button(action: keep) {
           Text("Keep")
@@ -120,6 +122,7 @@ struct ReflectionOverlay: View {
             .background(Palette.sand.opacity(0.45), in: .capsule)
         }
         .buttonStyle(.plain)
+        .tapTarget()
         .disabled(!hasWords)
         .opacity(hasWords ? 1 : 0.5)
       }
@@ -147,6 +150,7 @@ struct ReflectionOverlay: View {
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
 
         if isChangingFeeling {
           feelingOrbs(current: current)
@@ -181,13 +185,14 @@ struct ReflectionOverlay: View {
               .blur(radius: 3)
               .scaleEffect(energy == current ? 1.25 : 1)
             Text(energy.rawValue)
-              .font(.manrope(11, energy == current ? .semibold : .medium, relativeTo: .caption))
+              .font(.manrope(12, energy == current ? .semibold : .medium, relativeTo: .caption))
               .foregroundStyle(ink.opacity(energy == current ? 0.9 : 0.5))
           }
           .frame(maxWidth: .infinity)
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
         .accessibilityAddTraits(energy == current ? .isSelected : [])
       }
     }
@@ -204,7 +209,7 @@ struct ReflectionOverlay: View {
         ForEach(store.todayNotes) { note in
           VStack(alignment: .leading, spacing: 3) {
             Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
-              .font(.manrope(11, .medium, relativeTo: .caption))
+              .font(.manrope(12, .medium, relativeTo: .caption))
               .foregroundStyle(ink.opacity(0.85))
             Text(note.text)
               .font(.fraunces(15, .italic, relativeTo: .callout))
@@ -281,6 +286,7 @@ struct RevisitOverlay: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
+            .tapTarget()
             .contentShape(.rect)
         }
 
@@ -342,6 +348,7 @@ struct RevisitOverlay: View {
             .font(TodayType.detail)
             .foregroundStyle(ink.opacity(0.85))
             .buttonStyle(.plain)
+            .tapTarget()
             Spacer()
             Button {
               if isEditing { keep() } else {
@@ -358,6 +365,7 @@ struct RevisitOverlay: View {
                 .background(Palette.sand.opacity(0.45), in: .capsule)
             }
             .buttonStyle(.plain)
+            .tapTarget()
           }
         }
       }

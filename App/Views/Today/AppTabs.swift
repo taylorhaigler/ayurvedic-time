@@ -247,6 +247,7 @@ struct FloatingTabBar: View {
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(selection == tab ? .isSelected : [])
       }
@@ -388,6 +389,7 @@ struct ReflectionView: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .disabled(!enabled)
     .accessibilityLabel(label)
   }
@@ -723,10 +725,11 @@ struct ReflectionView: View {
         Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
           .font(.system(size: 13, weight: .light))
           .foregroundStyle(Palette.ink.opacity(0.55))
-          .frame(width: 26, height: 24)
+          .frame(width: 44, height: 44)
           .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .tapTarget()
       .accessibilityLabel(direction < 0 ? "Previous pattern" : "Next pattern")
       .accessibilityValue("Pattern \(index + 1) of \(count)")
     }
@@ -749,6 +752,7 @@ struct ReflectionView: View {
       answerButton(insight, feelsTrue: true, answer: answer)
       answerButton(insight, feelsTrue: false, answer: answer)
     }
+    .padding(.horizontal, -8)
     return VStack(alignment: .leading, spacing: 10) {
       // A short noticing, large, then its dosha explanation with the answers resting just after it.
       VStack(alignment: .leading, spacing: 8) {
@@ -796,23 +800,23 @@ struct ReflectionView: View {
         if feelsTrue {
           Image(systemName: "checkmark").font(.system(size: 12, weight: .light))
         } else {
-          Text("∼").font(.system(size: 16, weight: .light))
+          Text("∼").font(.system(.callout, weight: .light))
         }
       }
       .foregroundStyle(Palette.accent.opacity(isChosen ? 1 : 0.76))
-      .frame(width: 24, height: 24)
+      .frame(width: 44, height: 44)
       .contentShape(.rect)
       .overlay(alignment: .bottom) {
         Text(feelsTrue ? "Feels right" : "Not quite")
-          .font(.manrope(11, relativeTo: .caption2))
+          .font(.manrope(12, relativeTo: .caption2))
           .foregroundStyle(Palette.softInk)
           .fixedSize()
-          .offset(y: 16)
+          .offset(y: 4)
           .opacity(isChosen && namedAnswer == insight.id ? 1 : 0)
       }
     }
     .buttonStyle(.plain)
-    .offset(y: 2)
+    .offset(y: 12)
     .accessibilityLabel(feelsTrue ? "Feels right" : "Not quite")
     .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
@@ -854,14 +858,11 @@ struct ReflectionView: View {
       ForEach(ranked.prefix(3)) { entry in
         let words = store.notes.first { calendar.isDate($0.date, inSameDayAs: entry.date) && $0.phase == entry.phase }
         HStack(alignment: .top, spacing: 10) {
-          Circle()
-            .fill(entry.energy.color)
-            .frame(width: 8, height: 8)
-            .shadow(color: entry.energy.color.opacity(0.6), radius: 3)
+          DataOrb(energy: entry.energy, size: 8)
             .padding(.top, 5)
           VStack(alignment: .leading, spacing: 2) {
             Text(Self.dayLabel(calendar.startOfDay(for: entry.date)))
-              .font(.manrope(11, .medium, relativeTo: .caption))
+              .font(.manrope(12, .medium, relativeTo: .caption))
               .foregroundStyle(Palette.softInk)
             if let words {
               Button { onRevisit(words) } label: {
@@ -873,6 +874,7 @@ struct ReflectionView: View {
                   .fixedSize(horizontal: false, vertical: true)
               }
               .buttonStyle(.plain)
+              .tapTarget()
             }
           }
         }
@@ -904,6 +906,7 @@ struct ReflectionView: View {
       DoshaToken(dosha: dosha, moment: moment, size: 15)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityHint("Opens the Āyurvedic clock")
   }
 
@@ -957,8 +960,13 @@ struct ReflectionView: View {
           HStack(spacing: 0) {
             Eyebrow("Noticing")
             Spacer()
-            patternArrow(-1)
-            patternArrow(1)
+            // Full 44pt targets, drawn where the small arrows always sat.
+            HStack(spacing: 0) {
+              patternArrow(-1)
+              patternArrow(1)
+            }
+            .padding(.vertical, -10)
+            .padding(.trailing, -9)
           }
           insightPager(insights)
         }
@@ -1041,6 +1049,7 @@ struct ReflectionView: View {
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .tapTarget()
       .accessibilityLabel("\(Self.dayLabel(day)), \(feelings.map(\.energy.rawValue).joined(separator: ", "))")
       .accessibilityHint(isFolded ? "Opens this day" : "Folds this day")
       }
@@ -1076,6 +1085,7 @@ struct ReflectionView: View {
                 .contentShape(.rect)
               }
               .buttonStyle(.plain)
+              .tapTarget()
               .accessibilityLabel(notes.count == 2 ? "1 earlier reflection" : "\(notes.count - 1) earlier reflections")
             }
             ForEach(shown) { note in
@@ -1097,6 +1107,7 @@ struct ReflectionView: View {
               .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .tapTarget()
             .accessibilityHint("Opens today's reflection")
           }
         }
@@ -1162,7 +1173,7 @@ struct ReflectionView: View {
         HStack(alignment: .firstTextBaseline) {
           if let caption {
             Text(caption)
-              .font(.manrope(11, .medium, relativeTo: .caption))
+              .font(.manrope(12, .medium, relativeTo: .caption))
               .foregroundStyle(Palette.softInk.opacity(0.75))
           }
           Spacer()
@@ -1183,6 +1194,7 @@ struct ReflectionView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .tapTarget()
             .transition(.opacity)
           }
         }
@@ -1311,6 +1323,7 @@ struct ReflectionView: View {
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
         .accessibilityAddTraits(level == zoom ? .isSelected : [])
       }
     }
@@ -1332,6 +1345,7 @@ struct ReflectionView: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityHint("Opens today's reflection")
   }
 
@@ -1465,6 +1479,7 @@ struct ReflectionView: View {
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
         .accessibilityHint("Opens today's reflection")
       }
       // One faint thread through the whole day.
@@ -1492,7 +1507,7 @@ struct ReflectionView: View {
         }
         .frame(width: 16)
         Text(part.uppercased())
-          .font(.manrope(11, .semibold, relativeTo: .caption2))
+          .font(.manrope(12, .semibold, relativeTo: .caption2))
           .tracking(1.2)
           .foregroundStyle(Palette.ink.opacity(isAhead ? 0.35 : (isNow ? 0.75 : 0.58)))
       }
@@ -1583,6 +1598,7 @@ struct ReflectionView: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     // Only moments with words open, but every moment reads at full strength.
     .allowsHitTesting(moment.note != nil)
   }
@@ -1603,6 +1619,7 @@ struct ReflectionView: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .disabled(note(for: entry) == nil)
   }
 
@@ -1652,6 +1669,7 @@ struct ReflectionView: View {
                           .contentShape(.circle)
                       }
                       .buttonStyle(.plain)
+                      .tapTarget()
                       .offset(x: CGFloat(index) * 5, y: CGFloat(index) * -3)
                     }
                   }
@@ -1659,7 +1677,7 @@ struct ReflectionView: View {
                 .frame(height: 40)
               }
               Text(day.formatted(.dateTime.weekday(.narrow)))
-                .font(.manrope(11, isSelected ? .bold : .medium, relativeTo: .caption2))
+                .font(.manrope(12, isSelected ? .bold : .medium, relativeTo: .caption2))
                 .foregroundStyle(Palette.ink.opacity(isSelected ? 0.85 : 0.55))
                 .frame(width: 22, height: 22)
                 .padding(.top, 4)
@@ -1765,7 +1783,7 @@ struct ReflectionView: View {
         HStack(spacing: 4) {
           Circle().fill(energy.color).frame(width: 7, height: 7)
           Text(energy.rawValue)
-            .font(.manrope(10, relativeTo: .caption2))
+            .font(.manrope(12, relativeTo: .caption2))
             .foregroundStyle(Palette.softInk.opacity(0.75))
         }
       }
@@ -1790,7 +1808,7 @@ struct ReflectionView: View {
         HStack(spacing: 0) {
           ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { index in
             Text(["M", "T", "W", "T", "F", "S", "S"][index])
-              .font(.manrope(11, .medium, relativeTo: .caption2))
+              .font(.manrope(12, .medium, relativeTo: .caption2))
               .foregroundStyle(Palette.softInk.opacity(0.85))
               .frame(maxWidth: .infinity)
           }
@@ -1827,6 +1845,7 @@ struct ReflectionView: View {
                     .contentShape(.rect)
                   }
                   .buttonStyle(.plain)
+                  .tapTarget()
                   .disabled(colors.isEmpty)
                 }
               }
@@ -1901,6 +1920,7 @@ struct ReflectionView: View {
                 .contentShape(.circle)
             }
             .buttonStyle(.plain)
+            .tapTarget()
               .opacity(isLit ? 1 : 0.4)
               .animation(.easeInOut(duration: 0.5), value: isLit)
               .position(x: x, y: y)
@@ -2017,6 +2037,7 @@ struct ReflectionView: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(.plain)
+        .tapTarget()
       }
     }
     .padding(.leading, 14)
@@ -2197,6 +2218,9 @@ extension ReflectionView {
       faintArrowSmall("chevron.left", enabled: true) { step(-1) }
       faintArrowSmall("chevron.right", enabled: !atNow) { step(1) }
     }
+    // Full 44pt targets, drawn where the small arrows always sat.
+    .padding(.vertical, -9)
+    .padding(.trailing, -9)
   }
 
   func faintArrowSmall(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -2204,10 +2228,11 @@ extension ReflectionView {
       Image(systemName: symbol)
         .font(.system(size: 11, weight: .light))
         .foregroundStyle(Palette.ink.opacity(enabled ? 0.55 : 0.12))
-        .frame(width: 26, height: 26)
+        .frame(width: 44, height: 44)
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .disabled(!enabled)
     .accessibilityLabel(symbol == "chevron.left" ? "Earlier" : "Later")
   }
@@ -2221,10 +2246,7 @@ extension ReflectionView {
     let isBrief = words.isEmpty
     return Button { if let note = moment.note { onRevisit(note) } } label: {
       HStack(alignment: isBrief ? .center : .firstTextBaseline, spacing: 0) {
-        Circle()
-          .fill(energy?.color ?? Palette.sand)
-          .frame(width: 9, height: 9)
-          .shadow(color: (energy?.color ?? Palette.sand).opacity(0.5), radius: 2.5)
+        DataOrb(energy: energy, size: 9)
           .frame(width: 24)
           .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
         Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 8, height: 1)
@@ -2306,7 +2328,7 @@ extension ReflectionView {
           .font(.system(size: 15, weight: .light))
           .foregroundStyle(isNow ? dosha.softInk : Palette.ink.opacity(isAhead ? 0.35 : 0.55))
           .frame(width: 24, height: 24)
-        (Text(part.name.uppercased()).font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
+        (Text(part.name.uppercased()).font(.manrope(12, .semibold, relativeTo: .caption2)).tracking(1.4)
           .foregroundStyle(Palette.ink.opacity(isNow ? 0.9 : 0.75))
           + Text("  ·  ").foregroundStyle(Palette.ink.opacity(0.35))
           + Text("\(dosha.name) time").font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk))
@@ -2338,6 +2360,7 @@ extension ReflectionView {
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
       }
     }
   }
@@ -2383,15 +2406,14 @@ extension ReflectionView {
         let isLit = highlight?.contains(calendar.startOfDay(for: day)) ?? true
         VStack(spacing: 0) {
           Text(day.formatted(.dateTime.weekday(.narrow)))
-            .font(.manrope(11, isChosen ? .bold : .medium, relativeTo: .caption2))
+            .font(.manrope(12, isChosen ? .bold : .medium, relativeTo: .caption2))
             .foregroundStyle(Palette.ink.opacity(isChosen ? 0.9 : 0.75))
             .frame(height: 26)
           ForEach(Self.dayParts, id: \.name) { part in
             let felt = entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part.name }
             ZStack {
               if let last = felt.last {
-                feelingOrb(last.energy.color, size: 15, seed: Double(calendar.component(.day, from: day)))
-                  .opacity(isLit ? 1 : 0.45)
+                DataOrb(energy: last.energy, size: 12, isLit: isLit)
               } else {
                 Circle().fill(Palette.ink.opacity(day > .now ? 0.05 : 0.1)).frame(width: 4, height: 4)
               }
@@ -2488,6 +2510,7 @@ extension ReflectionView {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .tapTarget()
               }
             }
           }
@@ -2572,12 +2595,13 @@ extension ReflectionView {
                       .frame(width: 8, height: 8)
                       .frame(width: 24, height: 24)
                     Text(stopLabel(stopDate).uppercased())
-                      .font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
+                      .font(.manrope(12, .semibold, relativeTo: .caption2)).tracking(1.4)
                       .foregroundStyle(Palette.ink.opacity(now ? 0.9 : 0.75))
                   }
                   .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .tapTarget()
                 ForEach(inStop.prefix(perStop)) { note in
                   threadMoment(Moment(id: note.id.uuidString, entry: nil, note: note))
                 }
@@ -2627,15 +2651,12 @@ extension ReflectionView {
               let row = Self.dayParts.firstIndex { $0.name == DayPhase(rawValue: entry.phase)?.name } ?? 1
               let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
               Button { if let note = note(for: entry) { onRevisit(note) } } label: {
-                Circle()
-                  .fill(entry.energy.color)
-                  .frame(width: narrow ? 7 : 9, height: narrow ? 7 : 9)
-                  .shadow(color: entry.energy.color.opacity(0.5), radius: 2.5)
+                DataOrb(energy: entry.energy, size: narrow ? 7 : 9, isLit: isLit)
                   .frame(width: 24, height: 24)
                   .contentShape(.circle)
               }
               .buttonStyle(.plain)
-              .opacity(isLit ? 1 : 0.4)
+              .tapTarget()
               .position(x: min(max(x, 6), width - 6), y: rowHeight * (CGFloat(row) + 0.5))
             }
           }
@@ -2655,6 +2676,7 @@ extension ReflectionView {
                   .contentShape(.rect)
               }
               .buttonStyle(.plain)
+              .tapTarget()
               .disabled(month > .now)
               .accessibilityHint("Opens this month")
               .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -2673,5 +2695,22 @@ struct SoftPressStyle: ButtonStyle {
       .opacity(configuration.isPressed ? 0.55 : 1)
       .scaleEffect(configuration.isPressed ? 0.985 : 1, anchor: .leading)
       .animation(.easeOut(duration: 0.2), value: configuration.isPressed)
+  }
+}
+
+/// A feeling as a small orb in charts and threads: a soft core in the feeling's own colour with a
+/// gentle glow. Moments outside the pattern in view rest quieter.
+struct DataOrb: View {
+  var energy: Energy?
+  var size: CGFloat
+  var isLit = true
+
+  var body: some View {
+    let color = energy?.color ?? Palette.sand
+    Circle()
+      .fill(color)
+      .frame(width: size, height: size)
+      .shadow(color: color.opacity(0.6), radius: size * 0.3)
+      .opacity(isLit ? 1 : 0.4)
   }
 }

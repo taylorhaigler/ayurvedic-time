@@ -220,6 +220,7 @@ struct TodayView: View {
       DoshaToken(dosha: dosha, moment: moment, ink: ink, size: 15)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityHint("Learn about \(topic.title)")
   }
 
@@ -244,6 +245,7 @@ struct TodayView: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityHint(isDiscoveryOpen ? "Hides today's discovery" : "Reveals today's discovery")
   }
 
@@ -274,6 +276,7 @@ struct TodayView: View {
           .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .tapTarget()
       .padding(.top, 2)
     }
     .transition(.opacity.combined(with: .offset(y: -4)))
@@ -318,6 +321,7 @@ struct TodayView: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityLabel("Discover your dosha")
   }
 }
@@ -460,6 +464,7 @@ struct EnergyCheckIn: View {
             .contentShape(.rect)
           }
           .buttonStyle(.plain)
+          .tapTarget()
           .accessibilityLabel("Feeling \(chosen.rawValue). Change")
           .transition(.opacity.combined(with: .scale(scale: 0.8)))
         }
@@ -495,6 +500,7 @@ struct EnergyCheckIn: View {
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
+          .tapTarget()
           .accessibilityHint("Opens today's reflection")
           if !store.todayNotes.isEmpty {
             Text("\(store.todayNotes.count) kept today")
@@ -526,7 +532,10 @@ struct EnergyCheckIn: View {
     GeometryReader { proxy in
       let width = proxy.size.width
       let orb: CGFloat = 54
-      let x = orb / 2 + (width - orb) * position
+      // The five feelings sit at the centres of five equal columns, so the words spread evenly
+      // across the full width and the orb's stops line up beneath them.
+      let inset = width / 10
+      let x = inset + (width - inset * 2) * position
       ZStack(alignment: .topLeading) {
         Capsule()
           .fill(LinearGradient(colors: energies.map(\.color), startPoint: .leading, endPoint: .trailing))
@@ -548,7 +557,7 @@ struct EnergyCheckIn: View {
 
         // The five words, the one under the orb a little stronger.
         ForEach(Array(energies.enumerated()), id: \.offset) { index, energy in
-          let fx = orb / 2 + (width - orb) * Double(index) / Double(energies.count - 1)
+          let fx = inset + (width - inset * 2) * Double(index) / Double(energies.count - 1)
           Text(energy.rawValue)
             .font(TodayType.detail)
             .fontWeight(hovered == energy && (isDragging || chosen != nil) ? .semibold : .regular)
@@ -565,7 +574,7 @@ struct EnergyCheckIn: View {
           .onChanged { value in
             isDragging = true
             isNoting = false
-            position = min(max((value.location.x - orb / 2) / (width - orb), 0), 1)
+            position = min(max((value.location.x - inset) / (width - inset * 2), 0), 1)
           }
           .onEnded { _ in commit() }
       )
@@ -747,7 +756,6 @@ struct DoshaToken: View {
           }
         }
     }
-    .opacity(style == .unchosen ? 0.55 : 1)
     .contentShape(.rect)
   }
 }
@@ -766,6 +774,7 @@ struct MoreChevron: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityLabel("Show more")
   }
 }

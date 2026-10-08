@@ -18,11 +18,17 @@ extension Font {
   }
 
   static func fraunces(_ size: CGFloat, _ weight: FrauncesWeight = .regular, relativeTo style: TextStyle = .body) -> Font {
-    .custom(weight.rawValue, size: size * LayoutScale.factor, relativeTo: style)
+    .custom(weight.rawValue, size: readable(size), relativeTo: style)
   }
 
   static func manrope(_ size: CGFloat, _ weight: ManropeWeight = .regular, relativeTo style: TextStyle = .body) -> Font {
-    .custom(weight.rawValue, size: size * LayoutScale.factor, relativeTo: style)
+    .custom(weight.rawValue, size: readable(size), relativeTo: style)
+  }
+
+  /// The size for this screen: smaller phones scale type down a little, but never below 12pt, so
+  /// small labels stay readable before Dynamic Type adds anything.
+  static func readable(_ size: CGFloat) -> CGFloat {
+    max(size * LayoutScale.factor, min(size, 12))
   }
 
   /// Small, widely tracked uppercase labels like "DOSHA EVALUATION".

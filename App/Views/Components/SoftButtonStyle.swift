@@ -56,6 +56,7 @@ struct SoftDoneButton: View {
         .font(.system(size: 13, weight: .regular))
         .foregroundStyle(Palette.softInk.opacity(0.8))
         .frame(width: 32, height: 32)
+        .tapTarget()
         .background(Circle().fill(Color.white.opacity(0.3)))
         .overlay(Circle().stroke(Palette.ink.opacity(0.08), lineWidth: 0.6))
         .contentShape(.circle)
@@ -63,4 +64,28 @@ struct SoftDoneButton: View {
     .buttonStyle(.plain)
     .accessibilityLabel("Done")
   }
+}
+
+/// Grows what can be tapped to at least 44×44 pt around a small control, without moving it or
+/// anything near it, so quiet links and icons stay easy to hit.
+struct TapTarget: ViewModifier {
+  var minimum: CGFloat = 44
+  @State private var size: CGSize = .zero
+
+  func body(content: Content) -> some View {
+    let dx = max(0, (minimum - size.width) / 2)
+    let dy = max(0, (minimum - size.height) / 2)
+    content
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+      .padding(.horizontal, dx)
+      .padding(.vertical, dy)
+      .contentShape(.rect)
+      .padding(.horizontal, -dx)
+      .padding(.vertical, -dy)
+  }
+}
+
+extension View {
+  /// At least a 44×44 pt tap area, with the control drawn exactly where it was.
+  func tapTarget(_ minimum: CGFloat = 44) -> some View { modifier(TapTarget(minimum: minimum)) }
 }

@@ -47,6 +47,7 @@ struct HomeView: View {
           .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .tapTarget()
 
         // The elements and their caption scale with the screen, keeping their designed proportions.
         FiveElementsView { exploring = $0 }

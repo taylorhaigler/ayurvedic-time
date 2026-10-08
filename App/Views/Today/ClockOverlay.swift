@@ -180,6 +180,7 @@ struct ClockOverlay: View {
               .font(.system(size: 13, weight: .medium))
               .foregroundStyle(ink.opacity(0.7))
               .frame(width: 36, height: 36)
+              .tapTarget()
               .contentShape(.rect)
           }
           }
@@ -316,6 +317,7 @@ struct ClockOverlay: View {
       DoshaToken(dosha: dosha, moment: moment, ink: ink, style: isOn ? .chosen : .unchosen, size: 15)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityLabel("\(dosha.name) \(moment)")
     .accessibilityAddTraits(isOn ? .isSelected : [])
   }
@@ -344,6 +346,7 @@ struct ClockOverlay: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
     .accessibilityLabel(target == .day ? "Day" : "Year")
     .accessibilityAddTraits(isOn ? .isSelected : [])
   }
@@ -384,6 +387,7 @@ struct ClockOverlay: View {
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
 
         if isShowingPersonal {
           Text(doshas.map { LearnTopic.meeting(around, with: $0, during: when) }.joined(separator: "\n\n"))
@@ -564,7 +568,7 @@ struct ClockFace: View {
             .fill(dosha.color.opacity(isSelected ? 0.6 : isNow ? 0.55 : 0.14))
             .blur(radius: 5)
           Text(dosha.name)
-            .font(.fraunces(11, .italic, relativeTo: .caption2))
+            .font(.fraunces(12, .italic, relativeTo: .caption2))
             .foregroundStyle(dosha.deepColor.opacity(isSelected || isNow ? 0.95 : 0.45))
             .position(Self.point(Self.angle(hour: start + 2), (inner + band) / 2, center))
         }
@@ -788,9 +792,11 @@ struct CurvedText: View {
   var angle: Angle
   var color: Color
   var tracking: CGFloat = 0.6
+  /// Grows with Dynamic Type like the rest of the app's text, held within what fits the ring.
+  @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 1
 
   var body: some View {
-    let scaled = size * LayoutScale.factor
+    let scaled = Font.readable(size) * min(textScale, 1.5)
     let font = UIFont(name: fontName, size: scaled) ?? .systemFont(ofSize: scaled)
     let letters = text.map { String($0) }
     let widths = letters.map { ($0 as NSString).size(withAttributes: [.font: font]).width + tracking }

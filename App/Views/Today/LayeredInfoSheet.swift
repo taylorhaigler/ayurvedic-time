@@ -157,6 +157,7 @@ struct LearnOverlay: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
+            .tapTarget()
             .contentShape(.rect)
         }
 
@@ -200,6 +201,7 @@ struct LearnOverlay: View {
               .frame(minHeight: 36)
           }
           .buttonStyle(.plain)
+          .tapTarget()
           .transition(.opacity)
         }
 
@@ -223,6 +225,7 @@ struct LearnOverlay: View {
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
       }
       .padding(24)
       .frame(maxWidth: 360)

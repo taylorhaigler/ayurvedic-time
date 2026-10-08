@@ -164,6 +164,7 @@ struct DoshaDetailView: View {
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
+      .tapTarget()
       .accessibilityAddTraits(.isHeader)
       .accessibilityHint(isOpen ? "Folds this section" : "Unfolds this section")
       if isOpen {

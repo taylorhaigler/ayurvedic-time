@@ -118,7 +118,7 @@ struct DoshaLotus: View {
       GeometryReader { proxy in
         ForEach(Facet.allCases, id: \.self) { facet in
           Text(facet.title.uppercased())
-            .font(.manrope(10, .bold, relativeTo: .caption2))
+            .font(.manrope(12, .bold, relativeTo: .caption2))
             .tracking(1.2)
             .foregroundStyle(focus == facet ? selected.deepColor : Palette.softInk.opacity(0.7))
             .fixedSize()
@@ -194,6 +194,7 @@ struct DoshaLotus: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .tapTarget()
         .accessibilityAddTraits(isOn ? .isSelected : [])
       }
     }
@@ -329,6 +330,7 @@ struct DoshaLotus: View {
             .contentShape(.rect)
           }
           .buttonStyle(.plain)
+          .tapTarget()
         }
         .padding(.top, 14)
       }

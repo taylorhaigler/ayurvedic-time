@@ -41,6 +41,7 @@ struct ResultView: View {
               .font(.system(size: 15, weight: .light))
               .foregroundStyle(Palette.softInk.opacity(0.8))
               .frame(width: 32, height: 32)
+              .tapTarget()
               .contentShape(.rect)
           }
           .accessibilityLabel("Share your dosha")
@@ -132,6 +133,7 @@ struct ResultView: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .tapTarget()
   }
 
   private var header: some View {
