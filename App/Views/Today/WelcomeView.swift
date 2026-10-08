@@ -156,10 +156,10 @@ struct WelcomeView: View {
     case 0:
       Text("Āyurveda pays attention to the qualities of the day and the seasons—such as light and dark, warmth and coolness, movement and stillness.")
     case 1:
-      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
+      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
       Text("Āyurveda describes three doshas—") + name(.vata) + Text(", ") + name(.pitta) + Text(" and ") + name(.kapha)
-        + Text("—as qualities that come together uniquely in each person.\nDiscover yours, then use it as a lens to notice how you experience the changing rhythms of your day.")
+        + Text("—as qualities that come together uniquely in each person.\n\nDiscover yours, then use it as a lens to notice how you experience the changing rhythms of your day.")
     }
   }
 
