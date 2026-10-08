@@ -2648,9 +2648,10 @@ extension ReflectionView {
             ForEach(months, id: \.self) { month in
               let isChosen = chosen.map { calendar.isDate(month, equalTo: $0, toGranularity: .month) } ?? false
               Button { onMonth(month) } label: {
+                // Each month in the colour of its season's dosha, as the seasons are in the year.
                 Text(month.formatted(.dateTime.month(.wide)))
                   .font(.manrope(13, isChosen ? .semibold : .regular, relativeTo: .caption))
-                  .foregroundStyle(Palette.ink.opacity(isChosen ? 0.8 : 0.5))
+                  .foregroundStyle(Season.at(month).dosha.softInk.opacity(isChosen ? 1 : 0.6))
                   .frame(maxWidth: .infinity)
                   .padding(.vertical, 6)
                   .contentShape(.rect)
