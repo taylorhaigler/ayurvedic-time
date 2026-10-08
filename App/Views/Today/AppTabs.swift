@@ -2511,10 +2511,51 @@ extension ReflectionView {
             .font(.fraunces(15, .italic, relativeTo: .callout))
             .foregroundStyle(Palette.softInk)
         }
-        ForEach(Array(recent)) { note in
-          feelingCard(Moment(id: note.id.uuidString, entry: nil, note: note), card: false)
+        if !recent.isEmpty { recentThread(Array(recent)) }
+      }
+    }
+  }
+
+  /// The season's recent words on a thread like the day's: each month a stop, its reflections hanging from it.
+  func recentThread(_ notes: [ReflectionNote]) -> some View {
+    let calendar = Calendar.current
+    let months = notes.reduce(into: [Date]()) { list, note in
+      let month = calendar.dateInterval(of: .month, for: note.date)?.start ?? note.date
+      if list.last != month { list.append(month) }
+    }
+    return VStack(alignment: .leading, spacing: 22) {
+      ForEach(months, id: \.self) { month in
+        let isNow = calendar.isDate(month, equalTo: .now, toGranularity: .month)
+        VStack(alignment: .leading, spacing: 10) {
+          HStack(spacing: 12) {
+            Circle()
+              .stroke(Palette.ink.opacity(isNow ? 0.45 : 0.3), lineWidth: 1)
+              .frame(width: 8, height: 8)
+              .frame(width: 24, height: 24)
+            Text(month.formatted(.dateTime.month(.wide)).uppercased())
+              .font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
+              .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
+          }
+          ForEach(notes.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }) { note in
+            HStack(spacing: 0) {
+              Circle()
+                .fill(note.energy?.color ?? Palette.sand)
+                .frame(width: 6, height: 6)
+                .frame(width: 24)
+              Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 14, height: 1)
+              feelingCard(Moment(id: note.id.uuidString, entry: nil, note: note), card: false)
+            }
+          }
         }
       }
+    }
+    .overlay(alignment: .topLeading) {
+      Capsule()
+        .fill(Palette.ink.opacity(0.1))
+        .frame(width: 1)
+        .padding(.leading, 11.5)
+        .padding(.top, 20)
+        .padding(.bottom, 10)
     }
   }
 
@@ -2523,21 +2564,11 @@ extension ReflectionView {
     let length = end.timeIntervalSince(start)
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
     let highlight = highlightedDays
-    let colors = [Self.neighbour(of: season, by: -1).dosha.color, season.dosha.color, Self.neighbour(of: season, by: 1).dosha.color]
     return VStack(spacing: 10) {
       GeometryReader { proxy in
         let width = proxy.size.width
         let height = proxy.size.height
         ZStack(alignment: .topLeading) {
-          // Soft hills of the seasons' colours, like weather moving through.
-          ForEach(0..<3, id: \.self) { layer in
-            // Soft ribbons rather than filled hills, so the orbs float among them.
-            SeasonWaveShape(phase: Double(layer) * 1.9, amplitude: 16 + Double(layer) * 5, baseline: 0.3 + Double(layer) * 0.2, closed: false)
-              .stroke(LinearGradient(colors: colors.map { $0.opacity(0.35 - Double(layer) * 0.07) },
-                                     startPoint: .leading, endPoint: .trailing),
-                      style: StrokeStyle(lineWidth: 22, lineCap: .round))
-              .blur(radius: 10)
-          }
           ForEach(inSeason) { entry in
             let x = width * entry.date.timeIntervalSince(start) / length
             let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
@@ -2564,33 +2595,5 @@ extension ReflectionView {
         }
       }
     }
-  }
-}
-
-/// A soft wave across its frame, for the season's weather.
-struct SeasonWaveShape: Shape {
-  var phase: Double
-  var amplitude: Double
-  /// Where the wave rests, as a fraction of the height.
-  var baseline: Double
-  /// Filled down to the bottom, or just the line of the wave.
-  var closed = true
-
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    let mid = rect.height * baseline
-    for step in stride(from: 0.0, through: 1.0, by: 0.02) {
-      let point = CGPoint(x: rect.width * step, y: mid + sin(step * .pi * 2.2 + phase) * amplitude)
-      if step == 0 {
-        if closed { path.move(to: CGPoint(x: 0, y: rect.maxY)); path.addLine(to: point) } else { path.move(to: point) }
-      } else {
-        path.addLine(to: point)
-      }
-    }
-    if closed {
-      path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-      path.closeSubpath()
-    }
-    return path
   }
 }
