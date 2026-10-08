@@ -20,7 +20,6 @@ struct ResultView: View {
   @Environment(\.openToday) private var openToday
   /// Shared by the open petal and the dosha page it grows into.
   @Namespace private var morph
-  @State private var isShowingPrimer = false
   @State private var merges: [Dosha: Int] = [:]
   @State private var keepsake: Image?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -70,9 +69,6 @@ struct ResultView: View {
     }
     .sheet(isPresented: $isExploringDoshas) {
       YourDoshasView(doshas: constitution.dominant)
-    }
-    .sheet(isPresented: $isShowingPrimer) {
-      DoshaPrimerView()
     }
     .onAppear { if startsAtLotus || startsRevealed { isRevealed = true } }
     .task {
@@ -150,27 +146,12 @@ struct ResultView: View {
         withAnimation { momentPage = 1 - momentPage }
       }
 
-      VStack(alignment: .leading, spacing: 4) {
-        Button("Explore your day") { openToday?() }
-          .buttonStyle(SoftButtonStyle())
+      VStack(alignment: .leading, spacing: 14) {
+        onwardLink("Explore your day") { openToday?() }
           .accessibilityHint("Goes to Today")
-        Button {
+        onwardLink(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha") {
           isExploringDoshas = true
-        } label: {
-          Text(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha")
-            .font(.fraunces(17, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.ink.opacity(0.75))
-            .overlay(alignment: .bottom) {
-              Line()
-                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                .frame(height: 1)
-                .offset(y: 3)
-                .foregroundStyle(Palette.ink.opacity(0.4))
-            }
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .tapTarget()
         .accessibilityHint("Opens the full page for your dosha")
       }
     }
@@ -189,19 +170,9 @@ struct ResultView: View {
         // The lotus (DoshaLotus) rests for now; it may return on the dosha's full page.
 
 
-        // Two quiet links on one line, both dotted, with a dot between.
-        HStack(spacing: 8) {
-          DoshaGlyph()
-            .padding(.trailing, -2)
-          closingLink("Learn about all three doshas") { isShowingPrimer = true }
-          Text("·")
-            .font(.manrope(15, .bold, relativeTo: .subheadline))
-            .foregroundStyle(Palette.accent.opacity(0.5))
-            .accessibilityHidden(true)
-          closingLink("Retake evaluation", action: onRetake)
-        }
-        .lineLimit(1)
-        .frame(maxWidth: .infinity)
+        // All three doshas now wait at the foot of each dosha's full page.
+        closingLink("Retake evaluation", action: onRetake)
+          .frame(maxWidth: .infinity)
         .padding(.top, 40)
       }
       .padding(.horizontal, 28)
@@ -217,6 +188,19 @@ struct ResultView: View {
       }
     }
     }
+  }
+
+  /// A way onward from the result: plain sans words on a dotted line, the two alike.
+  private func onwardLink(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title)
+        .font(.manrope(17, .medium, relativeTo: .body))
+        .foregroundStyle(Palette.accent)
+        .dottedUnderline(Palette.accent.opacity(0.45))
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .tapTarget()
   }
 
   private func closingLink(_ title: String, action: @escaping () -> Void) -> some View {

@@ -13,16 +13,38 @@ struct DoshaDetailView: View {
   @State private var openSections: Set<String> = []
   /// Whether the optional practices beneath "Explore what feels…" have been asked for.
   @State private var showsPractices = false
+  /// "Learn about all three doshas", opened from the foot of the page.
+  @State private var isShowingPrimer = false
 
   var body: some View {
     ScrollView {
-      content
+      VStack(alignment: .leading, spacing: 0) {
+        content
+        // The way out to all three, unless this page was opened from there already.
+        if showsDone {
+          Button { isShowingPrimer = true } label: {
+            HStack(spacing: 8) {
+              DoshaGlyph()
+              Text("Learn about all three doshas")
+                .font(.manrope(16, .medium, relativeTo: .callout))
+                .foregroundStyle(Palette.ink.opacity(0.8))
+                .dottedUnderline(Palette.ink.opacity(0.4))
+            }
+            .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .tapTarget()
+          .frame(maxWidth: .infinity)
+          .padding(.top, 48)
+        }
+      }
         .padding(.horizontal, 28)
         .padding(.bottom, 32)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .defaultScrollAnchor(.top)
     .background(TodaySky(obstacles: []))
+    .sheet(isPresented: $isShowingPrimer) { DoshaPrimerView() }
     .navigationTitle(dosha.name)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {

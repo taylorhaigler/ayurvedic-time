@@ -89,3 +89,16 @@ extension View {
   /// At least a 44×44 pt tap area, with the control drawn exactly where it was.
   func tapTarget(_ minimum: CGFloat = 44) -> some View { modifier(TapTarget(minimum: minimum)) }
 }
+
+extension View {
+  /// The app's quiet link mark: a fine dotted line just beneath the words.
+  func dottedUnderline(_ color: Color) -> some View {
+    overlay(alignment: .bottom) {
+      Line()
+        .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+        .frame(height: 1)
+        .offset(y: 3)
+        .foregroundStyle(color)
+    }
+  }
+}
