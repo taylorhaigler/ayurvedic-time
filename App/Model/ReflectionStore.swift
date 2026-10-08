@@ -150,6 +150,69 @@ final class ReflectionStore {
     saveNotes()
   }
 
+  // MARK: Testing
+
+  /// Clears every check-in and reflection, for seeing Svara as a new person would.
+  func removeAllReflections() {
+    entries = []
+    notes = []
+    saveEntries()
+    saveNotes()
+  }
+
+  /// Replaces the check-ins and reflections with three weeks of believable samples, ending
+  /// yesterday, so patterns and threads have something to show.
+  func fillWithSampleReflections() {
+    let calendar = Calendar.current
+    let words: [Energy: [String]] = [
+      .grounded: ["A gentle evening, ready for sleep.", "Stayed in and journaled. Felt rooted.",
+                  "Slow walk after dinner. Heavy but content.", "Candle, tea and a long bath.",
+                  "Evening walk under the trees. Shoulders finally dropped."],
+      .balanced: ["Warm meal, calm mind.", "Unhurried lunch with a friend.",
+                  "Even keel right through the middle of the day.", "Clear and productive over lunch.",
+                  "Called my sister. Felt held and calm afterwards."],
+      .lively: ["Up early, sketching ideas over coffee.", "Woke early and went for a run before work.",
+                "Bright cold morning, cycled to the studio. Lots of ideas.", "Early swim. Felt light and strong."],
+      .buzzing: ["Restless after lunch, kept jumping between tasks.", "The wind picked up and so did my thoughts.",
+                 "Too many tabs open in my head this afternoon.", "Coffee too late again. Scattered and a little wired."],
+      .mellow: ["Tired but content. Read a few pages and slept well.", "A quiet, slow morning.",
+                "Low energy, but gentle with myself."],
+    ]
+    // Each part of the day leans towards a feeling, so a few patterns can emerge.
+    let slots: [(phase: DayPhase, hour: Int, minute: Int, feelings: [Energy])] = [
+      (.morning, 8, 20, [.lively, .lively, .mellow, .lively, .balanced]),
+      (.midday, 12, 40, [.balanced, .balanced, .buzzing, .balanced]),
+      (.afternoon, 15, 30, [.buzzing, .lively, .buzzing, .balanced]),
+      (.evening, 20, 10, [.grounded, .grounded, .balanced, .grounded, .mellow]),
+    ]
+    var newEntries: [EnergyEntry] = []
+    var newNotes: [ReflectionNote] = []
+    var used: [Energy: Int] = [:]
+    let today = calendar.startOfDay(for: .now)
+    for daysAgo in stride(from: 21, through: 1, by: -1) {
+      guard let day = calendar.date(byAdding: .day, value: -daysAgo, to: today) else { continue }
+      for (index, slot) in slots.enumerated() {
+        // Not every part of every day: a gentle, uneven rhythm, like a real person's.
+        guard (daysAgo * 3 + index * 5) % 7 < 3 else { continue }
+        guard let date = calendar.date(bySettingHour: slot.hour, minute: slot.minute, second: 0, of: day) else { continue }
+        let energy = slot.feelings[(daysAgo + index) % slot.feelings.count]
+        let season = Season.at(date).rawValue
+        newEntries.append(EnergyEntry(date: date, energy: energy, phase: slot.phase.rawValue, season: season))
+        // Words kept with about two thirds of the check-ins.
+        if (daysAgo + index) % 3 != 0, let options = words[energy] {
+          let count = used[energy, default: 0]
+          used[energy] = count + 1
+          newNotes.append(ReflectionNote(date: date.addingTimeInterval(120), text: options[count % options.count],
+                                         energy: energy, phase: slot.phase.rawValue))
+        }
+      }
+    }
+    entries = newEntries
+    notes = newNotes
+    saveEntries()
+    saveNotes()
+  }
+
   private func saveNotes() {
     if let data = try? JSONEncoder().encode(notes) {
       UserDefaults.standard.set(data, forKey: Key.notes)

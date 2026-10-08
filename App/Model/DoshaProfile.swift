@@ -13,8 +13,13 @@ struct DoshaProfile {
   var body: [String]
   var mind: [String]
   var strengths: [String]
-  var imbalance: [String]
-  var balanceWith: String
+  /// Qualities you might notice when the dosha feels heightened, as Āyurveda traditionally
+  /// describes them: observations to recognise or not, never symptoms.
+  var heightened: [String]
+  /// What feels balancing for this dosha, in one word: "grounding", "cooling" or "activating".
+  var balancing: String
+  /// How Āyurveda traditionally approaches balance for this dosha, as a framework to explore.
+  var balanceIntro: String
   var season: String
   var rituals: [Ritual]
 }
@@ -29,7 +34,7 @@ extension DoshaProfile {
   }
 
   private static let vata = DoshaProfile(
-    summary: "Vata is the energy of movement. Like the wind, it is light, quick and ever-changing, carrying breath, circulation and the flow of thought. When you are mostly Vata, you are light, creative and full of ideas.",
+    summary: "Vata is the energy of movement. Like the wind, it is light, quick and ever-changing, carrying breath, circulation and the flow of thought. Those with a lot of Vata are often described as light, creative and full of ideas.",
     qualities: [
       Quality(name: "Light", meaning: "You move and think quickly, with a light, slender build."),
       Quality(name: "Dry", meaning: "Your skin, hair and joints tend to feel dry."),
@@ -52,25 +57,26 @@ extension DoshaProfile {
       "Thoughtful, intuitive and spiritually open",
     ],
     strengths: ["Creativity", "Adaptability", "Intuition", "Enthusiasm"],
-    imbalance: [
-      "Anxiety, worry and racing thoughts",
-      "Restless or interrupted sleep",
-      "Dryness, bloating or constipation",
-      "Feeling scattered or ungrounded",
+    heightened: [
+      "Feeling scattered",
+      "Increased movement or restlessness",
+      "Difficulty settling",
+      "Dryness or lightness",
     ],
-    balanceWith: "Bring more warmth, routine and grounding into your life.",
-    season: "Vata is strongest in autumn and early winter, when the air turns cool, dry and windy.",
+    balancing: "grounding",
+    balanceIntro: "Within Āyurveda, qualities that are opposite to Vata's light, mobile nature are traditionally used to explore balance.",
+    season: "Vata is traditionally strongest in autumn and early winter, when the air turns cool, dry and windy.",
     rituals: [
-      Ritual(name: "Daily Routine", sanskrit: "Dinacharya", detail: "Wake, eat and rest at the same times each day. Rhythm is the most grounding medicine for Vata.", symbol: "sunrise"),
-      Ritual(name: "Warm Oil Massage", sanskrit: "Abhyanga", detail: "Massage warm sesame oil into the skin before bathing to nourish dryness and calm the nervous system.", symbol: "drop"),
-      Ritual(name: "Sip Warm Water", sanskrit: nil, detail: "Warm water and herbal teas soothe digestion and keep the body hydrated from within.", symbol: "cup.and.saucer"),
-      Ritual(name: "Warm, Nourishing Food", sanskrit: nil, detail: "Favor cooked, moist and lightly spiced meals like soups, stews and root vegetables.", symbol: "leaf"),
-      Ritual(name: "Restful Sleep", sanskrit: "Nidra", detail: "Dim the lights, reduce screen time and wind down early to invite deep rest.", symbol: "moon.stars"),
+      Ritual(name: "Daily Routine", sanskrit: "Dinacharya", detail: "A steady daily rhythm, waking, eating and resting at similar times, is traditionally considered grounding for Vata.", symbol: "sunrise"),
+      Ritual(name: "Warm Oil Massage", sanskrit: "Abhyanga", detail: "Self-massage with warm sesame oil before bathing is a traditional practice, often described as warming and settling.", symbol: "drop"),
+      Ritual(name: "Sip Warm Water", sanskrit: nil, detail: "Warm water and herbal teas are traditionally favoured when Vata feels heightened.", symbol: "cup.and.saucer"),
+      Ritual(name: "Warm, Nourishing Food", sanskrit: nil, detail: "Cooked, moist and lightly spiced meals, like soups, stews and root vegetables, are often described as grounding.", symbol: "leaf"),
+      Ritual(name: "Restful Sleep", sanskrit: "Nidra", detail: "Dimming the lights and winding down early is a traditional way to invite deeper rest.", symbol: "moon.stars"),
     ]
   )
 
   private static let pitta = DoshaProfile(
-    summary: "Pitta is the energy of transformation. Like fire, it is warm, sharp and bright, governing digestion, metabolism and understanding. When you are mostly Pitta, you are passionate, focused and a natural leader.",
+    summary: "Pitta is the energy of transformation. Like fire, it is warm, sharp and bright, governing digestion, metabolism and understanding. Those with a lot of Pitta are often described as passionate, focused and natural leaders.",
     qualities: [
       Quality(name: "Hot", meaning: "You run warm, with a strong appetite and a quick temper."),
       Quality(name: "Sharp", meaning: "You have a sharp, focused mind and speak clearly."),
@@ -93,25 +99,26 @@ extension DoshaProfile {
       "Perceptive with a strong sense of purpose",
     ],
     strengths: ["Focus", "Courage", "Leadership", "Clarity"],
-    imbalance: [
-      "Irritability, impatience or frustration",
-      "Perfectionism and self-criticism",
-      "Heartburn, inflammation or skin rashes",
-      "Overheating and burnout",
+    heightened: [
+      "Intensity",
+      "Impatience",
+      "Feeling overheated",
+      "Difficulty slowing down",
     ],
-    balanceWith: "Bring more cooling, relaxation and patience into your life.",
-    season: "Pitta is strongest in summer, when the days are long, bright and hot.",
+    balancing: "cooling",
+    balanceIntro: "Within Āyurveda, qualities that are opposite to Pitta's hot, sharp nature are traditionally used to explore balance.",
+    season: "Pitta is traditionally strongest in summer, when the days are long, bright and hot.",
     rituals: [
-      Ritual(name: "Cooling, Seasonal Food", sanskrit: nil, detail: "Choose sweet, juicy foods like cucumber, leafy greens and fresh fruit, and walk gently after eating.", symbol: "leaf"),
-      Ritual(name: "Yoga & Breathwork", sanskrit: "Pranayama", detail: "Practice slow, non-competitive movement and cooling breath to soften intensity.", symbol: "figure.mind.and.body"),
-      Ritual(name: "Time in Nature", sanskrit: nil, detail: "Walk near water or under trees, especially in the cool of morning or evening.", symbol: "tree"),
-      Ritual(name: "Coconut Oil Massage", sanskrit: "Abhyanga", detail: "Use cooling coconut oil for self-massage to calm heat in the skin and mind.", symbol: "drop"),
-      Ritual(name: "Sacred Scents", sanskrit: nil, detail: "Rose, jasmine, lavender and sandalwood invite loving, cooling awareness.", symbol: "camera.macro"),
+      Ritual(name: "Cooling, Seasonal Food", sanskrit: nil, detail: "Sweet, juicy foods like cucumber, leafy greens and fresh fruit are traditionally considered cooling.", symbol: "leaf"),
+      Ritual(name: "Yoga & Breathwork", sanskrit: "Pranayama", detail: "Slow, non-competitive movement and cooling breath are often described as softening intensity.", symbol: "figure.mind.and.body"),
+      Ritual(name: "Time in Nature", sanskrit: nil, detail: "Time near water or under trees, in the cool of morning or evening, is traditionally considered calming for Pitta.", symbol: "tree"),
+      Ritual(name: "Coconut Oil Massage", sanskrit: "Abhyanga", detail: "Self-massage with coconut oil is a traditional practice, often described as cooling.", symbol: "drop"),
+      Ritual(name: "Sacred Scents", sanskrit: nil, detail: "Rose, jasmine, lavender and sandalwood are scents traditionally associated with coolness and calm.", symbol: "camera.macro"),
     ]
   )
 
   private static let kapha = DoshaProfile(
-    summary: "Kapha is the energy of structure. Like the earth, it is steady, soft and enduring, holding the body together and giving it strength. When you are mostly Kapha, you are calm, kind and strong from within.",
+    summary: "Kapha is the energy of structure. Like the earth, it is steady, soft and enduring, holding the body together and giving it strength. Those with a lot of Kapha are often described as calm, kind and strong from within.",
     qualities: [
       Quality(name: "Heavy", meaning: "You are solid and grounded, and you sleep deeply."),
       Quality(name: "Slow", meaning: "You take your time and move at a steady pace."),
@@ -134,20 +141,21 @@ extension DoshaProfile {
       "Grounded and emotionally steady",
     ],
     strengths: ["Compassion", "Stability", "Loyalty", "Endurance"],
-    imbalance: [
-      "Lethargy, heaviness or oversleeping",
-      "Stubbornness and resistance to change",
-      "Congestion and sluggish digestion",
-      "Holding on to things, people or feelings",
+    heightened: [
+      "Heaviness",
+      "Sluggishness",
+      "Difficulty getting moving",
+      "Feeling overly settled",
     ],
-    balanceWith: "Bring more movement, lightness and new energy into your life.",
-    season: "Kapha is strongest in late winter and spring, when the earth is cool, damp and heavy.",
+    balancing: "activating",
+    balanceIntro: "Within Āyurveda, qualities that are opposite to Kapha's heavy, slow nature are traditionally used to explore balance.",
+    season: "Kapha is traditionally strongest in late winter and spring, when the earth is cool, damp and heavy.",
     rituals: [
-      Ritual(name: "Yoga & Movement", sanskrit: nil, detail: "Invigorating, energizing exercise each morning lifts heaviness and kindles energy.", symbol: "figure.walk"),
-      Ritual(name: "Rise with the Sun", sanskrit: "Dinacharya", detail: "Wake early, before 6 a.m. if you can, to meet the day with lightness.", symbol: "sunrise"),
-      Ritual(name: "Tongue Scraping", sanskrit: nil, detail: "Gently scrape the tongue each morning to clear residue and awaken the senses.", symbol: "mouth"),
-      Ritual(name: "Warm Water with Ginger", sanskrit: nil, detail: "Sipping warm, spiced water supports digestion and gentle detoxification.", symbol: "cup.and.saucer"),
-      Ritual(name: "Light, Spiced Food", sanskrit: nil, detail: "Favor warm, light meals with pungent spices, and plenty of vegetables and legumes.", symbol: "flame"),
+      Ritual(name: "Yoga & Movement", sanskrit: nil, detail: "Energising movement, especially in the morning, is traditionally considered lightening for Kapha.", symbol: "figure.walk"),
+      Ritual(name: "Rise with the Sun", sanskrit: "Dinacharya", detail: "Waking early, around sunrise, is a traditional way to meet the day with lightness.", symbol: "sunrise"),
+      Ritual(name: "Tongue Scraping", sanskrit: nil, detail: "Gently scraping the tongue each morning is a traditional Āyurvedic practice, often described as awakening.", symbol: "mouth"),
+      Ritual(name: "Warm Water with Ginger", sanskrit: nil, detail: "Warm, spiced water is traditionally favoured for its warming, enlivening quality.", symbol: "cup.and.saucer"),
+      Ritual(name: "Light, Spiced Food", sanskrit: nil, detail: "Warm, light meals with pungent spices and plenty of vegetables are often described as activating.", symbol: "flame"),
     ]
   )
 }

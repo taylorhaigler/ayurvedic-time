@@ -34,7 +34,7 @@ struct DoshaSummaryCard: View {
           QualityChip(quality: quality, dosha: dosha)
         }
       }
-      Text(dosha.profile.balanceWith)
+      Text(dosha.profile.balanceIntro)
         .font(.fraunces(16, .italic, relativeTo: .callout))
         .foregroundStyle(Palette.ink.opacity(0.85))
         .multilineTextAlignment(.leading)

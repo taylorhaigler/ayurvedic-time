@@ -231,7 +231,7 @@ struct DoshaLotus: View {
       return [
         Layer(text: profile.mind.first.map { $0 + "." }),
         Layer(items: Array(profile.mind.dropFirst())),
-        Layer(text: "When out of balance, \(selected.name) can show up as:", items: profile.imbalance),
+        Layer(text: "When \(selected.name) feels heightened, you might notice qualities such as:", items: profile.heightened),
       ]
     case .body:
       return [

@@ -954,10 +954,18 @@ struct ReflectionView: View {
         // One pattern at a time, chosen for the time in view. Swipe for the next; tap to see its days.
         let insights = visibleInsights
         if insights.isEmpty {
-          Text(entries.isEmpty ? (zoom == .days ? "Nothing noticed yet today." : "Nothing noticed yet.")
-                               : "Patterns will appear here as your check-ins gather.")
-            .font(.fraunces(16, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.softInk)
+          // Before there's anything to notice: what will gather here, and how.
+          VStack(alignment: .leading, spacing: 10) {
+            Eyebrow("Noticing")
+            Text(store.entries.isEmpty
+                 ? "As you check in through the day, Svara will begin to notice gentle patterns in how you feel. They'll gather here."
+                 : "Patterns will appear here as your check-ins gather.")
+              .font(.fraunces(17, .italic, relativeTo: .callout))
+              .foregroundStyle(Palette.softInk)
+              .lineSpacing(4)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .padding(.bottom, 14)
         } else {
           // A quiet name for what this is, with the faint arrows through the patterns beside it.
           HStack(spacing: 0) {
@@ -1219,13 +1227,7 @@ struct ReflectionView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
         Eyebrow("Reflections")
-        if store.entries.isEmpty && store.notes.isEmpty {
-          Text("Each day you check in with your energy on Today, it gathers here, so you can begin to notice your own rhythms.")
-            .font(.manrope(16, relativeTo: .body))
-            .foregroundStyle(Palette.softInk)
-            .lineSpacing(4)
-          addReflectionLink
-        } else {
+        // The same page from the very first day: before anything's kept, each part waits quietly.
           zoomPicker
           VStack(alignment: .leading, spacing: 20) {
           // A look back over the time in view, changing with the level.
@@ -1263,7 +1265,6 @@ struct ReflectionView: View {
           .blur(radius: min(abs(pinch - 1) * 6, 3))
           .opacity(1 - min(abs(pinch - 1) * 0.6, 0.25))
           }
-        }
       }
       // The same margins as the dosha page, so the eyebrow stays put when switching tabs.
       .padding(.horizontal, 28)
@@ -1330,26 +1331,6 @@ struct ReflectionView: View {
         .accessibilityAddTraits(level == zoom ? .isSelected : [])
       }
     }
-  }
-
-  /// Reflect from here too: the same quiet link as on Today, beside Today or above the days.
-  private var addReflectionLink: some View {
-    Button(action: onReflect) {
-      Text("Add a reflection")
-        .font(.fraunces(15, .italic, relativeTo: .callout))
-        .foregroundStyle(Palette.ink.opacity(0.75))
-        .overlay(alignment: .bottom) {
-          Line()
-            .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-            .frame(height: 1)
-            .offset(y: 3)
-            .foregroundStyle(Palette.ink.opacity(0.4))
-        }
-        .contentShape(.rect)
-    }
-    .buttonStyle(.plain)
-    .tapTarget()
-    .accessibilityHint("Opens today's reflection")
   }
 
   /// Every level lays out the same way under the summary: a quiet heading, then that level's picture

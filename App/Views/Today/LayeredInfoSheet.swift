@@ -84,12 +84,7 @@ enum LearnTopic: Identifiable, Equatable {
   }
 
   /// The way deeper, into the Āyurvedic clock's day or year.
-  var exploreTitle: String {
-    switch self {
-    case .season: "Explore the season"
-    case .time: "Explore the Āyurvedic clock"
-    }
-  }
+  var exploreTitle: String { "View the Āyurvedic clock" }
 
   /// How a surrounding dosha (of the season or hour) meets one of the person's own.
   static func meeting(_ around: Dosha, with own: Dosha, during when: String) -> String {

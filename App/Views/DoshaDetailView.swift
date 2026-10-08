@@ -9,6 +9,8 @@ struct DoshaDetailView: View {
   @Environment(\.dismiss) private var dismiss
   /// The deeper sections the reader has unfolded; the page opens on the essence alone.
   @State private var openSections: Set<String> = []
+  /// Whether the optional practices beneath "Explore what feels…" have been asked for.
+  @State private var showsPractices = false
 
   var body: some View {
     ScrollView {
@@ -81,14 +83,23 @@ struct DoshaDetailView: View {
           }
         }
         chapter("Finding balance") {
-          unfolding("When out of balance") {
-            VStack(alignment: .leading, spacing: 16) {
-              bullets(profile.imbalance)
-              // A soft suggestion for coming back into balance.
+          // Notice: the qualities Āyurveda describes, to recognise or not.
+          unfolding("When \(dosha.name) feels heightened") {
+            VStack(alignment: .leading, spacing: 12) {
+              Text("You might notice qualities such as:")
+                .font(.manrope(15, relativeTo: .subheadline))
+                .foregroundStyle(Palette.softInk)
+              bullets(profile.heightened)
+            }
+          }
+          // Explore: how Āyurveda traditionally approaches balance, and the practices, if wanted.
+          unfolding("Explore what feels \(profile.balancing)") {
+            VStack(alignment: .leading, spacing: 18) {
               VStack(alignment: .leading, spacing: 8) {
-                Text(profile.balanceWith)
+                Text(profile.balanceIntro)
                   .font(.fraunces(18, .italic, relativeTo: .title3))
                   .foregroundStyle(Palette.ink.opacity(0.85))
+                  .fixedSize(horizontal: false, vertical: true)
                 Text(profile.season)
                   .font(.manrope(14, relativeTo: .subheadline))
                   .foregroundStyle(Palette.softInk)
@@ -97,12 +108,26 @@ struct DoshaDetailView: View {
               .padding(18)
               .frame(maxWidth: .infinity, alignment: .leading)
               .background(dosha.tint(0.1), in: .rect(cornerRadius: 20, style: .continuous))
-            }
-          }
-          unfolding("Rituals for balance") {
-            VStack(alignment: .leading, spacing: 18) {
-              ForEach(profile.rituals) { ritual in
-                RitualRow(ritual: ritual, dosha: dosha)
+
+              if showsPractices {
+                VStack(alignment: .leading, spacing: 18) {
+                  ForEach(profile.rituals) { ritual in
+                    RitualRow(ritual: ritual, dosha: dosha)
+                  }
+                }
+                .transition(.opacity.combined(with: .offset(y: -6)))
+              } else {
+                Button {
+                  withAnimation(.easeInOut(duration: 0.5)) { showsPractices = true }
+                } label: {
+                  Label("Explore \(profile.balancing) practices", systemImage: "arrow.right")
+                    .labelStyle(TrailingIconLabelStyle())
+                    .font(.fraunces(17, .italic, relativeTo: .callout))
+                    .foregroundStyle(dosha.deepColor)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .tapTarget()
               }
             }
           }

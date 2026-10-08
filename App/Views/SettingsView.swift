@@ -12,6 +12,7 @@ struct SettingsView: View {
   @Environment(ReflectionStore.self) private var reflections
   @Environment(\.dismiss) private var dismiss
   @AppStorage("welcome.seen") private var hasSeenWelcome = false
+  @State private var isConfirmingRemoval = false
 
   var body: some View {
     @Bindable var settings = settings
@@ -36,6 +37,19 @@ struct SettingsView: View {
           Text("Today")
         } footer: {
           Text("Preview any time of day or season. Previewing a result below also sets it as your dosha; forget it to see Today before the evaluation.")
+        }
+
+        Section {
+          Button("Fill with sample reflections") { reflections.fillWithSampleReflections() }
+          Button("Remove all reflections", role: .destructive) { isConfirmingRemoval = true }
+            .disabled(reflections.entries.isEmpty && reflections.notes.isEmpty)
+            .confirmationDialog("Remove every check-in and reflection?", isPresented: $isConfirmingRemoval, titleVisibility: .visible) {
+              Button("Remove all reflections", role: .destructive) { reflections.removeAllReflections() }
+            }
+        } header: {
+          Text("Reflections")
+        } footer: {
+          Text("Sample reflections replace what's there with three weeks of check-ins, ending yesterday, so patterns have something to notice.")
         }
 
         Section {
