@@ -185,7 +185,7 @@ struct WelcomeView: View {
   private var words: Text {
     switch page {
     case 0:
-      Text("Svara helps you explore these rhythms and notice how they shape your experience of the day.")
+      Text("Svara helps you explore nature’s rhythms and notice how they shape your experience of the day.")
     default:
       Text(dosha)
     }
