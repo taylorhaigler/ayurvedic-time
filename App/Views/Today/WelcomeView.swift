@@ -28,6 +28,8 @@ struct WelcomeView: View {
   private var hourDosha: Dosha { Dosha.at(hour: hour) }
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.7) }
   private var isLast: Bool { page == pageCount - 1 }
+  /// Once a way in is chosen, the words fade first and the sky melts into the page beneath.
+  @State private var isLeaving = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -35,7 +37,7 @@ struct WelcomeView: View {
       HStack {
         Spacer()
         if !isLast {
-          Button("Skip", action: onToday)
+          Button("Skip") { leave(onToday) }
             .font(.manrope(16, .medium, relativeTo: .callout))
             .foregroundStyle(ink.opacity(0.85))
             .buttonStyle(.plain)
@@ -46,44 +48,50 @@ struct WelcomeView: View {
       }
       .frame(height: 44)
       .padding(.horizontal, 28)
+      .opacity(isLeaving ? 0 : 1)
 
-      // Today's arc, with the sun or moon rising to where it is now.
+      // Today's arc, with the sun or moon rising to where it is now. It stays put between pages.
       SunPath(phase: phase, hour: hour, rise: rise)
-        .frame(height: LayoutScale.of(240))
+        .frame(height: LayoutScale.of(290))
         .opacity(hasArrived ? 0.9 : 0)
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 16) {
         Eyebrow(eyebrow)
-        Text(headline)
-          .font(.fraunces(30, relativeTo: .title))
+        headline
+          .font(.fraunces(32, relativeTo: .title))
           .headlineInk()
+          .lineSpacing(2)
           .fixedSize(horizontal: false, vertical: true)
-        Text(words)
+        words
           .font(.manrope(18, relativeTo: .body))
           .foregroundStyle(ink.opacity(0.9))
           .lineSpacing(6)
           .fixedSize(horizontal: false, vertical: true)
       }
       .padding(.horizontal, 28)
-      .padding(.top, 28)
+      .padding(.top, 20)
       .id(page)
-      .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
+      .transition(.opacity)
+      .opacity(isLeaving ? 0 : 1)
 
       Spacer(minLength: 24)
 
-      if isLast {
-        choices
-          .padding(.horizontal, 28)
-          .transition(.opacity)
-      } else {
-        // The quiet instruction for moving on.
-        Text("Tap anywhere to continue  ·  \(page + 1) of \(pageCount)")
-          .font(.manrope(14, relativeTo: .footnote))
-          .foregroundStyle(ink.opacity(0.85))
-          .frame(maxWidth: .infinity)
-          .accessibilityHidden(true)
+      Group {
+        if isLast {
+          choices
+            .padding(.horizontal, 28)
+            .transition(.opacity)
+        } else {
+          // The quiet instruction for moving on.
+          Text("Tap to continue")
+            .font(.manrope(14, relativeTo: .footnote))
+            .foregroundStyle(ink.opacity(0.85))
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+        }
       }
+      .opacity(isLeaving ? 0 : 1)
     }
     .padding(.top, 8)
     .padding(.bottom, 36)
@@ -101,8 +109,19 @@ struct WelcomeView: View {
   }
 
   private func advance() {
-    guard !isLast else { return }
-    withAnimation(.easeInOut(duration: 0.5)) { page += 1 }
+    guard !isLast, !isLeaving else { return }
+    // A slow crossfade between pages, the sky holding still behind.
+    withAnimation(.easeInOut(duration: 0.8)) { page += 1 }
+  }
+
+  /// Fades the words, then hands over to Today or the evaluation as the sky melts away.
+  private func leave(_ action: @escaping () -> Void) {
+    guard !isLeaving else { return }
+    withAnimation(.easeInOut(duration: 0.5)) { isLeaving = true }
+    Task {
+      try? await Task.sleep(for: .milliseconds(450))
+      action()
+    }
   }
 
   // MARK: Words
@@ -115,22 +134,46 @@ struct WelcomeView: View {
     }
   }
 
-  private var headline: String {
+  /// A dosha's name in its own colour, as it appears across the app.
+  private func name(_ dosha: Dosha) -> Text {
+    Text(dosha.name).foregroundStyle(dosha.softInk)
+  }
+
+  private var headline: Text {
     switch page {
-    case 0: "Āyurveda reads time by how it feels."
-    case 1: "It's a \(hourDosha.name) \(phase.name.lowercased()) in \(season.dosha.name) \(season.name.lowercased())."
-    default: "You carry these qualities too."
+    case 0:
+      Text("Every hour has its own feeling.")
+    case 1:
+      Text("A ") + name(hourDosha) + Text(" \(phase.name.lowercased()) in ")
+        + name(season.dosha) + Text(" \(season.name.lowercased()).")
+    default:
+      Text("You have a nature of your own.")
     }
   }
 
-  private var words: String {
+  private var words: Text {
     switch page {
     case 0:
-      "Every hour of the day and every season carries its own qualities: warm or cool, heavy or light, still or moving."
+      Text("Āyurveda reads the day and the year by their qualities: warm or cool, heavy or light, still or moving.")
     case 1:
-      "\(Self.hourQualities(hourDosha).capitalizingFirst) hours, within a \(Self.seasonQualities(season)) season. Svara follows these rhythms with you."
+      Text("\(Self.sky(phase)): \(Self.hourQualities(hourDosha)) hours, in a \(Self.seasonQualities(season)) season. Each day, Svara offers a small way to meet the hour, and notices how you feel.")
     default:
-      "Āyurveda calls your own blend of them your dosha. Knowing it shows how each hour and season meets you."
+      Text("Āyurveda calls it your dosha, a blend of ") + name(.vata) + Text(", ") + name(.pitta)
+        + Text(" and ") + name(.kapha) + Text(" that is yours alone. Knowing it shows how each hour meets you.")
+    }
+  }
+
+  /// What the sky is doing right now, in a few words.
+  private static func sky(_ phase: DayPhase) -> String {
+    switch phase {
+    case .dawn: "The sky is pale and still"
+    case .sunrise: "The sun is just rising and the light is soft"
+    case .morning: "The sun is climbing and the light is fresh"
+    case .midday: "The sun is high and the light is bright"
+    case .afternoon: "The sun is lowering and the light is warm"
+    case .sunset: "The sun is low and the light is golden"
+    case .evening: "The moon is rising and the light is low"
+    case .night: "The moon is up and the world is quiet"
     }
   }
 
@@ -158,7 +201,7 @@ struct WelcomeView: View {
   private var choices: some View {
     VStack(alignment: .leading, spacing: 22) {
       VStack(alignment: .leading, spacing: 2) {
-        Button("Discover my dosha", action: onDiscover)
+        Button("Discover my dosha") { leave(onDiscover) }
           .buttonStyle(SoftButtonStyle())
         Text("A few minutes of questions about your body, mind and rhythms.")
           .font(.manrope(15, relativeTo: .subheadline))
@@ -166,7 +209,7 @@ struct WelcomeView: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       VStack(alignment: .leading, spacing: 2) {
-        Button("Begin with Today", action: onToday)
+        Button("Begin with Today") { leave(onToday) }
           .buttonStyle(SoftButtonStyle())
         Text("Answer one question a day, and your dosha takes shape over time.")
           .font(.manrope(15, relativeTo: .subheadline))
@@ -178,6 +221,3 @@ struct WelcomeView: View {
   }
 }
 
-private extension String {
-  var capitalizingFirst: String { prefix(1).uppercased() + dropFirst() }
-}

@@ -119,11 +119,11 @@ struct AppRoot: View {
           onDiscover: {
             tab = .dosha
             path = [.evaluation(resuming: evaluationStore.saved)]
-            withAnimation(.easeInOut(duration: 0.6)) { hasSeenWelcome = true }
+            withAnimation(.easeInOut(duration: 1.0)) { hasSeenWelcome = true }
           },
           onToday: {
             tab = .today
-            withAnimation(.easeInOut(duration: 0.6)) { hasSeenWelcome = true }
+            withAnimation(.easeInOut(duration: 1.0)) { hasSeenWelcome = true }
           }
         )
         .transition(.opacity)
