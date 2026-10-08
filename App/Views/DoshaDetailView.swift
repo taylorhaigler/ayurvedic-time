@@ -306,3 +306,50 @@ extension EnvironmentValues {
   /// Takes the person to Today, from wherever they are.
   @Entry var openToday: (() -> Void)? = nil
 }
+
+/// The person's own doshas in full: one page at a time, with a quiet switch between them when
+/// there's more than one, like the dosha switch on the clock.
+struct YourDoshasView: View {
+  var doshas: [Dosha]
+  @State private var selected: Dosha?
+
+  var body: some View {
+    let shown = selected ?? doshas.first ?? .vata
+    NavigationStack {
+      DoshaDetailView(dosha: shown)
+        .id(shown)
+        .transition(.opacity)
+        .toolbar {
+          if doshas.count > 1 {
+            ToolbarItem(placement: .principal) {
+              HStack(spacing: 10) {
+                ForEach(Array(doshas.enumerated()), id: \.element) { index, dosha in
+                  if index > 0 {
+                    Text("·").foregroundStyle(Palette.softInk).accessibilityHidden(true)
+                  }
+                  let isOn = dosha == shown
+                  Button {
+                    withAnimation(.easeInOut(duration: 0.4)) { selected = dosha }
+                  } label: {
+                    Text(dosha.name)
+                      .font(.manrope(16, .medium, relativeTo: .callout))
+                      .foregroundStyle(dosha.softInk)
+                      .overlay(alignment: .bottom) {
+                        Line()
+                          .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))
+                          .frame(height: 1)
+                          .offset(y: 3)
+                          .foregroundStyle(dosha.softInk.opacity(0.6))
+                      }
+                  }
+                  .buttonStyle(.plain)
+                  .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+              }
+            }
+            .sharedBackgroundVisibility(.hidden)
+          }
+        }
+    }
+  }
+}

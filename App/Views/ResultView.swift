@@ -12,6 +12,10 @@ struct ResultView: View {
 
   @State private var isRevealed = false
   @State private var exploring: Dosha?
+  /// Which moment the bridge shows: the hour (0) or the season (1).
+  @State private var momentPage = 0
+  /// The person's own dosha pages, opened from "Explore your doshas".
+  @State private var isExploringDoshas = false
   /// Takes the person to Today, when the app offers it.
   @Environment(\.openToday) private var openToday
   /// Shared by the open petal and the dosha page it grows into.
@@ -64,6 +68,9 @@ struct ResultView: View {
       // The open petal grows into the dosha's page.
       .navigationTransition(.zoom(sourceID: dosha, in: morph))
     }
+    .sheet(isPresented: $isExploringDoshas) {
+      YourDoshasView(doshas: constitution.dominant)
+    }
     .sheet(isPresented: $isShowingPrimer) {
       DoshaPrimerView()
     }
@@ -75,14 +82,21 @@ struct ResultView: View {
     }
   }
 
-  /// The bridge from a result to a day: what the blend is for, how this very hour meets it, and
-  /// the one clear way onward.
+  /// The bridge from a result to a day: what the blend is for, how this very moment meets it (the
+  /// hour, or swipe to the season), and the clear ways onward.
   private var meaning: some View {
     let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
+    let season = Season(rawValue: settings.seasonOverride) ?? .at()
     let hour = settings.phaseOverride >= 0 ? phase.representativeHour
       : Double(Calendar.current.component(.hour, from: .now)) + Double(Calendar.current.component(.minute, from: .now)) / 60
-    let around = Dosha.at(hour: hour)
     let own = constitution.dominant.first ?? .vata
+    let moments: [(around: Dosha, title: String, meeting: String)] = [
+      (Dosha.at(hour: hour), "Right now, it's a \(Dosha.at(hour: hour).name) \(phase.name.lowercased()).",
+       LearnTopic.meeting(Dosha.at(hour: hour), with: own, during: "these hours")),
+      (season.dosha, "Right now, it's \(season.dosha.name) \(season.name.lowercased()).",
+       LearnTopic.meeting(season.dosha, with: own, during: "this season")),
+    ]
+    let moment = moments[momentPage]
     return VStack(alignment: .leading, spacing: 14) {
       Eyebrow("What this means")
       Text("Your dosha is your own blend of nature's qualities. It becomes a way to notice how different times, seasons and places meet you.")
@@ -90,24 +104,75 @@ struct ResultView: View {
         .foregroundStyle(Palette.ink.opacity(0.85))
         .lineSpacing(5)
         .fixedSize(horizontal: false, vertical: true)
-      // How this very hour meets the person, along a thin thread in its dosha's colour.
-      VStack(alignment: .leading, spacing: 6) {
-        Text("Right now, it's a \(around.name) \(phase.name.lowercased()).")
-          .font(.fraunces(18, .italic, relativeTo: .body))
-          .foregroundStyle(around.softInk)
-        Text(LearnTopic.meeting(around, with: own, during: "these hours"))
-          .font(.manrope(15, relativeTo: .subheadline))
-          .foregroundStyle(Palette.softInk)
-          .lineSpacing(4)
-          .fixedSize(horizontal: false, vertical: true)
+      // How this moment meets the person: the hour, or swipe across to the season.
+      VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(moment.title)
+            .font(.fraunces(18, .italic, relativeTo: .body))
+            .foregroundStyle(moment.around.softInk)
+          Text(moment.meeting)
+            .font(.manrope(15, relativeTo: .subheadline))
+            .foregroundStyle(Palette.softInk)
+            .lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.leading, 14)
+        .overlay(alignment: .leading) {
+          Capsule().fill(moment.around.color.opacity(0.8)).frame(width: 2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .id(momentPage)
+        .transition(.asymmetric(
+          insertion: .opacity.combined(with: .offset(x: momentPage == 1 ? 30 : -30)),
+          removal: .opacity.combined(with: .offset(x: momentPage == 1 ? -30 : 30))))
+        // Two small marks: which moment is showing, and that there's another.
+        HStack(spacing: 6) {
+          ForEach(moments.indices, id: \.self) { index in
+            Circle()
+              .fill(index == momentPage ? moments[index].around.softInk : Palette.ink.opacity(0.2))
+              .frame(width: 6, height: 6)
+          }
+        }
+        .padding(.leading, 14)
+        .accessibilityHidden(true)
       }
-      .padding(.leading, 14)
-      .overlay(alignment: .leading) {
-        Capsule().fill(around.color.opacity(0.8)).frame(width: 2)
+      .contentShape(.rect)
+      .gesture(
+        DragGesture(minimumDistance: 20)
+          .onEnded { value in
+            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { momentPage = value.translation.width < 0 ? 1 : 0 }
+          }
+      )
+      .accessibilityElement(children: .combine)
+      .accessibilityHint("Swipe to switch between the time of day and the season")
+      .accessibilityAction(named: momentPage == 0 ? "Show the season" : "Show the time of day") {
+        withAnimation { momentPage = 1 - momentPage }
       }
-      Button("Explore your day") { openToday?() }
-        .buttonStyle(SoftButtonStyle())
-        .accessibilityHint("Goes to Today")
+
+      VStack(alignment: .leading, spacing: 4) {
+        Button("Explore your day") { openToday?() }
+          .buttonStyle(SoftButtonStyle())
+          .accessibilityHint("Goes to Today")
+        Button {
+          isExploringDoshas = true
+        } label: {
+          Text(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha")
+            .font(.fraunces(17, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.ink.opacity(0.75))
+            .overlay(alignment: .bottom) {
+              Line()
+                .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
+                .frame(height: 1)
+                .offset(y: 3)
+                .foregroundStyle(Palette.ink.opacity(0.4))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .tapTarget()
+        .accessibilityHint("Opens the full page for your dosha")
+      }
     }
   }
 
@@ -119,17 +184,9 @@ struct ResultView: View {
         ConstitutionBreakdown(constitution: constitution)
           .doshaAppearance(entrance, order: 2)
         meaning
+          .id("lotus")
           .doshaAppearance(entrance, order: 3)
-        VStack(alignment: .leading, spacing: 14) {
-          // A gold eyebrow, like "Your blend" above it.
-          Eyebrow(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha")
-            .accessibilityAddTraits(.isHeader)
-          // Each petal opens one facet, and each facet goes deeper one layer at a time.
-          DoshaLotus(doshas: constitution.dominant, transitionSpace: morph) { exploring = $0 }
-            .id("lotus")
-            .padding(.top, 6)
-        }
-        .doshaAppearance(entrance, order: 4)
+        // The lotus (DoshaLotus) rests for now; it may return on the dosha's full page.
 
 
         // Two quiet links on one line, both dotted, with a dot between.

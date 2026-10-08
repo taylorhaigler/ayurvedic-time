@@ -2320,16 +2320,15 @@ extension ReflectionView {
                     isNow: Bool, isAhead: Bool, allowsAdding: Bool) -> some View {
     let dosha = Dosha.at(hour: part.phase.representativeHour)
     return VStack(alignment: .leading, spacing: 14) {
-      // The part of the day and its dosha on one line: "MORNING · Kapha time".
+      // The part of the day, beside its icon.
       HStack(spacing: 12) {
         Image(systemName: part.symbol)
           .font(.system(size: 15, weight: .light))
           .foregroundStyle(isNow ? dosha.softInk : Palette.ink.opacity(isAhead ? 0.35 : 0.55))
           .frame(width: 24, height: 24)
-        (Text(part.name.uppercased()).font(.manrope(12, .semibold, relativeTo: .caption2)).tracking(1.4)
+        Text(part.name.uppercased())
+          .font(.manrope(12, .semibold, relativeTo: .caption2)).tracking(1.4)
           .foregroundStyle(Palette.ink.opacity(isNow ? 0.9 : 0.75))
-          + Text("  ·  ").foregroundStyle(Palette.ink.opacity(0.35))
-          + Text("\(dosha.name) time").font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk))
       }
       // Each moment hangs from the thread by a short line, indented beside it.
       ForEach(moments) { moment in

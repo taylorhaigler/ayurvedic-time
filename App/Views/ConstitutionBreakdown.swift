@@ -17,7 +17,7 @@ struct ConstitutionBreakdown: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    VStack(alignment: .leading, spacing: 12) {
       Eyebrow("Your Blend")
       ZStack {
         rows
@@ -29,7 +29,6 @@ struct ConstitutionBreakdown: View {
       }
     }
     // No card: the blend sits straight on the page's sky.
-    .padding(.vertical, 8)
     .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: didFinishCounting) { _, finished in
       finished && settings.haptics
     }
@@ -39,7 +38,7 @@ struct ConstitutionBreakdown: View {
   /// One soft bar shared by the three doshas in proportion, with each name and share beneath.
   private var rows: some View {
     let ranked = constitution.ranked
-    return VStack(alignment: .leading, spacing: 14) {
+    return VStack(alignment: .leading, spacing: 10) {
       GeometryReader { proxy in
         HStack(spacing: 3) {
           ForEach(ranked) { dosha in
@@ -53,21 +52,21 @@ struct ConstitutionBreakdown: View {
         .background(Capsule().fill(Palette.sand.opacity(0.25)))
         .clipShape(.capsule)
       }
-      .frame(height: 10)
+      .frame(height: 6)
 
       HStack(alignment: .firstTextBaseline, spacing: 0) {
         ForEach(Array(ranked.enumerated()), id: \.element) { index, dosha in
           let value = shown[dosha] ?? 0
           HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: dosha.symbol)
-              .font(.system(size: 13, weight: .light))
+              .font(.system(size: 12, weight: .light))
               .foregroundStyle(dosha.deepColor)
               .accessibilityHidden(true)
             Text(dosha.name)
-              .font(.fraunces(17, .medium, relativeTo: .headline))
+              .font(.manrope(14, .semibold, relativeTo: .subheadline))
               .foregroundStyle(dosha.deepColor)
             Text(value, format: .percent.precision(.fractionLength(0)))
-              .font(.manrope(14, .semibold, relativeTo: .subheadline))
+              .font(.manrope(14, relativeTo: .subheadline))
               .foregroundStyle(dosha.deepColor)
               .monospacedDigit()
               .contentTransition(.numericText(value: value))
@@ -108,18 +107,18 @@ private struct WatercolorSwirl: View {
       ZStack {
         ForEach(Array(doshas.enumerated()), id: \.element) { index, dosha in
           let angle = time * 1.4 + Double(index) * 2 * .pi / 3
-          let radius = 26 + sin(time * 2 + Double(index)) * 8
+          let radius = 20 + sin(time * 2 + Double(index)) * 6
           Circle()
             .fill(dosha.color.opacity(0.75))
-            .frame(width: 74, height: 74)
-            .blur(radius: 14)
+            .frame(width: 52, height: 52)
+            .blur(radius: 12)
             .offset(x: cos(angle) * radius * 1.6, y: sin(angle) * radius * 0.6)
             .blendMode(.multiply)
         }
       }
       .frame(maxWidth: .infinity)
     }
-    .frame(height: 140)
+    .frame(height: 70)
     .accessibilityHidden(true)
   }
 }
