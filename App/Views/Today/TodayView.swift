@@ -26,6 +26,8 @@ struct TodayView: View {
   /// Drives the gentle arrival: the sun rises into place, then the words fade in.
   @State private var hasArrived = false
   @State private var isDiscoveryOpen = false
+  /// Whether the dosha's own line beneath the recommendation is open.
+  @State private var isPersonalOpen = false
   /// The dosha whose page is open from today's discovery.
   @State private var learningDosha: Dosha?
   @State private var isSettlingFromClock = false
@@ -59,10 +61,9 @@ struct TodayView: View {
             .padding(.bottom, 10)
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
-              invitation
-                .padding(.bottom, 12)
-              // Beneath it, the same hour in this person's own terms.
-              personalLine(constitution)
+              // The recommendation, led by the person's own dosha; a tap on it unfolds the same
+              // hour in their own terms.
+              personalInvitation(constitution)
                 .padding(.bottom, 24)
               // A quiet second thought beneath the invitation; a tap unfolds it.
               VStack(alignment: .leading, spacing: 12) {
@@ -292,22 +293,51 @@ struct TodayView: View {
       .skyObstacle()
   }
 
-  /// One line under the recommendation, in the person's own terms: their dosha's orbs, then how
-  /// this hour meets them and one thing that may help.
-  private func personalLine(_ constitution: Constitution) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 10) {
-      HStack(spacing: -5) {
-        ForEach(constitution.dominant) { dosha in
-          Circle().fill(dosha.color).frame(width: 12, height: 12).blur(radius: 1.5)
+  /// The recommendation with the person's dosha as a small orb before its first line. Tapping the
+  /// orb unfolds, just beneath, how this hour meets their dosha and one thing that may help.
+  private func personalInvitation(_ constitution: Constitution) -> some View {
+    let lead = constitution.dominant.first ?? .vata
+    return VStack(alignment: .leading, spacing: 14) {
+      HStack(alignment: .firstTextBaseline, spacing: 12) {
+        Button {
+          withAnimation(.easeInOut(duration: 0.5)) { isPersonalOpen.toggle() }
+        } label: {
+          HStack(spacing: -5) {
+            ForEach(constitution.dominant) { dosha in
+              Circle().fill(dosha.color).frame(width: 14, height: 14).blur(radius: 1.5)
+            }
+          }
+          // A soft glow while open, so it reads as the way back.
+          .background {
+            Circle().fill(lead.color.opacity(isPersonalOpen ? 0.35 : 0)).frame(width: 30, height: 30).blur(radius: 6)
+          }
+          .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .tapTarget()
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 }
+        .accessibilityLabel("Your \(constitution.title)")
+        .accessibilityHint(isPersonalOpen ? "Hides how this hour meets your dosha" : "Shows how this hour meets your dosha")
+        Text(phase.invitation)
+          .font(TodayType.invitation)
+          .foregroundStyle(ink.opacity(0.88))
+          .lineSpacing(7)
+          .fixedSize(horizontal: false, vertical: true)
       }
-      .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-      .accessibilityHidden(true)
-      Text(Self.meeting(Dosha.at(hour: hour), constitution: constitution, part: phase.name.lowercased()))
-        .font(.manrope(16, relativeTo: .body))
-        .foregroundStyle(ink.opacity(0.85))
-        .lineSpacing(5)
-        .fixedSize(horizontal: false, vertical: true)
+      if isPersonalOpen {
+        Text(Self.meeting(Dosha.at(hour: hour), constitution: constitution, part: phase.name.lowercased()))
+          .font(.manrope(16, relativeTo: .body))
+          .foregroundStyle(ink.opacity(0.85))
+          .lineSpacing(5)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.leading, 14)
+          .overlay(alignment: .leading) {
+            Capsule().fill(lead.color.opacity(0.8)).frame(width: 2)
+          }
+          // In line with the recommendation's words, past the orb.
+          .padding(.leading, 26)
+          .transition(.opacity.combined(with: .offset(y: -4)))
+      }
     }
     .skyObstacle()
   }
