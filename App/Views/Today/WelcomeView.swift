@@ -30,6 +30,8 @@ struct WelcomeView: View {
   @State private var isLeaving = false
   /// Where the welcome is heading, so the sky can answer: the sun glides into Today, or the doshas bloom.
   @State private var exit: Exit?
+  /// "What is a dosha?", opened from the word itself.
+  @State private var isShowingPrimer = false
 
   private enum Exit { case today, discover }
 
@@ -56,7 +58,7 @@ struct WelcomeView: View {
 
       // Today's arc, with the sun or moon rising to where it is now. It stays put between pages.
       SunPath(phase: phase, hour: hour, rise: rise)
-        .frame(height: LayoutScale.of(exit == .today ? 256 : (isLast ? 150 : 200)))
+        .frame(height: LayoutScale.of(exit == .today ? 256 : (isLast ? 150 : 130)))
         .offset(y: exit == .today ? -44 : 0)
         .opacity(hasArrived ? (exit == .discover ? 0.3 : 0.9) : 0)
         .accessibilityHidden(true)
@@ -73,6 +75,11 @@ struct WelcomeView: View {
           .foregroundStyle(ink.opacity(0.9))
           .lineSpacing(6)
           .fixedSize(horizontal: false, vertical: true)
+          .tint(ink.opacity(0.9))
+          .environment(\.openURL, OpenURLAction { _ in
+            isShowingPrimer = true
+            return .handled
+          })
       }
       .padding(.horizontal, 28)
       .padding(.top, 12)
@@ -103,6 +110,7 @@ struct WelcomeView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .background { TodaySky(obstacles: []) }
     .overlay { if exit == .discover { DoshaBloom() } }
+    .sheet(isPresented: $isShowingPrimer) { DoshaPrimerView() }
     .contentShape(.rect)
     .onTapGesture { advance() }
     // Swipe back to an earlier page, or on to the next.
@@ -162,12 +170,25 @@ struct WelcomeView: View {
     }
   }
 
+  /// The second page's words, with "dosha" a gentle link to what a dosha is.
+  private var dosha: AttributedString {
+    var start = AttributedString("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a ")
+    start.font = .manrope(17, relativeTo: .body)
+    var word = AttributedString("dosha")
+    word.font = .fraunces(18, .italic, relativeTo: .body)
+    word.link = URL(string: "svara://what-is-a-dosha")
+    word.underlineStyle = Text.LineStyle(pattern: .dot, color: ink.opacity(0.5))
+    var end = AttributedString(".\n\nDiscover yours, then notice how the changing rhythms of time meet you.")
+    end.font = .manrope(17, relativeTo: .body)
+    return start + word + end
+  }
+
   private var words: Text {
     switch page {
     case 0:
-      Text("Āyurveda pays attention to the qualities of the day and the seasons—such as light and dark, warmth and coolness, movement and stillness.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
+      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
-      Text("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a dosha.\n\nDiscover yours, then notice how the changing rhythms of time meet you: what steadies you, and what stirs you.")
+      Text(dosha)
     }
   }
 
