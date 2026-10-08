@@ -19,13 +19,11 @@ struct WelcomeView: View {
   private let pageCount = 3
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at() }
-  private var season: Season { Season(rawValue: settings.seasonOverride) ?? .at() }
   private var hour: Double {
     if settings.phaseOverride >= 0 { return phase.representativeHour }
     let parts = Calendar.current.dateComponents([.hour, .minute], from: .now)
     return Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
   }
-  private var hourDosha: Dosha { Dosha.at(hour: hour) }
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.7) }
   private var isLast: Bool { page == pageCount - 1 }
   /// Once a way in is chosen, the words fade first and the sky melts into the page beneath.
@@ -56,7 +54,7 @@ struct WelcomeView: View {
 
       // Today's arc, with the sun or moon rising to where it is now. It stays put between pages.
       SunPath(phase: phase, hour: hour, rise: rise)
-        .frame(height: LayoutScale.of(exit == .today ? 256 : (isLast ? 220 : 290)))
+        .frame(height: LayoutScale.of(exit == .today ? 256 : (isLast ? 150 : 200)))
         .offset(y: exit == .today ? -44 : 0)
         .opacity(hasArrived ? (exit == .discover ? 0.3 : 0.9) : 0)
         .accessibilityHidden(true)
@@ -75,7 +73,7 @@ struct WelcomeView: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       .padding(.horizontal, 28)
-      .padding(.top, 20)
+      .padding(.top, 12)
       .id(page)
       .transition(.opacity)
       .opacity(isLeaving ? 0 : 1)
@@ -138,7 +136,7 @@ struct WelcomeView: View {
   private var eyebrow: String {
     switch page {
     case 0: "Welcome to Svara"
-    case 1: "Right now"
+    case 1: "Rhythms"
     default: "And you"
     }
   }
@@ -150,58 +148,21 @@ struct WelcomeView: View {
 
   private var headline: Text {
     switch page {
-    case 0:
-      Text("Every hour has its own feeling.")
-    case 1:
-      Text("A ") + name(hourDosha) + Text(" \(phase.name.lowercased()) in ")
-        + name(season.dosha) + Text(" \(season.name.lowercased()).")
-    default:
-      Text("You have a nature of your own.")
+    case 0: Text("In Āyurveda, time is shaped by nature")
+    case 1: Text("Time follows natural rhythms")
+    default: Text("Notice what is unique to you")
     }
   }
 
   private var words: Text {
     switch page {
     case 0:
-      Text("Āyurveda reads the day and the year by their qualities: warm or cool, heavy or light, still or moving.")
+      Text("Āyurveda pays attention to the qualities of the day and the seasons—such as light and dark, warmth and coolness, movement and stillness.")
     case 1:
-      Text("\(Self.sky(phase)): \(Self.hourQualities(hourDosha)) hours, in a \(Self.seasonQualities(season)) season. Each day, Svara offers a small way to meet the hour, and notices how you feel.")
+      Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons. Svara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
-      Text("Āyurveda calls it your dosha, a blend of ") + name(.vata) + Text(", ") + name(.pitta)
-        + Text(" and ") + name(.kapha) + Text(" that is yours alone. Knowing it shows how each hour meets you.")
-    }
-  }
-
-  /// What the sky is doing right now, in a few words.
-  private static func sky(_ phase: DayPhase) -> String {
-    switch phase {
-    case .dawn: "The sky is pale and still"
-    case .sunrise: "The sun is just rising and the light is soft"
-    case .morning: "The sun is climbing and the light is fresh"
-    case .midday: "The sun is high and the light is bright"
-    case .afternoon: "The sun is lowering and the light is warm"
-    case .sunset: "The sun is low and the light is golden"
-    case .evening: "The moon is rising and the light is low"
-    case .night: "The moon is up and the world is quiet"
-    }
-  }
-
-  /// The qualities of a dosha's hours, in a few words.
-  private static func hourQualities(_ dosha: Dosha) -> String {
-    switch dosha {
-    case .vata: "light, quick and moving"
-    case .pitta: "warm, bright and sharp"
-    case .kapha: "steady, slow and grounded"
-    }
-  }
-
-  /// The qualities of a season, in a few words.
-  private static func seasonQualities(_ season: Season) -> String {
-    switch season {
-    case .winter: "cold, still and heavy"
-    case .spring: "cool, damp and awakening"
-    case .summer: "hot, bright and intense"
-    case .autumn: "cool, dry and windy"
+      Text("Āyurveda describes three doshas—") + name(.vata) + Text(", ") + name(.pitta) + Text(" and ") + name(.kapha)
+        + Text("—as qualities that come together uniquely in each person. Discover yours, then use it as a lens to notice how you experience the changing rhythms of your day.")
     }
   }
 
