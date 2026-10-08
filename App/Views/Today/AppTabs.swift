@@ -421,6 +421,7 @@ struct ReflectionView: View {
     let target = next > .now ? Date.now : next
     guard !calendar.isDate(target, inSameDayAs: focus) || direction < 0 else { return }
     withAnimation(.easeInOut(duration: 0.5)) {
+      periodDirection = direction
       focus = target
       openEvidence = nil
     }
@@ -511,6 +512,8 @@ struct ReflectionView: View {
   /// The pattern in view.
   @State private var insightPage = 0
   @State private var insightDirection = 1
+  /// Which way the last week or season step went, so its picture slides in from that side.
+  @State private var periodDirection = 1
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
   /// Matches the dosha page's tighter top margin on shorter screens.
@@ -716,7 +719,7 @@ struct ReflectionView: View {
         Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
           .font(.system(size: 13, weight: .light))
           .foregroundStyle(Palette.ink.opacity(0.35))
-          .frame(width: 20, height: 44)
+          .frame(width: 26, height: 24)
           .contentShape(.rect)
       }
       .buttonStyle(.plain)
@@ -738,48 +741,52 @@ struct ReflectionView: View {
     let showsEvidence = openEvidence == insight.id
     let (headline, explanation) = Self.split(insight, text: text)
     return VStack(alignment: .leading, spacing: 10) {
-      Button {
-        withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
-      } label: {
+      // The headline across the full width; the answers rest at the end of the line beneath it,
+      // a soft reply rather than a row of buttons.
+      let toggle = { withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id } }
+      let answers = HStack(spacing: 0) {
+        answerButton(insight, feelsTrue: true, answer: answer)
+        answerButton(insight, feelsTrue: false, answer: answer)
+      }
+      .offset(y: 6)
+      VStack(alignment: .leading, spacing: 8) {
         // A short noticing, large, its feeling and dosha words in their colours.
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(alignment: .bottom, spacing: 6) {
           headline
             .font(.fraunces(22, relativeTo: .title2))
             .foregroundStyle(Palette.ink.opacity(0.9))
             .lineSpacing(2)
-          if let explanation {
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onTapGesture(perform: toggle)
+          if explanation == nil { answers }
+        }
+        if let explanation {
+          HStack(alignment: .bottom, spacing: 6) {
             Text(explanation)
               .font(.fraunces(16, relativeTo: .callout))
               .foregroundStyle(Palette.ink.opacity(0.55))
               .lineSpacing(3)
+              .multilineTextAlignment(.leading)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(.rect)
+              .onTapGesture(perform: toggle)
+            answers
           }
         }
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel(text)
-      .accessibilityHint(showsEvidence ? "Hides the reflections behind this" : "Shows the reflections behind this")
+      .accessibilityElement(children: .contain)
+      .accessibilityHint(showsEvidence ? "Tap the words to hide the reflections behind this" : "Tap the words to show the reflections behind this")
 
       if showsEvidence {
         evidenceList(insight)
           .transition(.opacity.combined(with: .offset(y: 4)))
       }
-
-      HStack(alignment: .center, spacing: 10) {
-        // Faint arrows through the patterns, quietly at the left.
-        if visibleInsights.count > 1 {
-          patternArrow(-1)
-          patternArrow(1)
-        }
-        Spacer()
-        answerButton(insight, feelsTrue: true, answer: answer)
-        answerButton(insight, feelsTrue: false, answer: answer)
-      }
-      .padding(.bottom, 4)
     }
+    .padding(.bottom, 14)
   }
 
   /// The pattern as a short headline and, when there is one, its dosha explanation beneath.
@@ -960,11 +967,17 @@ struct ReflectionView: View {
             .font(.fraunces(16, .italic, relativeTo: .callout))
             .foregroundStyle(Palette.softInk)
         } else {
+          // A quiet name for what this is, with the faint arrows through the patterns beside it.
+          HStack(spacing: 0) {
+            Eyebrow("Noticing")
+            Spacer()
+            patternArrow(-1)
+            patternArrow(1)
+          }
           insightPager(insights)
         }
       }
-      .padding(.top, 18)
-      .padding(.bottom, 4)
+      .padding(.top, 6)
       .frame(maxWidth: .infinity, alignment: .leading)
       // The pattern's feeling glows softly behind its words.
       .background(alignment: .topTrailing) {
@@ -1219,7 +1232,6 @@ struct ReflectionView: View {
           VStack(alignment: .leading, spacing: 14) {
             levelSummary
           }
-          .padding(.bottom, 10)
           .id(zoom)
           .transition(.modifier(active: TimeSoftening(amount: 1), identity: TimeSoftening(amount: 0)))
           reflectionDivider
@@ -2265,12 +2277,9 @@ extension ReflectionView {
   }
 
   /// Faint arrows around a quiet label, for stepping to an earlier or later week or season.
-  func periodStepper(_ label: String, atNow: Bool) -> some View {
+  func periodStepper(atNow: Bool) -> some View {
     HStack(spacing: 0) {
       faintArrowSmall("chevron.left", enabled: true) { step(-1) }
-      Text(label)
-        .font(.manrope(13, relativeTo: .footnote))
-        .foregroundStyle(Palette.softInk)
       faintArrowSmall("chevron.right", enabled: !atNow) { step(1) }
     }
   }
@@ -2420,15 +2429,18 @@ extension ReflectionView {
     let start = calendar.dateInterval(of: .weekOfYear, for: focus)?.start ?? focus
     let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
     let weeksBack = calendar.dateComponents([.weekOfYear], from: calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now, to: start).weekOfYear ?? 0
-    let label = weeksBack == 0 ? "This week" : weeksBack == -1 ? "Last week" : "\(-weeksBack) weeks ago"
     let chosen = days.first { calendar.isDate($0, inSameDayAs: focus) } ?? days[0]
     return VStack(alignment: .leading, spacing: 22) {
-      reflectionHeader("Your week") { periodStepper(label, atNow: weeksBack == 0) }
-      weekGrid(days, chosen: chosen)
-      VStack(alignment: .leading, spacing: 14) {
-        Eyebrow(chosen.formatted(.dateTime.weekday(.wide)))
-        dayThread(chosen, allowsAdding: false)
+      reflectionHeader("Your week") { periodStepper(atNow: weeksBack == 0) }
+      VStack(alignment: .leading, spacing: 22) {
+        weekGrid(days, chosen: chosen)
+        VStack(alignment: .leading, spacing: 14) {
+          Eyebrow(chosen.formatted(.dateTime.weekday(.wide)))
+          dayThread(chosen, allowsAdding: false)
+        }
       }
+      .id(start)
+      .transition(periodSlide)
     }
   }
 
@@ -2499,21 +2511,32 @@ extension ReflectionView {
             .foregroundStyle(Palette.softInk)
           }
           .buttonStyle(.plain)
-          periodStepper("", atNow: atNow)
+          periodStepper(atNow: atNow)
         }
       }
-      seasonWave(start: start, end: end, months: months, season: season)
-      reflectionDivider
-      VStack(alignment: .leading, spacing: 14) {
-        Eyebrow("Recent reflections")
-        if recent.isEmpty {
-          Text("Words you keep this season will gather here.")
-            .font(.fraunces(15, .italic, relativeTo: .callout))
-            .foregroundStyle(Palette.softInk)
+      VStack(alignment: .leading, spacing: 22) {
+        seasonWave(start: start, end: end, months: months, season: season)
+        reflectionDivider
+        VStack(alignment: .leading, spacing: 14) {
+          Eyebrow("Recent reflections")
+          if recent.isEmpty {
+            Text("Words you keep this season will gather here.")
+              .font(.fraunces(15, .italic, relativeTo: .callout))
+              .foregroundStyle(Palette.softInk)
+          }
+          if !recent.isEmpty { recentThread(Array(recent)) }
         }
-        if !recent.isEmpty { recentThread(Array(recent)) }
       }
+      .id(start)
+      .transition(periodSlide)
     }
+  }
+
+  /// A week or season slides in from the side it was stepped towards, like turning a page.
+  var periodSlide: AnyTransition {
+    .asymmetric(
+      insertion: .opacity.combined(with: .offset(x: periodDirection >= 0 ? 60 : -60)),
+      removal: .opacity.combined(with: .offset(x: periodDirection >= 0 ? -60 : 60)))
   }
 
   /// The season's recent words on a thread like the day's: each month a stop, its reflections hanging from it.
@@ -2559,6 +2582,18 @@ extension ReflectionView {
     }
   }
 
+  /// Steps from the season into a month's week: its latest check-in, or now for this month.
+  func openWeek(in month: Date) {
+    let calendar = Calendar.current
+    let target = calendar.isDate(month, equalTo: .now, toGranularity: .month) ? Date.now
+      : store.entries.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }.map(\.date).max()
+        ?? calendar.date(byAdding: .day, value: 14, to: month) ?? month
+    withAnimation(.easeInOut(duration: 0.5)) {
+      focus = target
+      zoom = .weeks
+    }
+  }
+
   func seasonWave(start: Date, end: Date, months: [Date], season: Season) -> some View {
     let calendar = Calendar.current
     let length = end.timeIntervalSince(start)
@@ -2574,7 +2609,10 @@ extension ReflectionView {
             let level = Double(Energy.allCases.firstIndex(of: entry.energy) ?? 2) / Double(Energy.allCases.count - 1)
             let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
             Button { if let note = note(for: entry) { onRevisit(note) } } label: {
-              feelingOrb(entry.energy.color, size: 11, seed: x / 40)
+              Circle()
+                .fill(entry.energy.color)
+                .frame(width: 9, height: 9)
+                .shadow(color: entry.energy.color.opacity(0.5), radius: 2.5)
                 .frame(width: 24, height: 24)
                 .contentShape(.circle)
             }
@@ -2588,10 +2626,18 @@ extension ReflectionView {
       HStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
           let isNow = calendar.isDate(month, equalTo: .now, toGranularity: .month)
-          Text(month.formatted(.dateTime.month(.wide)))
-            .font(.manrope(13, isNow ? .semibold : .regular, relativeTo: .caption))
-            .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.5))
-            .frame(maxWidth: .infinity)
+          // Tap a month to step closer: its latest week opens in the Week view.
+          Button { openWeek(in: month) } label: {
+            Text(month.formatted(.dateTime.month(.wide)))
+              .font(.manrope(13, isNow ? .semibold : .regular, relativeTo: .caption))
+              .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.5))
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 6)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .disabled(month > .now)
+          .accessibilityHint("Opens this month's week")
         }
       }
     }
