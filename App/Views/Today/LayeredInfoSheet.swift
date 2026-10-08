@@ -30,8 +30,8 @@ enum LearnTopic: Identifiable, Equatable {
 
   var title: String {
     switch self {
-    case .season(let season): "\(season.dosha.name) season"
-    case .time(_, let dosha): "\(dosha.name) time"
+    case .season(let season): "\(season.dosha.name) \(season.name.lowercased())"
+    case .time(let phase, let dosha): "\(dosha.name) \(phase.name.lowercased())"
     }
   }
 
@@ -216,13 +216,6 @@ struct LearnOverlay: View {
           .lineSpacing(5)
           .fixedSize(horizontal: false, vertical: true)
 
-        // What the word means, for anyone meeting it for the first time.
-        Text("\(topic.dosha.name) is one of Āyurveda's three doshas: names for the qualities found in nature, and in each of us.")
-          .font(.manrope(14, relativeTo: .footnote))
-          .foregroundStyle(ink.opacity(0.8))
-          .lineSpacing(3)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, -6)
 
         // Understand: the way deeper, only when asked for.
         Button(action: onOpenClock) {
