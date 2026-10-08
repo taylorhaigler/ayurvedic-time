@@ -38,15 +38,12 @@ struct WelcomeView: View {
       // Skip, always within reach.
       HStack {
         Spacer()
-        if !isLast {
-          Button("Skip") { leave(to: .today) }
-            .font(.manrope(16, .medium, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.85))
-            .buttonStyle(.plain)
-            .tapTarget()
-            .accessibilityHint("Goes to Today")
-            .transition(.opacity)
-        }
+        Button("Skip") { leave(to: .today) }
+          .font(.manrope(16, .medium, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.85))
+          .buttonStyle(.plain)
+          .tapTarget()
+          .accessibilityHint("Goes to Today")
       }
       .frame(height: 44)
       .padding(.horizontal, 28)
@@ -103,8 +100,18 @@ struct WelcomeView: View {
     .overlay { if exit == .discover { DoshaBloom() } }
     .contentShape(.rect)
     .onTapGesture { advance() }
+    // Swipe back to an earlier page, or on to the next.
+    .simultaneousGesture(
+      DragGesture(minimumDistance: 30)
+        .onEnded { value in
+          guard abs(value.translation.width) > abs(value.translation.height) * 1.5,
+                abs(value.translation.width) > 50 else { return }
+          value.translation.width > 0 ? goBack() : advance()
+        }
+    )
     .accessibilityElement(children: .contain)
     .accessibilityAction(named: "Continue") { advance() }
+    .accessibilityAction(named: "Back") { goBack() }
     .onAppear {
       withAnimation(.easeOut(duration: 1)) { hasArrived = true }
       // The sun climbs its arc to the present moment.
@@ -116,6 +123,11 @@ struct WelcomeView: View {
     guard !isLast, !isLeaving else { return }
     // A slow crossfade between pages, the sky holding still behind.
     withAnimation(.easeInOut(duration: 0.8)) { page += 1 }
+  }
+
+  private func goBack() {
+    guard page > 0, !isLeaving else { return }
+    withAnimation(.easeInOut(duration: 0.8)) { page -= 1 }
   }
 
   /// Fades the words, then hands over to Today or the evaluation as the sky melts away.
