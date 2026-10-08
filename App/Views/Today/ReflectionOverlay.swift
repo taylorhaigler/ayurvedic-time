@@ -97,11 +97,6 @@ struct ReflectionOverlay: View {
       feeling
       if !store.todayNotes.isEmpty { earlier }
 
-      Text(store.todayNotes.isEmpty ? phase.reflectionPrompt : phase.followUpPrompt)
-        .font(TodayType.question)
-        .foregroundStyle(ink.opacity(0.9))
-        .fixedSize(horizontal: false, vertical: true)
-
       // A soft, borderless space to write in.
       TextField("What are you noticing right now?", text: $text, axis: .vertical)
         .font(.fraunces(17, .italic, relativeTo: .body))
@@ -146,7 +141,7 @@ struct ReflectionOverlay: View {
         } label: {
           HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("You're feeling \(current.rawValue).")
-              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .font(.fraunces(19, .italic, relativeTo: .title3))
               .foregroundStyle(ink.opacity(0.85))
             Text(isChangingFeeling ? "done" : "change")
               .font(TodayType.detail)
@@ -165,8 +160,8 @@ struct ReflectionOverlay: View {
       // No check-in yet today, as when reflecting from the Reflection tab: choose a feeling here.
       VStack(alignment: .leading, spacing: 12) {
         Text("How does this moment feel?")
-          .font(.fraunces(16, .italic, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.7))
+          .font(.fraunces(19, .italic, relativeTo: .title3))
+          .foregroundStyle(ink.opacity(0.8))
         feelingOrbs(current: nil)
       }
     }
@@ -507,7 +502,7 @@ struct FeelingOverlay: View {
           .transition(.opacity)
         } else {
           // Continue into a reflection, right here.
-          TextField(Calendar.current.isDateInToday(entry.date) ? phase.reflectionPrompt : "What do you remember of this moment?",
+          TextField(Calendar.current.isDateInToday(entry.date) ? "What are you noticing right now?" : "What do you remember of this moment?",
                     text: $text, axis: .vertical)
             .font(.fraunces(17, .italic, relativeTo: .body))
             .foregroundStyle(ink)

@@ -28,7 +28,7 @@ struct ContentView: View {
         case .result(let constitution):
           ResultView(
             constitution: constitution,
-            onRetake: { path = [.evaluation(resuming: nil)] },
+            onRetake: { path = [] },
             onDone: { path = [] }
           )
           // The result becomes the lens for Today.
@@ -37,7 +37,7 @@ struct ContentView: View {
           // Your dosha, already known: the reveal page with no tally first.
           ResultView(
             constitution: constitution,
-            onRetake: { path = [.evaluation(resuming: nil)] },
+            onRetake: { path = [] },
             onDone: { path = [] },
             startsRevealed: true
           )
@@ -45,7 +45,7 @@ struct ContentView: View {
           // Straight to the lotus, without the tally and reveal.
           ResultView(
             constitution: constitution,
-            onRetake: { path = [.evaluation(resuming: nil)] },
+            onRetake: { path = [] },
             onDone: { path = [] },
             startsAtLotus: true
           )
