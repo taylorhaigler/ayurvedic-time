@@ -54,8 +54,9 @@ struct TodayView: View {
             .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .top)))
         } else {
         VStack(alignment: .leading, spacing: 0) {
+          // The recommendation follows the hour and season closely, as one thought.
           header
-            .padding(.bottom, 36)
+            .padding(.bottom, 18)
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
