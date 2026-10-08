@@ -249,7 +249,7 @@ struct ClockOverlay: View {
               VStack(alignment: .leading, spacing: 16) {
                 ForEach(0..<min(depth, layers.count), id: \.self) { index in
                   Text(layers[index])
-                    .font(.manrope(14, relativeTo: .subheadline))
+                    .font(.manrope(17, relativeTo: .body))
                     .foregroundStyle(ink)
                     .lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true)
@@ -391,7 +391,7 @@ struct ClockOverlay: View {
 
         if isShowingPersonal {
           Text(doshas.map { LearnTopic.meeting(around, with: $0, during: when) }.joined(separator: "\n\n"))
-            .font(.manrope(14, relativeTo: .subheadline))
+            .font(.manrope(17, relativeTo: .body))
             .foregroundStyle(ink)
             .lineSpacing(6)
             .fixedSize(horizontal: false, vertical: true)
@@ -404,7 +404,7 @@ struct ClockOverlay: View {
       }
     } else {
       Text("Once you know your dosha, you can see how \(when == "this season" ? "this season meets" : "these hours meet") your own nature.")
-        .font(.fraunces(14, .italic, relativeTo: .footnote))
+        .font(.fraunces(16, .italic, relativeTo: .callout))
         .foregroundStyle(ink.opacity(0.85))
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -419,7 +419,7 @@ struct ClockOverlay: View {
         if isInline {
           // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
           Text(dosha.shortHours(atNight: isNight))
-            .font(TodayType.detail)
+            .font(.manrope(16, .medium, relativeTo: .callout))
             .foregroundStyle(ink.opacity(0.85))
           // How this meets your dosha, just beneath the time or season it's about.
           personal
@@ -446,7 +446,7 @@ struct ClockOverlay: View {
         if isInline {
           // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
           Text(item.name)
-            .font(TodayType.detail)
+            .font(.manrope(16, .medium, relativeTo: .callout))
             .foregroundStyle(ink.opacity(0.85))
           // How this meets your dosha, just beneath the time or season it's about.
           personal
@@ -1020,7 +1020,7 @@ struct RhythmArc: View {
         }
         // Now in words, just inside the arc beside the bloom.
         label
-          .font(.manrope(12, .medium, relativeTo: .caption))
+          .font(.manrope(14, .medium, relativeTo: .footnote))
           .foregroundStyle(ink.opacity(0.85))
           .fixedSize()
           .position(x: center.x + radius * 0.36 * cos(nowAngle.radians),

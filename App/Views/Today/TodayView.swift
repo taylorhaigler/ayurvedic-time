@@ -420,6 +420,8 @@ struct EnergyCheckIn: View {
 
   /// Where the orb sits along the spectrum, from 0 (quiet) to 1 (restless).
   @State private var position = 0.5
+  /// The measured centre of each feeling word, so the orb's stops rest right over the words.
+  @State private var wordCentres: [CGFloat] = []
   @State private var isDragging = false
   @State private var chosen: Energy?
   /// After a choice is noted, the track folds away into a chip.
@@ -527,15 +529,37 @@ struct EnergyCheckIn: View {
     isSettled = true
   }
 
+  /// The orb's stops: the centres of the five words, or even fifths until they're measured.
+  private func stops(_ width: CGFloat) -> [CGFloat] {
+    if wordCentres.count == energies.count, wordCentres.allSatisfy({ $0 > 0 }) { return wordCentres }
+    return (0..<energies.count).map { width / 10 + width * 0.8 * CGFloat($0) / CGFloat(energies.count - 1) }
+  }
+
+  /// Where a place on the spectrum (0 to 1) sits across the track, gliding from word to word.
+  private func spot(_ position: Double, width: CGFloat) -> CGFloat {
+    let points = stops(width)
+    let scaled = min(max(position, 0), 1) * Double(points.count - 1)
+    let index = min(Int(scaled), points.count - 2)
+    return points[index] + (points[index + 1] - points[index]) * (scaled - Double(index))
+  }
+
+  /// The place on the spectrum (0 to 1) under a point on the track.
+  private func place(_ x: CGFloat, width: CGFloat) -> Double {
+    let points = stops(width)
+    guard x > points[0] else { return 0 }
+    for index in 0..<(points.count - 1) where x <= points[index + 1] {
+      let t = (x - points[index]) / max(points[index + 1] - points[index], 1)
+      return (Double(index) + t) / Double(points.count - 1)
+    }
+    return 1
+  }
+
   /// The soft gradient track, the orb that rides it, and the five words beneath.
   private var spectrum: some View {
     GeometryReader { proxy in
       let width = proxy.size.width
       let orb: CGFloat = 54
-      // The five feelings sit at the centres of five equal columns, so the words spread evenly
-      // across the full width and the orb's stops line up beneath them.
-      let inset = width / 10
-      let x = inset + (width - inset * 2) * position
+      let x = spot(position, width: width)
       ZStack(alignment: .topLeading) {
         Capsule()
           .fill(LinearGradient(colors: energies.map(\.color), startPoint: .leading, endPoint: .trailing))
@@ -555,17 +579,26 @@ struct EnergyCheckIn: View {
           .offset(x: x - orb / 2, y: isNoting ? -8 : 0)
           .allowsHitTesting(false)
 
-        // The five words, the one under the orb a little stronger.
-        ForEach(Array(energies.enumerated()), id: \.offset) { index, energy in
-          let fx = inset + (width - inset * 2) * Double(index) / Double(energies.count - 1)
-          Text(energy.rawValue)
-            .font(TodayType.detail)
-            .fontWeight(hovered == energy && (isDragging || chosen != nil) ? .semibold : .regular)
-            .foregroundStyle(ink.opacity(hovered == energy && (isDragging || chosen != nil) ? 1 : 0.85))
-            .fixedSize()
-            .position(x: fx, y: orb + 22)
+        // The five words in gold with equal gaps between them, edge to edge, the one under the orb
+        // a little stronger.
+        HStack(spacing: 0) {
+          ForEach(Array(energies.enumerated()), id: \.offset) { index, energy in
+            if index > 0 { Spacer(minLength: 6) }
+            Text(energy.rawValue)
+              .font(TodayType.detail)
+              .fontWeight(hovered == energy && (isDragging || chosen != nil) ? .semibold : .regular)
+              .foregroundStyle(Palette.accent)
+              .fixedSize()
+              .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("spectrum")).midX } action: { centre in
+                if wordCentres.count != energies.count { wordCentres = Array(repeating: 0, count: energies.count) }
+                wordCentres[index] = centre
+              }
+          }
         }
+        .frame(width: width)
+        .offset(y: orb + 12)
       }
+      .coordinateSpace(.named("spectrum"))
       // Drag anywhere along the track (or tap a word) to move the orb there.
       .frame(width: width, height: 94, alignment: .topLeading)
       .contentShape(.rect)
@@ -574,7 +607,7 @@ struct EnergyCheckIn: View {
           .onChanged { value in
             isDragging = true
             isNoting = false
-            position = min(max((value.location.x - inset) / (width - inset * 2), 0), 1)
+            position = place(value.location.x, width: width)
           }
           .onEnded { _ in commit() }
       )
