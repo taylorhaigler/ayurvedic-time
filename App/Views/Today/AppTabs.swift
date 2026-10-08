@@ -982,9 +982,7 @@ struct ReflectionView: View {
           // Before there's anything to notice: what will gather here, and how.
           VStack(alignment: .leading, spacing: 10) {
             Eyebrow("Noticing")
-            Text(store.entries.isEmpty
-                 ? "As you check in, Svara will begin to notice patterns in how you feel. They'll gather here."
-                 : "Patterns will appear here as your check-ins gather.")
+            Text("As you leave reflections, noticed patterns will gather here.")
               .font(.fraunces(17, .italic, relativeTo: .callout))
               .foregroundStyle(Palette.softInk)
               .lineSpacing(4)
