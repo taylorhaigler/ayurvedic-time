@@ -276,7 +276,7 @@ struct TodayView: View {
         Capsule().fill(discovery.dosha.color.opacity(0.8)).frame(width: 2)
       }
       Button { learningDosha = discovery.dosha } label: {
-        Label("Learn about \(discovery.dosha.name)", systemImage: "arrow.right")
+        Label("Learn more", systemImage: "arrow.right")
           .labelStyle(TrailingIconLabelStyle())
           .font(.fraunces(16, .italic, relativeTo: .callout))
           .foregroundStyle(discovery.dosha.deepColor)
@@ -284,6 +284,7 @@ struct TodayView: View {
       }
       .buttonStyle(.plain)
       .tapTarget()
+      .accessibilityLabel("Learn more about \(discovery.dosha.name)")
       .padding(.top, 2)
     }
     .transition(.opacity.combined(with: .offset(y: -4)))

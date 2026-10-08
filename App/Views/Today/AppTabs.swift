@@ -958,7 +958,7 @@ struct ReflectionView: View {
           VStack(alignment: .leading, spacing: 10) {
             Eyebrow("Noticing")
             Text(store.entries.isEmpty
-                 ? "As you check in through the day, Svara will begin to notice gentle patterns in how you feel. They'll gather here."
+                 ? "As you check in, Svara will begin to notice patterns in how you feel. They'll gather here."
                  : "Patterns will appear here as your check-ins gather.")
               .font(.fraunces(17, .italic, relativeTo: .callout))
               .foregroundStyle(Palette.softInk)
