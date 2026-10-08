@@ -35,36 +35,59 @@ enum LearnTopic: Identifiable, Equatable {
     }
   }
 
-  var intro: String {
+  /// The first thing to notice: a few qualities, set apart by dots.
+  var qualities: String {
     switch self {
-    case .season(let season): "\(season.name) carries the qualities of \(season.dosha.name)."
-    case .time(_, let dosha): "These hours carry the qualities of \(dosha.name)."
+    case .season(let season):
+      switch season {
+      case .autumn: "Cool · dry · light · mobile"
+      case .summer: "Hot · bright · sharp · intense"
+      case .winter: "Cold · heavy · still · slow"
+      case .spring: "Cool · moist · soft · heavy"
+      }
+    case .time(_, let dosha):
+      switch dosha {
+      case .vata: "Light · quick · moving"
+      case .pitta: "Warm · sharp · focused"
+      case .kapha: "Steady · calm · grounded"
+      }
     }
   }
 
-  /// Information that unfolds one layer at a time: what's around you, what it means for your own
-  /// dosha (or doshas), and the Āyurvedic cycle behind it.
-  func layers(for constitution: Constitution?) -> [String] {
-    let doshas = constitution?.dominant ?? []
+  /// Why it's described this way, in one sentence, as tradition rather than fact.
+  var explanation: String {
     switch self {
     case .season(let season):
-      var layers = [season.why]
-      if doshas.isEmpty {
-        layers.append(season.inYou)
-      } else {
-        layers.append(doshas.map { Self.meeting(season.dosha, with: $0, during: "this season") }.joined(separator: "\n\n"))
+      switch season {
+      case .autumn: return "Autumn is traditionally associated with Vata qualities as the air becomes cooler, drier and more changeable."
+      case .summer: return "Summer is traditionally associated with Pitta qualities as the days grow long, bright and hot."
+      case .winter: return "Winter is traditionally associated with Kapha qualities as the cold deepens and nature slows to rest."
+      case .spring: return "Spring is traditionally associated with Kapha qualities as the earth thaws, damp and soft with new growth."
       }
-      layers.append("Āyurveda follows the doshas through the year: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.")
-      return layers
-    case .time(_, let dosha):
-      var layers = [dosha.hoursFeel]
-      if doshas.isEmpty {
-        layers.append("Once you know your dosha, you can notice how these hours meet your own nature.")
-      } else {
-        layers.append(doshas.map { Self.meeting(dosha, with: $0, during: "these hours") }.joined(separator: "\n\n"))
+    case .time(let phase, let dosha):
+      let night: Set<DayPhase> = [.evening, .night, .dawn]
+      let when: String
+      let nouns: String
+      switch dosha {
+      case .kapha:
+        when = [.sunset, .evening, .night].contains(phase) ? "the evening" : "the morning"
+        nouns = "steadiness, heaviness and calm"
+      case .pitta:
+        when = night.contains(phase) ? "the middle of the night" : "the middle of the day"
+        nouns = "warmth, sharpness and focus"
+      case .vata:
+        when = night.contains(phase) ? "the hours before dawn" : "the afternoon"
+        nouns = "lightness, movement and change"
       }
-      layers.append("Each day moves through the doshas twice: Kapha from 6 to 10, Pitta from 10 to 2, and Vata from 2 to 6, once in daylight and once at night.")
-      return layers
+      return "Traditionally, \(when) is associated with \(dosha.name) qualities: \(nouns)."
+    }
+  }
+
+  /// The way deeper, into the Āyurvedic clock's day or year.
+  var exploreTitle: String {
+    switch self {
+    case .season: "Explore the season"
+    case .time: "Explore the Āyurvedic clock"
     }
   }
 
@@ -119,20 +142,16 @@ extension DayPhase {
   }
 }
 
-/// A soft card that pops up over a dimmed Today: the topic's intro, then layers along a thin thread,
-/// one "Go deeper" at a time, ending with a link onward to your dosha's qualities.
+/// A soft card that pops up over a dimmed Today, the first step into Āyurveda: what this moment is
+/// (its name and qualities), one line on why it's described that way, and the way deeper into the
+/// Āyurvedic clock, where the fuller story waits.
 struct LearnOverlay: View {
   var topic: LearnTopic
-  var constitution: Constitution?
-  var link: (title: String, action: () -> Void)
   /// Opens the Āyurvedic clock, on the day for a time or the year for a season.
   var onOpenClock: () -> Void = {}
   var onClose: () -> Void
 
-  @State private var depth = 0
-
   private var ink: Color { topic.dosha.deepColor.mix(with: Palette.ink, by: 0.45) }
-  private var layers: [String] { topic.layers(for: constitution) }
 
   var body: some View {
     ZStack {
@@ -142,14 +161,17 @@ struct LearnOverlay: View {
         .onTapGesture(perform: onClose)
         .accessibilityHidden(true)
 
-      VStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: 18) {
         HStack(alignment: .top, spacing: 12) {
-          // Like every page: a gold eyebrow, then the headline in the hour's ink.
+          // Notice: what this moment is called, and how it feels.
           VStack(alignment: .leading, spacing: 8) {
             Eyebrow(topic.eyebrow)
             Text(topic.title)
               .font(.fraunces(26, relativeTo: .title2))
               .headlineInk()
+            Text(topic.qualities)
+              .font(.fraunces(18, .italic, relativeTo: .body))
+              .foregroundStyle(topic.dosha.softInk)
           }
           Spacer()
           Button("Close", systemImage: "xmark", action: onClose)
@@ -161,68 +183,21 @@ struct LearnOverlay: View {
             .contentShape(.rect)
         }
 
-        Text(topic.intro)
-          .font(.fraunces(17, .italic, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.85))
+        // Explore: why it's described this way, in one line.
+        Text(topic.explanation)
+          .font(.manrope(16, relativeTo: .body))
+          .foregroundStyle(ink.opacity(0.9))
+          .lineSpacing(5)
           .fixedSize(horizontal: false, vertical: true)
 
-        ScrollView {
-          VStack(alignment: .leading, spacing: 14) {
-            ForEach(0...min(depth, layers.count - 1), id: \.self) { index in
-              Text(layers[index])
-                .font(.manrope(15, relativeTo: .subheadline))
-                .foregroundStyle(ink)
-                .lineSpacing(5)
-                .fixedSize(horizontal: false, vertical: true)
-                .transition(.opacity.combined(with: .offset(y: 6)))
-            }
-          }
-          .padding(.leading, 14)
-          .overlay(alignment: .leading) {
-            Capsule().fill(topic.dosha.color.opacity(0.8)).frame(width: 2)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: 340)
-        .fixedSize(horizontal: false, vertical: true)
-
-        if depth < layers.count - 1 {
-          MoreChevron(color: ink) {
-            withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
-          }
-          .padding(.top, -10)
-        } else {
-          Button(action: link.action) {
-            Label(link.title, systemImage: "arrow.right")
-              .labelStyle(TrailingIconLabelStyle())
-              .font(.fraunces(17, .italic, relativeTo: .callout))
-              .foregroundStyle(topic.dosha.deepColor)
-              .frame(minHeight: 36)
-          }
-          .buttonStyle(.plain)
-          .tapTarget()
-          .transition(.opacity)
-        }
-
-        // Always within reach: the whole cycle on the Āyurvedic clock.
+        // Understand: the way deeper, only when asked for.
         Button(action: onOpenClock) {
-          HStack(spacing: 8) {
-            Image(systemName: "circle.dotted")
-              .font(.system(size: 13, weight: .light))
-            Text("See it on the Āyurvedic clock")
-              .font(.fraunces(15, .italic, relativeTo: .callout))
-              .overlay(alignment: .bottom) {
-                Line()
-                  .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-                  .frame(height: 1)
-                  .offset(y: 3)
-                  .opacity(0.6)
-              }
-          }
-          .foregroundStyle(ink.opacity(0.7))
-          .frame(minHeight: 32)
-          .contentShape(.rect)
+          Label(topic.exploreTitle, systemImage: "arrow.right")
+            .labelStyle(TrailingIconLabelStyle())
+            .font(.fraunces(17, .italic, relativeTo: .callout))
+            .foregroundStyle(topic.dosha.deepColor)
+            .frame(minHeight: 36)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .tapTarget()

@@ -43,12 +43,6 @@ struct AppRoot: View {
   }
   @Environment(EvaluationStore.self) private var evaluationStore
 
-  /// The onward link from a learn pop-up: to your dosha's (or doshas') qualities in the lotus.
-  private var seeQualitiesTitle: String {
-    guard let constitution = reflections.constitution else { return "Discover your dosha" }
-    return constitution.dominant.count > 1 ? "See your doshas' qualities" : "See your dosha's qualities"
-  }
-
   /// The evaluation and its reveal are focused moments, so the tab bar steps aside.
   /// Only the evaluation itself is a focused moment; your result is a page like any other.
   private var showsTabBar: Bool {
@@ -67,10 +61,6 @@ struct AppRoot: View {
           onDiscover: { tab = .dosha },
           onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } },
           onSettings: { isShowingSettings = true },
-          onExplore: {
-            tab = .dosha
-            path = reflections.constitution.map { [.explore($0)] } ?? []
-          },
           onReveal: { constitution in
             tab = .dosha
             path = [.result(constitution)]
@@ -142,12 +132,6 @@ struct AppRoot: View {
       if let topic = learning {
         LearnOverlay(
           topic: topic,
-          constitution: reflections.constitution,
-          link: (seeQualitiesTitle, {
-            withAnimation(.easeIn(duration: 0.25)) { learning = nil }
-            tab = .dosha
-            path = reflections.constitution.map { [.explore($0)] } ?? []
-          }),
           onOpenClock: {
             if case .season = topic { clockMode = .year } else { clockMode = .day }
             withAnimation(.smooth(duration: 0.7)) {

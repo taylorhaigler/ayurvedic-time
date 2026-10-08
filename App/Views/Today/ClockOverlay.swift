@@ -284,7 +284,8 @@ struct ClockOverlay: View {
           MoreChevron(color: ink) {
             withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
           }
-          .padding(.top, -20)
+          // Close enough to belong to the words, with room to breathe beneath their last line.
+          .padding(.top, -6)
           .transition(.opacity)
         }
       }

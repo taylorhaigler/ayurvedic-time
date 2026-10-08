@@ -313,7 +313,7 @@ struct DoshaLotus: View {
         MoreChevron {
           withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
         }
-        .padding(.top, -8)
+        .padding(.top, 4)
       } else {
         // The way onward, resting at the right of the card like every quiet button.
         HStack {

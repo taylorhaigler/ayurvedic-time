@@ -7,8 +7,6 @@ struct TodayView: View {
   var onDiscover: () -> Void
   var onReflect: () -> Void
   var onSettings: () -> Void = {}
-  /// Opens the person's dosha cards.
-  var onExplore: () -> Void = {}
   /// Reveals a constitution reached through the daily questions.
   var onReveal: (Constitution) -> Void = { _ in }
   /// Opens the person's dosha (its lotus), or the evaluation if they haven't one yet.
@@ -28,6 +26,8 @@ struct TodayView: View {
   /// Drives the gentle arrival: the sun rises into place, then the words fade in.
   @State private var hasArrived = false
   @State private var isDiscoveryOpen = false
+  /// The dosha whose page is open from today's discovery.
+  @State private var learningDosha: Dosha?
   @State private var isSettlingFromClock = false
 
   private var phase: DayPhase { DayPhase(rawValue: settings.phaseOverride) ?? .at(now) }
@@ -65,7 +65,7 @@ struct TodayView: View {
               VStack(alignment: .leading, spacing: 12) {
                 discoveryLabel
                 if isDiscoveryOpen {
-                  discovery(DailyDiscovery(doshas: constitution.dominant, phase: phase, season: season, date: now))
+                  discovery(DailyDiscovery(doshas: constitution.dominant, season: season, date: now))
                 }
               }
               .skyObstacle()
@@ -112,6 +112,12 @@ struct TodayView: View {
     }
     .animation(.easeInOut(duration: 0.8), value: phase)
     .animation(.easeInOut(duration: 0.8), value: season)
+    // Learn about a dosha, from today's discovery: its own page, the same one as in Explore.
+    .sheet(item: $learningDosha) { dosha in
+      NavigationStack {
+        DoshaDetailView(dosha: dosha)
+      }
+    }
     .task {
       // Keep the sky in step with the clock.
       while !Task.isCancelled {
@@ -249,30 +255,31 @@ struct TodayView: View {
     .accessibilityHint(isDiscoveryOpen ? "Hides today's discovery" : "Reveals today's discovery")
   }
 
-  /// Today's insight, shown beneath the header once the label is tapped.
+  /// Today's discovery, unfolded: one small idea, something to notice in your own day, and a way to
+  /// learn more about it, only if you'd like to.
   private func discovery(_ discovery: DailyDiscovery) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      // A quiet italic thought along a thin thread in the dosha's colour.
-      Text(discovery.text)
-        .font(.fraunces(17, .italic, relativeTo: .body))
-        .foregroundStyle(ink.opacity(0.8))
-        .lineSpacing(6)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.leading, 14)
-        .overlay(alignment: .leading) {
-          Capsule().fill(discovery.dosha.color.opacity(0.8)).frame(width: 2)
-        }
-      Button(action: onExplore) {
-        Text((store.constitution?.dominant.count ?? 1) > 1 ? "More about your doshas" : "More about your dosha")
-          .font(.fraunces(15, .italic, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.7))
-          .overlay(alignment: .bottom) {
-            Line()
-              .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
-              .frame(height: 1)
-              .offset(y: 3)
-              .foregroundStyle(ink.opacity(0.4))
-          }
+      // Along a thin thread in the dosha's colour: the idea, then the invitation.
+      VStack(alignment: .leading, spacing: 8) {
+        Text(discovery.concept)
+          .font(.fraunces(18, relativeTo: .body))
+          .foregroundStyle(ink.opacity(0.9))
+          .lineSpacing(4)
+        Text(discovery.notice)
+          .font(.fraunces(17, .italic, relativeTo: .body))
+          .foregroundStyle(ink.opacity(0.85))
+          .lineSpacing(5)
+      }
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.leading, 14)
+      .overlay(alignment: .leading) {
+        Capsule().fill(discovery.dosha.color.opacity(0.8)).frame(width: 2)
+      }
+      Button { learningDosha = discovery.dosha } label: {
+        Label("Learn about \(discovery.dosha.name)", systemImage: "arrow.right")
+          .labelStyle(TrailingIconLabelStyle())
+          .font(.fraunces(16, .italic, relativeTo: .callout))
+          .foregroundStyle(discovery.dosha.deepColor)
           .contentShape(.rect)
       }
       .buttonStyle(.plain)
@@ -873,72 +880,58 @@ struct BreathingOrb: View {
   }
 }
 
-/// One facet of the person's dosha for today. It changes each day, and the hour and season choose
-/// which side of the dosha it shows: the mind in Vata hours, gifts in Pitta hours, the body in Kapha
-/// hours, and every few days how the season meets them.
+/// Today's discovery: one small Āyurvedic idea, an invitation to notice it in your own day, and a way
+/// to learn more. It changes each day, turning between your own doshas and the season's.
 struct DailyDiscovery {
   /// The person's leading doshas: one, two or all three.
   var doshas: [Dosha]
-  var phase: DayPhase
   var season: Season
   var date: Date
 
-  /// The first leading dosha, for colouring the link.
-  var dosha: Dosha { doshas.first ?? .vata }
-
   private var day: Int { Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1 }
-  private var showsSeason: Bool { day % 4 == 0 }
 
-  /// The doshas named together: "Vata", "Vata and Kapha" or "Vata, Pitta and Kapha".
-  private var names: String {
-    let all = doshas.map(\.name)
-    guard all.count > 1 else { return all.first ?? "" }
-    return all.dropLast().joined(separator: ", ") + " and " + (all.last ?? "")
+  /// The dosha today's idea is about: your own on most days, the season's every third day.
+  var dosha: Dosha {
+    if day % 3 == 0 || doshas.isEmpty { return season.dosha }
+    return doshas[day % doshas.count]
   }
 
-  /// What today's discovery is about, e.g. "Vata and Kapha in the body".
-  var topic: String {
-    if showsSeason { return "\(names) in \(season.name.lowercased())" }
-    switch phase.dosha {
-    case .vata: return "\(names) in the mind"
-    case .pitta: return doshas.count > 1 ? "the gifts of \(names)" : "\(names) and its gifts"
-    case .kapha: return "\(names) in the body"
-    }
+  private var idea: (concept: String, notice: String) {
+    let ideas = Self.ideas(for: dosha)
+    return ideas[(day / 3) % ideas.count]
   }
 
-  /// A small line naming the moment the discovery was chosen for: "for a Kapha evening".
-  func moment(_ hourDosha: Dosha) -> String {
-    showsSeason ? "for \(season.name.lowercased()), \(season.dosha.name) season" : "for a \(hourDosha.name) \(phase.name.lowercased())"
-  }
+  /// The small idea: "Vata is associated with movement and change."
+  var concept: String { idea.concept }
+  /// Something to notice in your own day.
+  var notice: String { idea.notice }
 
-  /// One short line for each of the person's leading doshas.
-  var text: String {
-    let lines = doshas.map(line(for:)).joined(separator: "\n")
-    // One gentle closing thought, said once.
-    guard !showsSeason else { return lines }
-    switch phase.dosha {
-    case .vata: return lines + "\nSomething to notice as the hours pass."
-    case .kapha: return lines + "\nA gentle thing to notice today."
-    case .pitta: return lines
-    }
-  }
-
-  private func line(for dosha: Dosha) -> String {
-    let profile = dosha.profile
-    if showsSeason {
-      return LearnTopic.meeting(season.dosha, with: dosha, during: "this season")
-    }
-    func lower(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
-    switch phase.dosha {
-    case .vata:
-      let trait = lower(profile.mind[day % profile.mind.count]).trimmingCharacters(in: CharacterSet(charactersIn: "."))
-      return "\(dosha.name) often shows in the mind as \(trait)."
-    case .pitta:
-      let gift = profile.gifts[day % profile.gifts.count]
-      return "One of \(dosha.name)'s gifts is \(gift.name.lowercased()). \(gift.meaning)"
-    case .kapha:
-      let trait = lower(profile.body[day % profile.body.count]).trimmingCharacters(in: CharacterSet(charactersIn: "."))
-      return "\(dosha.name) often shows in the body as \(trait)."
+  private static func ideas(for dosha: Dosha) -> [(concept: String, notice: String)] {
+    switch dosha {
+    case .vata: [
+      ("Vata is associated with movement and change.",
+       "Notice what feels in motion today—your thoughts, plans, energy or surroundings."),
+      ("Vata is often described as light and airy.",
+       "You might notice moments today that feel quick, open or easily scattered."),
+      ("Vata is traditionally linked with creativity.",
+       "Notice where new ideas arrive today, and what helps you catch them."),
+    ]
+    case .pitta: [
+      ("Pitta is associated with warmth and transformation.",
+       "Notice where you feel focused or driven today, and where things begin to heat up."),
+      ("Pitta is often described as sharp and clear.",
+       "You might notice moments of clarity today, or a sense of urgency."),
+      ("Pitta is traditionally linked with digestion, of food and of ideas.",
+       "Notice how you take things in today, and what you make of them."),
+    ]
+    case .kapha: [
+      ("Kapha is associated with steadiness and structure.",
+       "Notice what feels grounded today—your routines, relationships or surroundings."),
+      ("Kapha is often described as calm and slow.",
+       "You might notice moments today when you want to pause, rest or stay put."),
+      ("Kapha is traditionally linked with care and nourishment.",
+       "Notice what feels nourishing today, and who or what you hold close."),
+    ]
     }
   }
 }
