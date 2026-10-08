@@ -298,32 +298,34 @@ struct TodayView: View {
   private func personalInvitation(_ constitution: Constitution) -> some View {
     let lead = constitution.dominant.first ?? .vata
     return VStack(alignment: .leading, spacing: 14) {
-      HStack(alignment: .firstTextBaseline, spacing: 12) {
-        Button {
-          withAnimation(.easeInOut(duration: 0.5)) { isPersonalOpen.toggle() }
-        } label: {
-          HStack(spacing: -5) {
-            ForEach(constitution.dominant) { dosha in
-              Circle().fill(dosha.color).frame(width: 14, height: 14).blur(radius: 1.5)
+      // The orb rests before the first line only; the lines that follow run the full width.
+      (Text("\u{2003}").tracking(6) + Text(phase.invitation))
+        .font(TodayType.invitation)
+        .foregroundStyle(ink.opacity(0.88))
+        .lineSpacing(7)
+        .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .topLeading) {
+          Button {
+            withAnimation(.easeInOut(duration: 0.5)) { isPersonalOpen.toggle() }
+          } label: {
+            HStack(spacing: -5) {
+              ForEach(constitution.dominant) { dosha in
+                Circle().fill(dosha.color).frame(width: 14, height: 14).blur(radius: 1.5)
+              }
             }
+            // A soft glow while open, so it reads as the way back.
+            .background {
+              Circle().fill(lead.color.opacity(isPersonalOpen ? 0.35 : 0)).frame(width: 30, height: 30).blur(radius: 6)
+            }
+            .contentShape(.rect)
           }
-          // A soft glow while open, so it reads as the way back.
-          .background {
-            Circle().fill(lead.color.opacity(isPersonalOpen ? 0.35 : 0)).frame(width: 30, height: 30).blur(radius: 6)
-          }
-          .contentShape(.rect)
+          .buttonStyle(.plain)
+          .tapTarget()
+          // Centred on the first letter's middle.
+          .padding(.top, 8)
+          .accessibilityLabel("Your \(constitution.title)")
+          .accessibilityHint(isPersonalOpen ? "Hides how this hour meets your dosha" : "Shows how this hour meets your dosha")
         }
-        .buttonStyle(.plain)
-        .tapTarget()
-        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 7 }
-        .accessibilityLabel("Your \(constitution.title)")
-        .accessibilityHint(isPersonalOpen ? "Hides how this hour meets your dosha" : "Shows how this hour meets your dosha")
-        Text(phase.invitation)
-          .font(TodayType.invitation)
-          .foregroundStyle(ink.opacity(0.88))
-          .lineSpacing(7)
-          .fixedSize(horizontal: false, vertical: true)
-      }
       if isPersonalOpen {
         Text(Self.meeting(Dosha.at(hour: hour), constitution: constitution, part: phase.name.lowercased()))
           .font(.manrope(16, relativeTo: .body))
@@ -334,8 +336,6 @@ struct TodayView: View {
           .overlay(alignment: .leading) {
             Capsule().fill(lead.color.opacity(0.8)).frame(width: 2)
           }
-          // In line with the recommendation's words, past the orb.
-          .padding(.leading, 26)
           .transition(.opacity.combined(with: .offset(y: -4)))
       }
     }
