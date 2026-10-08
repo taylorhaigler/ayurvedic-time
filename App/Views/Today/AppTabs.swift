@@ -2212,34 +2212,52 @@ extension ReflectionView {
     .accessibilityLabel(symbol == "chevron.left" ? "Earlier" : "Later")
   }
 
-  /// One moment as a soft row: its feeling's orb, "Feeling lively", and a line of the words kept.
-  func feelingCard(_ moment: Moment, card: Bool = true) -> some View {
+  /// One moment hanging from a thread: a soft orb in its feeling's colour on the thread, a short
+  /// line, then the words kept with the feeling quietly beneath. A moment with few or no words
+  /// shows as a single, smaller line.
+  func threadMoment(_ moment: Moment) -> some View {
     let energy = moment.entry?.energy ?? moment.note?.energy
+    let words = moment.note?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let isBrief = words.split(separator: " ").count < 3
     return Button { if let note = moment.note { onRevisit(note) } } label: {
-      HStack(spacing: 14) {
-        feelingOrb(energy?.color ?? Palette.sand, size: 12,
-                   seed: moment.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
-          .frame(width: 20, height: 20)
-        VStack(alignment: .leading, spacing: 2) {
-          if let energy {
-            (Text("Feeling ").foregroundStyle(Palette.ink.opacity(0.85))
-              + Text(energy.rawValue).foregroundStyle(energy.textColor))
-              .font(.fraunces(16, relativeTo: .callout))
-          }
-          if let note = moment.note {
-            Text(note.text)
-              .font(.manrope(12, relativeTo: .footnote))
-              .foregroundStyle(Palette.softInk)
-              .lineLimit(1)
+      HStack(alignment: isBrief ? .center : .firstTextBaseline, spacing: 0) {
+        Circle()
+          .fill(energy?.color ?? Palette.sand)
+          .frame(width: 9, height: 9)
+          .shadow(color: (energy?.color ?? Palette.sand).opacity(0.5), radius: 2.5)
+          .frame(width: 24)
+          .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+        Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 8, height: 1)
+          .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+          .padding(.trailing, 12)
+        if isBrief {
+          // A feeling on its own, or with a word or two: "buzzing · Great".
+          (Text(energy?.rawValue ?? "").foregroundStyle(energy?.textColor ?? Palette.softInk)
+            + Text(words.isEmpty ? "" : "  ·  \(words)").foregroundStyle(Palette.softInk))
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .lineLimit(1)
+        } else {
+          // The person's own words lead; the feeling rests beneath them.
+          VStack(alignment: .leading, spacing: 4) {
+            Text(words)
+              .font(.fraunces(16, .italic, relativeTo: .callout))
+              .foregroundStyle(Palette.ink.opacity(0.85))
+              .lineSpacing(2)
+              .lineLimit(2)
+              .multilineTextAlignment(.leading)
+            if let energy {
+              Text(energy.rawValue)
+                .font(.manrope(12, .medium, relativeTo: .caption))
+                .foregroundStyle(energy.textColor)
+            }
           }
         }
         Spacer(minLength: 8)
       }
-      // No card behind it: it rests on the sky.
       .padding(.vertical, 4)
       .contentShape(.rect)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(SoftPressStyle())
     .allowsHitTesting(moment.note != nil)
   }
 
@@ -2281,7 +2299,7 @@ extension ReflectionView {
   func dayPartBlock(_ part: (name: String, symbol: String, phase: DayPhase), moments: [Moment],
                     isNow: Bool, isAhead: Bool, allowsAdding: Bool) -> some View {
     let dosha = Dosha.at(hour: part.phase.representativeHour)
-    return VStack(alignment: .leading, spacing: 10) {
+    return VStack(alignment: .leading, spacing: 14) {
       // The part of the day and its dosha on one line: "MORNING · Kapha time".
       HStack(spacing: 12) {
         Image(systemName: part.symbol)
@@ -2296,14 +2314,7 @@ extension ReflectionView {
       .opacity(isAhead ? 0.5 : 1)
       // Each moment hangs from the thread by a short line, indented beside it.
       ForEach(moments) { moment in
-        HStack(spacing: 0) {
-          Circle()
-            .fill((moment.entry?.energy ?? moment.note?.energy)?.color ?? Palette.sand)
-            .frame(width: 6, height: 6)
-            .frame(width: 24)
-          Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 14, height: 1)
-          feelingCard(moment)
-        }
+        threadMoment(moment)
       }
       // The one place to add a reflection, on the thread itself in the part of the day you're in.
       if allowsAdding {
@@ -2554,7 +2565,7 @@ extension ReflectionView {
           VStack(alignment: .leading, spacing: 22) {
             ForEach(stops, id: \.0) { stopDate, inStop in
               let now = isNow(stopDate)
-              VStack(alignment: .leading, spacing: 10) {
+              VStack(alignment: .leading, spacing: 14) {
                 Button { onStop(stopDate, inStop) } label: {
                   HStack(spacing: 12) {
                     Circle()
@@ -2569,14 +2580,7 @@ extension ReflectionView {
                 }
                 .buttonStyle(.plain)
                 ForEach(inStop.prefix(perStop)) { note in
-                  HStack(spacing: 0) {
-                    Circle()
-                      .fill(note.energy?.color ?? Palette.sand)
-                      .frame(width: 6, height: 6)
-                      .frame(width: 24)
-                    Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 14, height: 1)
-                    feelingCard(Moment(id: note.id.uuidString, entry: nil, note: note), card: false)
-                  }
+                  threadMoment(Moment(id: note.id.uuidString, entry: nil, note: note))
                 }
               }
             }
@@ -2660,5 +2664,15 @@ extension ReflectionView {
         }
       }
     }
+  }
+}
+
+/// A quiet press: the row softens and settles slightly, a hint it opens without an icon.
+struct SoftPressStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .opacity(configuration.isPressed ? 0.55 : 1)
+      .scaleEffect(configuration.isPressed ? 0.985 : 1, anchor: .leading)
+      .animation(.easeOut(duration: 0.2), value: configuration.isPressed)
   }
 }
