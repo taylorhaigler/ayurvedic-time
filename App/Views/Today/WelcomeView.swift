@@ -55,7 +55,7 @@ struct WelcomeView: View {
 
       // Today's arc, with the sun or moon rising to where it is now. It stays put between pages.
       SunPath(phase: phase, hour: hour, rise: rise)
-        .frame(height: LayoutScale.of(exit == .today ? 256 : (isLast ? 150 : 130)))
+        .frame(height: LayoutScale.of(exit == .today ? 216 : (isLast ? 150 : 130)))
         .offset(y: exit == .today ? -44 : 0)
         .opacity(hasArrived ? (exit == .discover ? 0.3 : 0.9) : 0)
         .accessibilityHidden(true)

@@ -201,7 +201,7 @@ struct TodayView: View {
       .animation(.easeOut(duration: 1).delay(0.3), value: hasArrived)
     }
     // A shorter sky lets the invitation sit nearer the middle of the screen, as the page's hero.
-    .frame(height: LayoutScale.of(256))
+    .frame(height: LayoutScale.of(216))
   }
 
   // MARK: With a dosha
