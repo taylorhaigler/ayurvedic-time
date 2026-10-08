@@ -2234,11 +2234,6 @@ extension ReflectionView {
           }
         }
         Spacer(minLength: 8)
-        if moment.note != nil {
-          Image(systemName: "chevron.right")
-            .font(.system(size: 12, weight: .light))
-            .foregroundStyle(Palette.ink.opacity(0.35))
-        }
       }
       // No card behind it: it rests on the sky.
       .padding(.vertical, 4)
