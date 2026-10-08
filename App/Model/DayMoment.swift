@@ -153,7 +153,7 @@ enum DayPhase: Int, CaseIterable, Identifiable {
   var ink: Color {
     switch self {
     case .dawn, .evening, .night: Color(red: 0.45, green: 0.38, blue: 0.52)
-    default: Color(red: 0.74, green: 0.52, blue: 0.40)
+    default: Color(red: 0.63, green: 0.42, blue: 0.30)
     }
   }
 }

@@ -155,7 +155,7 @@ struct LearnOverlay: View {
           Button("Close", systemImage: "xmark", action: onClose)
             .labelStyle(.iconOnly)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(ink.opacity(0.5))
+            .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
             .contentShape(.rect)
         }

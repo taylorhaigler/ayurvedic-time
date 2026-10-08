@@ -39,7 +39,7 @@ struct ResultView: View {
             // Just the icon, resting on the sky.
             Image(systemName: "square.and.arrow.up")
               .font(.system(size: 15, weight: .light))
-              .foregroundStyle(Palette.softInk.opacity(0.75))
+              .foregroundStyle(Palette.softInk.opacity(0.8))
               .frame(width: 32, height: 32)
               .contentShape(.rect)
           }

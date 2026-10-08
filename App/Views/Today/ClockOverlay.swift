@@ -99,7 +99,7 @@ struct ClockOverlay: View {
   /// The dosha of this exact hour, where the clock's sun rests.
   private var now: Dosha { Dosha.at(hour: hour) }
   private var shown: ClockPart { selected ?? (currentMode == .day ? .dosha(now) : .season(season)) }
-  private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.45) }
+  private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.7) }
 
   /// Where today falls around the year, in months from January (0) to December (12). When a season
   /// is being previewed, the middle of that season.
@@ -178,7 +178,7 @@ struct ClockOverlay: View {
             Button("Close", systemImage: "xmark", action: onClose)
               .labelStyle(.iconOnly)
               .font(.system(size: 13, weight: .medium))
-              .foregroundStyle(ink.opacity(0.5))
+              .foregroundStyle(ink.opacity(0.7))
               .frame(width: 36, height: 36)
               .contentShape(.rect)
           }
@@ -378,7 +378,7 @@ struct ClockOverlay: View {
             if !isInline {
               Image(systemName: isShowingPersonal ? "chevron.up" : "chevron.down")
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(ink.opacity(0.45))
+                .foregroundStyle(ink.opacity(0.7))
             }
           }
           .contentShape(.rect)
@@ -401,7 +401,7 @@ struct ClockOverlay: View {
     } else {
       Text("Once you know your dosha, you can see how \(when == "this season" ? "this season meets" : "these hours meet") your own nature.")
         .font(.fraunces(14, .italic, relativeTo: .footnote))
-        .foregroundStyle(ink.opacity(0.55))
+        .foregroundStyle(ink.opacity(0.85))
         .fixedSize(horizontal: false, vertical: true)
     }
   }
@@ -416,7 +416,7 @@ struct ClockOverlay: View {
           // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
           Text(dosha.shortHours(atNight: isNight))
             .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.55))
+            .foregroundStyle(ink.opacity(0.85))
           // How this meets your dosha, just beneath the time or season it's about.
           personal
             .padding(.top, 4)
@@ -429,7 +429,7 @@ struct ClockOverlay: View {
             .foregroundStyle(dosha.deepColor)
           Text(dosha == now ? "now · \(dosha.hours(atNight: isNight))" : dosha.hours(atNight: isNight))
             .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.55))
+            .foregroundStyle(ink.opacity(0.85))
         }
         Text(dosha.hoursFeel)
           .font(.fraunces(15, .italic, relativeTo: .callout))
@@ -443,7 +443,7 @@ struct ClockOverlay: View {
           // In Today's voice: the hours as a quiet line, then how they feel as the invitation.
           Text(item.name)
             .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.55))
+            .foregroundStyle(ink.opacity(0.85))
           // How this meets your dosha, just beneath the time or season it's about.
           personal
             .padding(.top, 4)
@@ -456,7 +456,7 @@ struct ClockOverlay: View {
             .foregroundStyle(item.dosha.deepColor)
           Text(item == season ? "now · \(item.dosha.name) season" : "\(item.dosha.name) season")
             .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.55))
+            .foregroundStyle(ink.opacity(0.85))
         }
         Text(item.why)
           .font(.fraunces(15, .italic, relativeTo: .callout))
@@ -591,7 +591,7 @@ struct ClockFace: View {
           let nudge = isNow && abs(hour - centre) < 1.3 ? (hour < centre ? 1.4 : -1.4) : 0
           CurvedText(text: name, fontName: isNow ? "Fraunces-SemiBold" : "Fraunces-Regular", size: 12,
                      radius: (band + face) / 2, center: center, angle: Self.angle(hour: centre + nudge),
-                     color: ink.opacity(isNow ? 0.95 : 0.6))
+                     color: ink.opacity(isNow ? 0.95 : 0.85))
         }
 
         // A quiet centre: a soft wash with a small sun or moon.
@@ -738,7 +738,7 @@ struct YearFace: View {
           let nudge = isNow && abs(yearPosition - centre) < 0.8 ? (yearPosition < centre ? 0.8 : -0.8) : 0
           CurvedText(text: item.name, fontName: isNow || isSelected ? "Fraunces-SemiBold" : "Fraunces-Regular", size: 12,
                      radius: (band + face) / 2, center: center, angle: Self.angle(month: centre + nudge),
-                     color: ink.opacity(isNow || isSelected ? 0.95 : 0.6))
+                     color: ink.opacity(isNow || isSelected ? 0.95 : 0.85))
         }
 
         // A quiet centre: a soft wash with the season's sign.
@@ -827,7 +827,7 @@ private struct YourOrbs: View {
     if doshas.isEmpty {
       Image(systemName: fallback)
         .font(.system(size: 16, weight: .light))
-        .foregroundStyle(ink.opacity(0.5))
+        .foregroundStyle(ink.opacity(0.7))
     } else {
       HStack(spacing: -12) {
         ForEach(Array(doshas.enumerated()), id: \.offset) { index, dosha in
@@ -1015,7 +1015,7 @@ struct RhythmArc: View {
         // Now in words, just inside the arc beside the bloom.
         label
           .font(.manrope(12, .medium, relativeTo: .caption))
-          .foregroundStyle(ink.opacity(0.6))
+          .foregroundStyle(ink.opacity(0.85))
           .fixedSize()
           .position(x: center.x + radius * 0.36 * cos(nowAngle.radians),
                     y: center.y + radius * 0.36 * sin(nowAngle.radians))

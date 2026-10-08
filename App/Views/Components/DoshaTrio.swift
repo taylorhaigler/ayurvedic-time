@@ -76,7 +76,6 @@ struct DoshaTrio: View {
               .multilineTextAlignment(.center)
               .lineLimit(2)
               .minimumScaleFactor(0.85)
-              .opacity(0.85)
           }
           .frame(width: 96)
           .foregroundStyle(Palette.ink)

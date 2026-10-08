@@ -41,7 +41,7 @@ struct TodayView: View {
   }
 
   /// The hour's text colour, deepened for reading.
-  private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.4) }
+  private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.7) }
 
   var body: some View {
     GeometryReader { screen in
@@ -102,7 +102,7 @@ struct TodayView: View {
     }
     .overlay(alignment: .topTrailing) {
       // Testing tools: preview any dosha, time of day or season. The clock has its own close here.
-      SettingsButton(action: onSettings, color: ink.opacity(0.55))
+      SettingsButton(action: onSettings, color: ink.opacity(0.7))
         .opacity(isClockOpen ? 0 : 1)
         .allowsHitTesting(!isClockOpen && !isSettlingFromClock)
     }
@@ -148,7 +148,7 @@ struct TodayView: View {
         Button("Back to today", systemImage: "xmark", action: closeClock)
         .labelStyle(.iconOnly)
         .font(.system(size: 15, weight: .regular))
-        .foregroundStyle(ink.opacity(0.55))
+        .foregroundStyle(ink.opacity(0.7))
         .frame(width: 44, height: 44)
         .contentShape(.rect)
         .padding(.trailing, -12)
@@ -183,7 +183,7 @@ struct TodayView: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(phase.name)
           .font(TodayType.phase)
-          .foregroundStyle(phase.ink.opacity(0.75))
+          .foregroundStyle(phase.ink)
         momentLine
       }
       .skyObstacle()
@@ -207,7 +207,7 @@ struct TodayView: View {
       doshaWord(season.dosha, moment: season.name.lowercased(), topic: .season(season))
     }
     .font(TodayType.detail)
-    .foregroundStyle(ink.opacity(0.65))
+    .foregroundStyle(ink.opacity(0.85))
     .lineLimit(1)
     .minimumScaleFactor(0.85)
   }
@@ -499,7 +499,7 @@ struct EnergyCheckIn: View {
           if !store.todayNotes.isEmpty {
             Text("\(store.todayNotes.count) kept today")
               .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.45))
+              .foregroundStyle(ink.opacity(0.85))
           }
         }
         .transition(.opacity)
@@ -552,7 +552,7 @@ struct EnergyCheckIn: View {
           Text(energy.rawValue)
             .font(TodayType.detail)
             .fontWeight(hovered == energy && (isDragging || chosen != nil) ? .semibold : .regular)
-            .foregroundStyle(ink.opacity(hovered == energy && (isDragging || chosen != nil) ? 0.9 : 0.45))
+            .foregroundStyle(ink.opacity(hovered == energy && (isDragging || chosen != nil) ? 1 : 0.85))
             .fixedSize()
             .position(x: fx, y: orb + 22)
         }
@@ -709,8 +709,15 @@ struct PopupSky: View {
 }
 
 extension Dosha {
-  /// A softened dosha colour for words: between its deep and light tones, so it sits on the sky.
-  var softInk: Color { deepColor.mix(with: color, by: 0.5) }
+  /// A dosha colour for words: its deep tone lifted only as far as still reads at 4.5:1 on every
+  /// hour's sky (WCAG AA).
+  var softInk: Color {
+    switch self {
+    case .vata: deepColor.mix(with: color, by: 0.12)
+    case .pitta: deepColor
+    case .kapha: deepColor.mix(with: color, by: 0.05)
+    }
+  }
 }
 
 /// The app's one way of naming a moment: "Kapha morning" or "Vata autumn", the dosha in its
@@ -727,7 +734,7 @@ struct DoshaToken: View {
 
   var body: some View {
     HStack(spacing: 7) {
-      (Text(dosha.name).foregroundStyle(dosha.softInk) + Text(" \(moment)").foregroundStyle(ink.opacity(0.7)))
+      (Text(dosha.name).foregroundStyle(dosha.softInk) + Text(" \(moment)").foregroundStyle(ink.opacity(0.85)))
         .font(.manrope(size, .medium, relativeTo: .subheadline))
         // Dotted for a link or the side of a switch you can move to; a fine solid line for the side shown.
         .overlay(alignment: .bottom) {
@@ -754,7 +761,7 @@ struct MoreChevron: View {
     Button(action: action) {
       Image(systemName: "chevron.down")
         .font(.system(size: 15, weight: .light))
-        .foregroundStyle(color.opacity(0.55))
+        .foregroundStyle(color.opacity(0.7))
         .frame(maxWidth: .infinity, minHeight: 24, alignment: .topLeading)
         .contentShape(.rect)
     }
@@ -769,7 +776,7 @@ struct HeadlineInk: ViewModifier {
 
   func body(content: Content) -> some View {
     let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
-    content.foregroundStyle(phase.ink.opacity(0.75))
+    content.foregroundStyle(phase.ink)
   }
 }
 

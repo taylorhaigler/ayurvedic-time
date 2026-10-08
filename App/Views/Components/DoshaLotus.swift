@@ -82,7 +82,7 @@ struct DoshaLotus: View {
       if focus == nil {
         Text("Tap a petal")
           .font(.fraunces(14, .italic, relativeTo: .footnote))
-          .foregroundStyle(Palette.softInk.opacity(0.8))
+          .foregroundStyle(Palette.softInk)
           .frame(maxWidth: .infinity)
           .padding(.top, 6)
           .transition(.opacity)
@@ -184,7 +184,6 @@ struct DoshaLotus: View {
           Text(dosha.name)
             .font(.manrope(16, .medium, relativeTo: .callout))
             .foregroundStyle(dosha.softInk)
-            .opacity(isOn ? 1 : 0.55)
             .overlay(alignment: .bottom) {
               Line()
                 .stroke(style: StrokeStyle(lineWidth: isOn ? 1 : 0.8, dash: isOn ? [] : [1.5, 2.5]))

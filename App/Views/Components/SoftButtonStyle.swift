@@ -54,7 +54,7 @@ struct SoftDoneButton: View {
     Button(action: action) {
       Image(systemName: "checkmark")
         .font(.system(size: 13, weight: .regular))
-        .foregroundStyle(Palette.softInk.opacity(0.75))
+        .foregroundStyle(Palette.softInk.opacity(0.8))
         .frame(width: 32, height: 32)
         .background(Circle().fill(Color.white.opacity(0.3)))
         .overlay(Circle().stroke(Palette.ink.opacity(0.08), lineWidth: 0.6))

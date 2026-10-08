@@ -241,7 +241,7 @@ struct FloatingTabBar: View {
                 .matchedGeometryEffect(id: "glow", in: glow)
             }
             icon(tab)
-              .foregroundStyle(selection == tab ? Palette.accent : Palette.softInk.opacity(0.75))
+              .foregroundStyle(selection == tab ? Palette.accent : Palette.softInk.opacity(0.8))
           }
           .frame(width: 60, height: 50)
           .contentShape(.rect)
@@ -383,7 +383,7 @@ struct ReflectionView: View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: 13, weight: .light))
-        .foregroundStyle(Palette.ink.opacity(enabled ? 0.35 : 0.12))
+        .foregroundStyle(Palette.ink.opacity(enabled ? 0.55 : 0.12))
         .frame(width: 32, height: 32)
         .contentShape(.rect)
     }
@@ -722,7 +722,7 @@ struct ReflectionView: View {
       } label: {
         Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
           .font(.system(size: 13, weight: .light))
-          .foregroundStyle(Palette.ink.opacity(0.35))
+          .foregroundStyle(Palette.ink.opacity(0.55))
           .frame(width: 26, height: 24)
           .contentShape(.rect)
       }
@@ -767,7 +767,7 @@ struct ReflectionView: View {
           HStack(alignment: .bottom, spacing: 2) {
             Text(explanation)
               .font(.fraunces(16, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.55))
+              .foregroundStyle(Palette.ink.opacity(0.75))
               .lineSpacing(3)
               .fixedSize(horizontal: false, vertical: true)
               .frame(maxWidth: .infinity, alignment: .leading)
@@ -799,7 +799,7 @@ struct ReflectionView: View {
           Text("∼").font(.system(size: 16, weight: .light))
         }
       }
-      .foregroundStyle(Palette.accent.opacity(isChosen ? 0.9 : 0.45))
+      .foregroundStyle(Palette.accent.opacity(isChosen ? 1 : 0.76))
       .frame(width: 24, height: 24)
       .contentShape(.rect)
       .overlay(alignment: .bottom) {
@@ -887,7 +887,7 @@ struct ReflectionView: View {
   private func dottedText(_ text: String) -> some View {
     Text(text)
       .font(.fraunces(14, .italic, relativeTo: .footnote))
-      .foregroundStyle(Palette.ink.opacity(0.6))
+      .foregroundStyle(Palette.ink.opacity(0.75))
       .overlay(alignment: .bottom) {
         Line()
           .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
@@ -1306,7 +1306,7 @@ struct ReflectionView: View {
           // The level in view: darker and bolder; the rest soft.
           Text(level.name)
             .font(.fraunces(17, level == zoom ? .semibold : .regular, relativeTo: .body))
-            .foregroundStyle(Palette.accent.opacity(level == zoom ? 1 : 0.65))
+            .foregroundStyle(Palette.accent)
             .padding(.vertical, 4)
           .contentShape(.rect)
         }
@@ -1321,7 +1321,7 @@ struct ReflectionView: View {
     Button(action: onReflect) {
       Text("Add a reflection")
         .font(.fraunces(15, .italic, relativeTo: .callout))
-        .foregroundStyle(Palette.ink.opacity(0.7))
+        .foregroundStyle(Palette.ink.opacity(0.75))
         .overlay(alignment: .bottom) {
           Line()
             .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
@@ -2203,7 +2203,7 @@ extension ReflectionView {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: 11, weight: .light))
-        .foregroundStyle(Palette.ink.opacity(enabled ? 0.4 : 0.12))
+        .foregroundStyle(Palette.ink.opacity(enabled ? 0.55 : 0.12))
         .frame(width: 26, height: 26)
         .contentShape(.rect)
     }
@@ -2304,14 +2304,13 @@ extension ReflectionView {
       HStack(spacing: 12) {
         Image(systemName: part.symbol)
           .font(.system(size: 15, weight: .light))
-          .foregroundStyle(isNow ? dosha.softInk : Palette.ink.opacity(0.45))
+          .foregroundStyle(isNow ? dosha.softInk : Palette.ink.opacity(isAhead ? 0.35 : 0.55))
           .frame(width: 24, height: 24)
         (Text(part.name.uppercased()).font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
-          .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
+          .foregroundStyle(Palette.ink.opacity(isNow ? 0.9 : 0.75))
           + Text("  ·  ").foregroundStyle(Palette.ink.opacity(0.35))
           + Text("\(dosha.name) time").font(.manrope(12, relativeTo: .caption)).foregroundStyle(Palette.softInk))
       }
-      .opacity(isAhead ? 0.5 : 1)
       // Each moment hangs from the thread by a short line, indented beside it.
       ForEach(moments) { moment in
         threadMoment(moment)
@@ -2327,7 +2326,7 @@ extension ReflectionView {
               .frame(width: 24)
             Text("Add a reflection")
               .font(.fraunces(16, .italic, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.6))
+              .foregroundStyle(Palette.ink.opacity(0.75))
               .overlay(alignment: .bottom) {
                 Line()
                   .stroke(style: StrokeStyle(lineWidth: 0.8, dash: [1.5, 2.5]))
@@ -2373,7 +2372,7 @@ extension ReflectionView {
         Color.clear.frame(height: 26)
         ForEach(Self.dayParts, id: \.name) { part in
           Image(systemName: part.symbol).font(.system(size: 13, weight: .light))
-            .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
+            .foregroundStyle(Palette.ink.opacity(0.55)).frame(width: 18)
             .frame(height: 44)
             .accessibilityLabel(part.name)
         }
@@ -2385,13 +2384,14 @@ extension ReflectionView {
         VStack(spacing: 0) {
           Text(day.formatted(.dateTime.weekday(.narrow)))
             .font(.manrope(11, isChosen ? .bold : .medium, relativeTo: .caption2))
-            .foregroundStyle(Palette.ink.opacity(isChosen ? 0.8 : 0.45))
+            .foregroundStyle(Palette.ink.opacity(isChosen ? 0.9 : 0.75))
             .frame(height: 26)
           ForEach(Self.dayParts, id: \.name) { part in
             let felt = entries(on: day).filter { DayPhase(rawValue: $0.phase)?.name == part.name }
             ZStack {
               if let last = felt.last {
                 feelingOrb(last.energy.color, size: 15, seed: Double(calendar.component(.day, from: day)))
+                  .opacity(isLit ? 1 : 0.45)
               } else {
                 Circle().fill(Palette.ink.opacity(day > .now ? 0.05 : 0.1)).frame(width: 4, height: 4)
               }
@@ -2403,7 +2403,6 @@ extension ReflectionView {
         .background {
           if isChosen { Capsule().fill(Color.white.opacity(0.35)).padding(.horizontal, 3) }
         }
-        .opacity(isLit ? 1 : 0.45)
         .contentShape(.rect)
         .onTapGesture { withAnimation(.easeInOut(duration: 0.5)) { focus = day } }
       }
@@ -2483,7 +2482,7 @@ extension ReflectionView {
                 Button { openSeason(containing: months[min(first, 11)]) } label: {
                   Text(span.1 > 1 ? span.0.name : "")
                     .font(.fraunces(14, relativeTo: .footnote))
-                    .foregroundStyle(span.0.dosha.softInk.opacity(0.85))
+                    .foregroundStyle(span.0.dosha.softInk)
                     .lineLimit(1)
                     .frame(width: proxy.size.width * CGFloat(span.1) / 12)
                     .contentShape(.rect)
@@ -2574,7 +2573,7 @@ extension ReflectionView {
                       .frame(width: 24, height: 24)
                     Text(stopLabel(stopDate).uppercased())
                       .font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
-                      .foregroundStyle(Palette.ink.opacity(now ? 0.8 : 0.55))
+                      .foregroundStyle(Palette.ink.opacity(now ? 0.9 : 0.75))
                   }
                   .contentShape(.rect)
                 }
@@ -2613,7 +2612,7 @@ extension ReflectionView {
       VStack(alignment: .leading, spacing: 0) {
         ForEach(Self.dayParts, id: \.name) { part in
           Image(systemName: part.symbol).font(.system(size: 13, weight: .light))
-            .foregroundStyle(Palette.ink.opacity(0.45)).frame(width: 18)
+            .foregroundStyle(Palette.ink.opacity(0.55)).frame(width: 18)
             .frame(height: rowHeight)
             .accessibilityLabel(part.name)
         }
@@ -2650,7 +2649,7 @@ extension ReflectionView {
                 // Each month in the colour of its season's dosha, as the seasons are in the year.
                 Text(month.formatted(.dateTime.month(.wide)))
                   .font(.manrope(13, isChosen ? .semibold : .regular, relativeTo: .caption))
-                  .foregroundStyle(Season.at(month).dosha.softInk.opacity(isChosen ? 1 : 0.6))
+                  .foregroundStyle(Season.at(month).dosha.softInk)
                   .frame(maxWidth: .infinity)
                   .padding(.vertical, 6)
                   .contentShape(.rect)

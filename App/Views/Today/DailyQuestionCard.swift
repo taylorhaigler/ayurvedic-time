@@ -36,7 +36,7 @@ struct DailyQuestionLink: View {
             }
           Text("\(answered) of \(total)")
             .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.45))
+            .foregroundStyle(ink.opacity(0.85))
         }
       }
       .contentShape(.rect)
@@ -114,11 +114,11 @@ struct DailyQuestionOverlay: View {
           // While asking, the count shows this question's place; otherwise how many are answered.
           Text("\(min(answered + (isAsking ? 1 : 0), total)) of \(total)")
             .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.5))
+            .foregroundStyle(ink.opacity(0.85))
           Button("Close", systemImage: "xmark", action: onClose)
             .labelStyle(.iconOnly)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(ink.opacity(0.5))
+            .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
             .contentShape(.rect)
         }
@@ -180,7 +180,7 @@ struct DailyQuestionOverlay: View {
         }
       }
       .font(TodayType.detail)
-      .foregroundStyle(ink.opacity(0.6))
+      .foregroundStyle(ink.opacity(0.85))
       .buttonStyle(.plain)
     }
   }
@@ -313,7 +313,7 @@ struct DailyQuestionOverlay: View {
       }
       Text("So far your answers lean toward \(joined). This may still change.")
         .font(.fraunces(15, .italic, relativeTo: .footnote))
-        .foregroundStyle(ink.opacity(0.65))
+        .foregroundStyle(ink.opacity(0.85))
         .fixedSize(horizontal: false, vertical: true)
     }
   }

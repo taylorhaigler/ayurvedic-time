@@ -56,7 +56,7 @@ struct ReflectionOverlay: View {
           Button("Close", systemImage: "xmark", action: onClose)
             .labelStyle(.iconOnly)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(ink.opacity(0.5))
+            .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
             .contentShape(.rect)
         }
@@ -108,7 +108,7 @@ struct ReflectionOverlay: View {
       HStack {
         Button("Not now", action: onClose)
           .font(TodayType.detail)
-          .foregroundStyle(ink.opacity(0.6))
+          .foregroundStyle(ink.opacity(0.85))
           .buttonStyle(.plain)
         Spacer()
         Button(action: keep) {
@@ -139,10 +139,10 @@ struct ReflectionOverlay: View {
           HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("You're feeling \(current.rawValue).")
               .font(.fraunces(16, .italic, relativeTo: .callout))
-              .foregroundStyle(ink.opacity(0.7))
+              .foregroundStyle(ink.opacity(0.85))
             Text(isChangingFeeling ? "done" : "change")
               .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.45))
+              .foregroundStyle(ink.opacity(0.85))
           }
           .contentShape(.rect)
         }
@@ -205,7 +205,7 @@ struct ReflectionOverlay: View {
           VStack(alignment: .leading, spacing: 3) {
             Text([note.energy?.rawValue, DayPhase(rawValue: note.phase)?.name.lowercased()].compactMap { $0 }.joined(separator: " · "))
               .font(.manrope(11, .medium, relativeTo: .caption))
-              .foregroundStyle(ink.opacity(0.45))
+              .foregroundStyle(ink.opacity(0.85))
             Text(note.text)
               .font(.fraunces(15, .italic, relativeTo: .callout))
               .foregroundStyle(ink.opacity(0.8))
@@ -257,7 +257,7 @@ struct RevisitOverlay: View {
 
   private var phase: DayPhase { DayPhase(rawValue: note.phase) ?? .morning }
   private var season: Season { Season.at(note.date) }
-  private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.45) }
+  private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.7) }
 
   /// The dosha of the hour it was written, as the clock shows it.
   private var momentDosha: Dosha {
@@ -279,7 +279,7 @@ struct RevisitOverlay: View {
           Button("Close", systemImage: "xmark", action: onClose)
             .labelStyle(.iconOnly)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(ink.opacity(0.5))
+            .foregroundStyle(ink.opacity(0.7))
             .frame(width: 36, height: 36)
             .contentShape(.rect)
         }
@@ -299,7 +299,7 @@ struct RevisitOverlay: View {
               + Text("  ·  ")
               + Text(season.dosha.name).foregroundStyle(season.dosha.softInk) + Text(" \(season.name.lowercased())"))
               .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.6))
+              .foregroundStyle(ink.opacity(0.85))
           }
         }
 
@@ -340,7 +340,7 @@ struct RevisitOverlay: View {
               }
             }
             .font(TodayType.detail)
-            .foregroundStyle(ink.opacity(0.55))
+            .foregroundStyle(ink.opacity(0.85))
             .buttonStyle(.plain)
             Spacer()
             Button {
