@@ -10,9 +10,11 @@ struct SettingsView: View {
   @Environment(TuningSettings.self) private var settings
   @Environment(EvaluationStore.self) private var store
   @Environment(ReflectionStore.self) private var reflections
+  @Environment(DailyQuestions.self) private var daily
   @Environment(\.dismiss) private var dismiss
   @AppStorage("welcome.seen") private var hasSeenWelcome = false
   @State private var isConfirmingRemoval = false
+  @State private var isConfirmingQuestions = false
 
   var body: some View {
     @Bindable var settings = settings
@@ -29,6 +31,16 @@ struct SettingsView: View {
           }
           Button("Forget my dosha", role: .destructive) { reflections.forgetConstitution() }
             .disabled(reflections.constitution == nil)
+          Button("Clear today's questions", role: .destructive) { isConfirmingQuestions = true }
+            .disabled(store.answers.isEmpty && daily.answeredToday == 0 && !daily.isSkippedToday)
+            .confirmationDialog("Clear every answer to Today's question?", isPresented: $isConfirmingQuestions, titleVisibility: .visible) {
+              Button("Clear today's questions", role: .destructive) {
+                store.clear()
+                daily.reset()
+              }
+            } message: {
+              Text("The questions start again from the first; your dosha, if you have one, stays.")
+            }
           Button("Show the welcome again") {
             hasSeenWelcome = false
             dismiss()

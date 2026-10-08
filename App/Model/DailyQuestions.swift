@@ -61,6 +61,14 @@ final class DailyQuestions {
     UserDefaults.standard.set(false, forKey: Key.skipped)
   }
 
+  /// Starts today's question afresh: nothing answered or set aside today.
+  func reset() {
+    answeredToday = 0
+    isSkippedToday = false
+    UserDefaults.standard.set(0, forKey: Key.count)
+    UserDefaults.standard.set(false, forKey: Key.skipped)
+  }
+
   private func load() {
     refreshDay()
     let defaults = UserDefaults.standard
