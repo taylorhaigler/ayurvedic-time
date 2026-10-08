@@ -86,6 +86,8 @@ struct ResultView: View {
     let now = Dosha.at(hour: hour)
     return VStack(alignment: .leading, spacing: 18) {
       Eyebrow("Your rhythms")
+        // The words sit close beneath their title, as under "Your blend".
+        .padding(.bottom, -8)
       Text(constitution.dominant.count > 1
            ? "How your doshas relate to the time of day and the seasons, and how each meets you."
            : "How your dosha relates to the time of day and the seasons, and how each meets you.")
