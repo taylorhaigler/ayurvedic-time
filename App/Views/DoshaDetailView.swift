@@ -303,4 +303,6 @@ struct DoshaDetailView: View {
 /// Lets deeper pages, even inside sheets, open the Āyurvedic clock on Today.
 extension EnvironmentValues {
   @Entry var openAyurvedicClock: (() -> Void)? = nil
+  /// Takes the person to Today, from wherever they are.
+  @Entry var openToday: (() -> Void)? = nil
 }

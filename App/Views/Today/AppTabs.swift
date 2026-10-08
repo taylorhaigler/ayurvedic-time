@@ -102,6 +102,9 @@ struct AppRoot: View {
       TodaySky(obstacles: tab == .today ? skyObstacles : [])
     }
     .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
+    .environment(\.openToday) {
+      withAnimation(.easeInOut(duration: 0.5)) { tab = .today }
+    }
     // From any dosha page: back to Today, turned into the clock's day.
     .environment(\.openAyurvedicClock) {
       Task {

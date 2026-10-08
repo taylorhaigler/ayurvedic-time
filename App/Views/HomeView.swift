@@ -20,7 +20,7 @@ struct HomeView: View {
         Text("Discover your Dosha")
           .font(.fraunces(34, relativeTo: .title))
           .headlineInk()
-        Text("Evaluate patterns in your body, mind and daily rhythms to identify your unique constitution.")
+        Text("A few playful questions about your body, mind and daily rhythms reveal your dosha: your own blend of nature's qualities.")
           .font(.manrope(17, relativeTo: .body))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)

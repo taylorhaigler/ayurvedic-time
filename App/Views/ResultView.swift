@@ -12,6 +12,8 @@ struct ResultView: View {
 
   @State private var isRevealed = false
   @State private var exploring: Dosha?
+  /// Takes the person to Today, when the app offers it.
+  @Environment(\.openToday) private var openToday
   /// Shared by the open petal and the dosha page it grows into.
   @Namespace private var morph
   @State private var isShowingPrimer = false
@@ -73,6 +75,42 @@ struct ResultView: View {
     }
   }
 
+  /// The bridge from a result to a day: what the blend is for, how this very hour meets it, and
+  /// the one clear way onward.
+  private var meaning: some View {
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
+    let hour = settings.phaseOverride >= 0 ? phase.representativeHour
+      : Double(Calendar.current.component(.hour, from: .now)) + Double(Calendar.current.component(.minute, from: .now)) / 60
+    let around = Dosha.at(hour: hour)
+    let own = constitution.dominant.first ?? .vata
+    return VStack(alignment: .leading, spacing: 14) {
+      Eyebrow("What this means")
+      Text("Your dosha is your own blend of nature's qualities. It becomes a way to notice how different times, seasons and places meet you.")
+        .font(.manrope(16, relativeTo: .body))
+        .foregroundStyle(Palette.ink.opacity(0.85))
+        .lineSpacing(5)
+        .fixedSize(horizontal: false, vertical: true)
+      // How this very hour meets the person, along a thin thread in its dosha's colour.
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Right now, it's a \(around.name) \(phase.name.lowercased()).")
+          .font(.fraunces(18, .italic, relativeTo: .body))
+          .foregroundStyle(around.softInk)
+        Text(LearnTopic.meeting(around, with: own, during: "these hours"))
+          .font(.manrope(15, relativeTo: .subheadline))
+          .foregroundStyle(Palette.softInk)
+          .lineSpacing(4)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(.leading, 14)
+      .overlay(alignment: .leading) {
+        Capsule().fill(around.color.opacity(0.8)).frame(width: 2)
+      }
+      Button("Explore your day") { openToday?() }
+        .buttonStyle(SoftButtonStyle())
+        .accessibilityHint("Goes to Today")
+    }
+  }
+
   private var revealed: some View {
     ScrollViewReader { proxy in
     ScrollView {
@@ -80,6 +118,8 @@ struct ResultView: View {
         header
         ConstitutionBreakdown(constitution: constitution)
           .doshaAppearance(entrance, order: 2)
+        meaning
+          .doshaAppearance(entrance, order: 3)
         VStack(alignment: .leading, spacing: 14) {
           // A gold eyebrow, like "Your blend" above it.
           Eyebrow(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha")
@@ -89,7 +129,7 @@ struct ResultView: View {
             .id("lotus")
             .padding(.top, 6)
         }
-        .doshaAppearance(entrance, order: 3)
+        .doshaAppearance(entrance, order: 4)
 
 
         // Two quiet links on one line, both dotted, with a dot between.
@@ -171,7 +211,7 @@ struct ResultView: View {
       .padding(.top, 8)
 
       VStack(spacing: 10) {
-        Eyebrow("Your Constitution")
+        Eyebrow("Your dosha")
         Text(constitution.title)
           .font(.fraunces(46, .medium, relativeTo: .largeTitle))
           .headlineInk()

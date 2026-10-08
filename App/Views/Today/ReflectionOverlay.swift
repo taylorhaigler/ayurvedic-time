@@ -7,9 +7,9 @@ extension DayPhase {
     case .dawn: "What's stirring as the day begins?"
     case .sunrise: "How are you meeting the day?"
     case .morning: "How is the morning unfolding?"
-    case .midday: "How is the day feeling so far?"
+    case .midday: "What are you noticing so far today?"
     case .afternoon: "What has the day asked of you?"
-    case .sunset, .evening: "How did today feel?"
+    case .sunset, .evening: "What has today felt like?"
     case .night: "What would you like to remember from today?"
     }
   }
@@ -98,7 +98,7 @@ struct ReflectionOverlay: View {
         .fixedSize(horizontal: false, vertical: true)
 
       // A soft, borderless space to write in.
-      TextField("An opportunity to reflect on how you are feeling", text: $text, axis: .vertical)
+      TextField("What are you noticing right now?", text: $text, axis: .vertical)
         .font(.fraunces(17, .italic, relativeTo: .body))
         .foregroundStyle(ink)
         .lineLimit(3...6)
@@ -159,7 +159,7 @@ struct ReflectionOverlay: View {
     } else {
       // No check-in yet today, as when reflecting from the Reflection tab: choose a feeling here.
       VStack(alignment: .leading, spacing: 12) {
-        Text("How are you feeling?")
+        Text("How does this moment feel?")
           .font(.fraunces(16, .italic, relativeTo: .callout))
           .foregroundStyle(ink.opacity(0.7))
         feelingOrbs(current: nil)
@@ -315,7 +315,7 @@ struct RevisitOverlay: View {
             .foregroundStyle(ink.opacity(0.8))
             .transition(.opacity)
         } else if isEditing {
-          TextField("An opportunity to reflect on how you are feeling", text: $text, axis: .vertical)
+          TextField("What are you noticing right now?", text: $text, axis: .vertical)
             .font(.fraunces(18, .italic, relativeTo: .body))
             .foregroundStyle(ink)
             .lineLimit(3...8)

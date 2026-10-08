@@ -90,7 +90,7 @@ enum LearnTopic: Identifiable, Equatable {
   static func meeting(_ around: Dosha, with own: Dosha, during when: String) -> String {
     if around == own {
       let qualities = own.profile.qualities.prefix(3).map { $0.name.lowercased() }.joined(separator: ", ")
-      return "Your \(own.name) nature shares the qualities of \(when): \(qualities). You may feel them more strongly than most, in both their gifts and their excess."
+      return "Your \(own.name) nature shares the qualities of \(when): \(qualities). You might notice them more strongly than most, both what they bring and where they can tip too far."
     }
     switch (around, own) {
     case (.vata, .pitta): return "As Pitta, you may find Vata's cool, light air eases your heat, though its dryness and movement can leave you more restless than usual."
@@ -184,6 +184,14 @@ struct LearnOverlay: View {
           .foregroundStyle(ink.opacity(0.9))
           .lineSpacing(5)
           .fixedSize(horizontal: false, vertical: true)
+
+        // What the word means, for anyone meeting it for the first time.
+        Text("\(topic.dosha.name) is one of Āyurveda's three doshas: names for the qualities found in nature, and in each of us.")
+          .font(.manrope(14, relativeTo: .footnote))
+          .foregroundStyle(ink.opacity(0.8))
+          .lineSpacing(3)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, -6)
 
         // Understand: the way deeper, only when asked for.
         Button(action: onOpenClock) {

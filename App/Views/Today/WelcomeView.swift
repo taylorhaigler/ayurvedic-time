@@ -165,7 +165,7 @@ struct WelcomeView: View {
     case 1:
       Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
-      Text("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a dosha.\n\nDiscover yours, then use it as a lens to notice how you experience the changing rhythms of time.")
+      Text("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a dosha.\n\nDiscover yours, then notice how the changing rhythms of time meet you: what steadies you, and what stirs you.")
     }
   }
 

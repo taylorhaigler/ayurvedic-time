@@ -87,6 +87,8 @@ struct ClockOverlay: View {
   /// Unfolded within a page rather than floating over it: no dimming, card or title.
   var isInline = false
   var onClose: () -> Void
+  /// Opens the full page of the dosha being read about.
+  var onLearnDosha: ((Dosha) -> Void)? = nil
 
   @State private var mode: ClockMode?
   @State private var selected: ClockPart?
@@ -286,6 +288,22 @@ struct ClockOverlay: View {
           }
           // Close enough to belong to the words, with room to breathe beneath their last line.
           .padding(.top, -6)
+          .transition(.opacity)
+        } else if let onLearnDosha {
+          // Once everything here is read, the way on is the dosha itself.
+          let dosha: Dosha = switch shown {
+          case .dosha(let dosha): dosha
+          case .season(let season): season.dosha
+          }
+          Button { onLearnDosha(dosha) } label: {
+            Label("Learn more about \(dosha.name)", systemImage: "arrow.right")
+              .labelStyle(TrailingIconLabelStyle())
+              .font(.fraunces(17, .italic, relativeTo: .callout))
+              .foregroundStyle(dosha.deepColor)
+              .contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .tapTarget()
           .transition(.opacity)
         }
       }

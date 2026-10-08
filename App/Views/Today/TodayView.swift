@@ -161,7 +161,7 @@ struct TodayView: View {
       }
       ClockOverlay(phase: phase, season: season, hour: hour, constitution: store.constitution,
                    startingMode: clockMode, isInline: true,
-                   onClose: closeClock)
+                   onClose: closeClock, onLearnDosha: { learningDosha = $0 })
     }
     .padding(.horizontal, 28)
     .padding(.top, 8)
@@ -454,7 +454,7 @@ struct EnergyCheckIn: View {
     // Once settled, the Reflect line sits close beneath the question.
     VStack(alignment: .leading, spacing: isSettled && !isNoting ? 2 : 18) {
       HStack(alignment: .center) {
-        Text("How are you feeling?")
+        Text("How does this moment feel?")
           .font(TodayType.question)
           .foregroundStyle(ink.opacity(0.9))
         Spacer()
@@ -505,7 +505,7 @@ struct EnergyCheckIn: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           // Styled like "Today's discovery": a quiet italic with a dotted underline.
           Button(action: onReflect) {
-            Text("Reflect")
+            Text("Add a reflection")
               .font(.fraunces(16, .italic, relativeTo: .callout))
               .foregroundStyle(ink.opacity(0.75))
               .overlay(alignment: .bottom) {
@@ -527,6 +527,15 @@ struct EnergyCheckIn: View {
           }
         }
         .transition(.opacity)
+        // Where a check-in goes, so it never feels like it disappears.
+        if isSettled {
+          Text("Check-ins gather in Reflections, where patterns appear over time.")
+            .font(.manrope(14, relativeTo: .footnote))
+            .foregroundStyle(ink.opacity(0.85))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, -4)
+            .transition(.opacity)
+        }
       }
     }
     // Today's feeling is already known: show it resting as the orb.
@@ -630,7 +639,7 @@ struct EnergyCheckIn: View {
     }
     .frame(height: 94)
     .accessibilityElement()
-    .accessibilityLabel("How are you feeling?")
+    .accessibilityLabel("How does this moment feel?")
     .accessibilityValue(chosen?.rawValue ?? "Not chosen")
     .accessibilityAdjustableAction { direction in
       let step = 1.0 / Double(energies.count - 1)
