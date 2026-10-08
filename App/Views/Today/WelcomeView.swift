@@ -40,9 +40,10 @@ struct WelcomeView: View {
       // Skip, always within reach.
       HStack {
         Spacer()
+        // Quiet, so it melts toward the sun, but always there.
         Button("Skip") { leave(to: .today) }
-          .font(.manrope(16, .medium, relativeTo: .callout))
-          .foregroundStyle(ink)
+          .font(.manrope(15, relativeTo: .callout))
+          .foregroundStyle(ink.opacity(0.55))
           .buttonStyle(.plain)
           .tapTarget()
           .accessibilityHint("Goes to Today")
@@ -77,6 +78,15 @@ struct WelcomeView: View {
             isShowingPrimer = true
             return .handled
           })
+        // The second page's closing line, a little closer than a full paragraph break.
+        if page == 1 {
+          Text("Discover yours, then notice how the changing rhythms of time meet you.")
+            .font(.manrope(17, relativeTo: .body))
+            .foregroundStyle(ink.opacity(0.9))
+            .lineSpacing(6)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 6)
+        }
       }
       .padding(.horizontal, 28)
       .padding(.top, 12)
@@ -177,7 +187,7 @@ struct WelcomeView: View {
     word.font = .manrope(17, .medium, relativeTo: .body)
     word.link = URL(string: "svara://what-is-a-dosha")
     word.underlineStyle = Text.LineStyle(pattern: .dot, color: ink.opacity(0.5))
-    var end = AttributedString(".\n\nDiscover yours, then notice how the changing rhythms of time meet you.")
+    var end = AttributedString(".")
     end.font = .manrope(17, relativeTo: .body)
     return start + word + end
   }
@@ -244,10 +254,11 @@ struct WelcomeView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         RoundedRectangle(cornerRadius: 20, style: .continuous)
-          .fill(Color.white.opacity(0.3))
+          // A faint veil, so the choices sit within the sky rather than on top of it.
+          .fill(Color.white.opacity(0.14))
           .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-              .strokeBorder(Palette.ink.opacity(0.08), lineWidth: 0.75)
+              .strokeBorder(Palette.ink.opacity(0.05), lineWidth: 0.75)
           }
       }
       .contentShape(.rect)
