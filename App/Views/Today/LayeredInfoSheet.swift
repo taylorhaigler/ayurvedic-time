@@ -87,6 +87,20 @@ enum LearnTopic: Identifiable, Equatable {
   var exploreTitle: String { "View the Āyurvedic clock" }
 
   /// How a surrounding dosha (of the season or hour) meets one of the person's own.
+  /// How a season's dosha meets the person's over the weeks, in a single short line, worded apart
+  /// from the hour's so the two never repeat.
+  static func seasonMeeting(_ around: Dosha, with own: Dosha) -> String {
+    switch (around, own) {
+    case (.vata, .pitta): return "Over these weeks, its cool, dry air may calm your fire."
+    case (.vata, .kapha): return "Over these weeks, its lightness may help you feel less heavy."
+    case (.pitta, .vata): return "Over these weeks, its warmth may bring your cool nature some ease."
+    case (.pitta, .kapha): return "Over these weeks, its brightness may lift and motivate you."
+    case (.kapha, .vata): return "Over these weeks, its stillness may help you settle."
+    case (.kapha, .pitta): return "Over these weeks, its cool calm may help you slow down."
+    default: return "Over these weeks, its qualities may gather in you. Notice where they help, and where they tip too far."
+    }
+  }
+
   /// How a moment's dosha meets the person's, in a single short line.
   static func briefMeeting(_ around: Dosha, with own: Dosha) -> String {
     if around == own {

@@ -86,7 +86,7 @@ struct ResultView: View {
     let own = constitution.dominant.first ?? .vata
     let now = Dosha.at(hour: hour)
     return VStack(alignment: .leading, spacing: 18) {
-      Eyebrow("What this means")
+      Eyebrow("Your rhythms")
       Text("Your dosha becomes a way to notice how different times, seasons and places meet you.")
         .font(.manrope(16, relativeTo: .body))
         .foregroundStyle(Palette.ink.opacity(0.85))
@@ -95,7 +95,7 @@ struct ResultView: View {
       // The hour and the season, side by side in time: how each meets the person right now.
       VStack(alignment: .leading, spacing: 16) {
         moment(now, "Right now, it's a \(now.name) \(phase.name.lowercased()).", LearnTopic.briefMeeting(now, with: own))
-        moment(season.dosha, "And it's \(season.dosha.name) \(season.name.lowercased()).", LearnTopic.briefMeeting(season.dosha, with: own))
+        moment(season.dosha, "And it's \(season.dosha.name) \(season.name.lowercased()).", LearnTopic.seasonMeeting(season.dosha, with: own))
       }
       .padding(.top, 4)
 

@@ -38,6 +38,8 @@ struct ReflectionOverlay: View {
   @State private var text = ""
   @State private var isKept = false
   @State private var isChangingFeeling = false
+  /// The feeling this reflection is written in: the one chosen on Today, or one chosen here.
+  @State private var current: Energy?
   @FocusState private var isWriting: Bool
 
   private var hasWords: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -84,7 +86,10 @@ struct ReflectionOverlay: View {
     }
     .animation(.easeInOut(duration: 0.5), value: isKept)
     .animation(.easeInOut(duration: 0.5), value: isChangingFeeling)
-    .onAppear { isWriting = true }
+    .onAppear {
+      current = store.pendingEnergy
+      isWriting = true
+    }
   }
 
   private var writing: some View {
@@ -134,7 +139,7 @@ struct ReflectionOverlay: View {
   /// "You're feeling mellow · change", which opens five small orbs to choose a new feeling from.
   @ViewBuilder
   private var feeling: some View {
-    if let current = store.today?.energy {
+    if let current {
       VStack(alignment: .leading, spacing: 12) {
         Button {
           isChangingFeeling.toggle()
@@ -172,7 +177,8 @@ struct ReflectionOverlay: View {
     HStack(spacing: 0) {
       ForEach(Energy.allCases) { energy in
         Button {
-          store.record(energy, phase: phase, season: season)
+          self.current = energy
+          store.pendingEnergy = energy
           Task {
             try? await Task.sleep(for: .milliseconds(500))
             isChangingFeeling = false
@@ -237,7 +243,7 @@ struct ReflectionOverlay: View {
 
   /// Keeps the words as a new reflection, says "Kept", then closes on its own.
   private func keep() {
-    store.addReflection(text, phase: phase)
+    store.addReflection(text, feeling: current, phase: phase, season: season)
     isWriting = false
     isKept = true
     Task {

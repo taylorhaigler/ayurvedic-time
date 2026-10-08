@@ -422,7 +422,7 @@ struct SunPath: View, Animatable {
 }
 
 /// How are you feeling right now: one soft orb you slide along a spectrum from still to moving.
-/// Its colour and word change as it moves; on release it glows, lifts, says "Noted", then settles
+/// Its colour and word change as it moves; on release it glows, lifts, then settles
 /// into a small chip beside the question, which can be tapped to change.
 struct EnergyCheckIn: View {
   var phase: DayPhase
@@ -492,15 +492,8 @@ struct EnergyCheckIn: View {
           .transition(.opacity)
       }
 
-      if isNoting, let chosen {
-        HStack(spacing: 14) {
-          Text("Noted, feeling \(chosen.rawValue) this \(phase.name.lowercased()).")
-            .font(.fraunces(16, .italic, relativeTo: .callout))
-            .foregroundStyle(ink.opacity(0.75))
-        }
-        .transition(.opacity)
-      } else if isSettled {
-        // Reflect as often as feels right.
+      if isSettled && !isNoting {
+        // The feeling is kept only with a reflection.
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           // Styled like "Today's discovery": a quiet italic with a dotted underline.
           Button(action: onReflect) {
@@ -519,21 +512,25 @@ struct EnergyCheckIn: View {
           .buttonStyle(.plain)
           .tapTarget()
           .accessibilityHint("Opens today's reflection")
-          if !store.todayNotes.isEmpty {
-            Text("\(store.todayNotes.count) kept today")
-              .font(TodayType.detail)
-              .foregroundStyle(ink.opacity(0.85))
-          }
         }
         .transition(.opacity)
       }
     }
-    // Today's feeling is already known: show it resting as the orb.
-    .onAppear { settle(on: store.today?.energy) }
-    // A feeling changed from the reflection pop-up shows here too.
-    .onChange(of: store.today?.energy) { _, energy in
+    // A feeling chosen but not yet reflected on rests as the orb.
+    .onAppear { settle(on: store.pendingEnergy) }
+    // Changed in the reflection pop-up, it changes here too; once a reflection is kept, the slider
+    // returns, ready for the next moment.
+    .onChange(of: store.pendingEnergy) { _, energy in
       guard !isDragging, !isNoting else { return }
-      withAnimation(.easeInOut(duration: 0.5)) { settle(on: energy) }
+      withAnimation(.easeInOut(duration: 0.5)) {
+        if let energy {
+          settle(on: energy)
+        } else {
+          chosen = nil
+          isSettled = false
+          position = 0.5
+        }
+      }
     }
   }
 
@@ -638,7 +635,7 @@ struct EnergyCheckIn: View {
     }
   }
 
-  /// Snaps to the nearest word, saves it for today, glows and notes it, then folds into a chip.
+  /// Snaps to the nearest word, glows, then folds into a chip with Reflect beneath.
   private func commit() {
     isDragging = false
     let energy = hovered
@@ -647,9 +644,10 @@ struct EnergyCheckIn: View {
       chosen = energy
       isNoting = true
     }
-    store.record(energy, phase: phase, season: season)
+    // Held, not stored: it's kept only if a reflection follows.
+    store.pendingEnergy = energy
     Task {
-      try? await Task.sleep(for: .seconds(reduceMotion ? 1.2 : 2.2))
+      try? await Task.sleep(for: .seconds(reduceMotion ? 0.6 : 0.9))
       guard chosen == energy, !isDragging else { return }
       withAnimation(.easeInOut(duration: 0.5)) {
         isNoting = false

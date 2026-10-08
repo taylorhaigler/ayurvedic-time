@@ -69,6 +69,8 @@ final class ReflectionStore {
   private(set) var constitution: Constitution?
   private(set) var entries: [EnergyEntry] = []
   private(set) var notes: [ReflectionNote] = []
+  /// A feeling chosen on Today but not yet kept: it's only stored once a reflection goes with it.
+  var pendingEnergy: Energy?
 
   init() {
     let defaults = UserDefaults.standard
@@ -129,12 +131,15 @@ final class ReflectionStore {
     saveEntries()
   }
 
-  /// Keeps a new reflection alongside today's feeling.
-  func addReflection(_ text: String, phase: DayPhase) {
+  /// Keeps a new reflection with the feeling it was written in. The feeling is stored only here,
+  /// alongside the words, never on its own.
+  func addReflection(_ text: String, feeling: Energy?, phase: DayPhase, season: Season) {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
-    notes.append(ReflectionNote(date: .now, text: trimmed, energy: today?.energy, phase: phase.rawValue))
+    if let feeling { record(feeling, phase: phase, season: season) }
+    notes.append(ReflectionNote(date: .now, text: trimmed, energy: feeling, phase: phase.rawValue))
     saveNotes()
+    pendingEnergy = nil
   }
 
   /// Changes the words of a kept reflection; empty words remove it.
