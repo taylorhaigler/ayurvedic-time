@@ -422,6 +422,7 @@ struct ReflectionView: View {
     guard !calendar.isDate(target, inSameDayAs: focus) || direction < 0 else { return }
     withAnimation(.easeInOut(duration: 0.5)) {
       periodDirection = direction
+      seasonMonth = nil
       focus = target
       openEvidence = nil
     }
@@ -514,6 +515,8 @@ struct ReflectionView: View {
   @State private var insightDirection = 1
   /// Which way the last week or season step went, so its picture slides in from that side.
   @State private var periodDirection = 1
+  /// The month chosen on the season chart; nil follows now, or the season's last month.
+  @State private var seasonMonth: Date?
   /// The pattern whose evidence (its days and words) is showing.
   @State private var openEvidence: String?
   /// Matches the dosha page's tighter top margin on shorter screens.
@@ -2498,38 +2501,41 @@ extension ReflectionView {
     let start = months.first ?? .now
     let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? .now) ?? .now
     let atNow = Season.at(.now) == season && Date.now >= start && Date.now < end
-    let recent = store.notes.filter { $0.date >= start && $0.date < end }.sorted { $0.date > $1.date }.prefix(4)
+    let month = chosenMonth(in: months)
+    let inMonth = store.notes.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }
+      .sorted { $0.date > $1.date }
     return VStack(alignment: .leading, spacing: 22) {
-      reflectionHeader(season.name) {
-        HStack(spacing: 6) {
-          Button { onOpenClock(.year) } label: {
-            HStack(spacing: 4) {
-              Text("\(season.dosha.name) season")
-              Image(systemName: "info.circle").font(.system(size: 12, weight: .light))
-            }
-            .font(.manrope(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.softInk)
-          }
-          .buttonStyle(.plain)
-          periodStepper(atNow: atNow)
-        }
-      }
+      reflectionHeader(season.name) { periodStepper(atNow: atNow) }
       VStack(alignment: .leading, spacing: 22) {
-        seasonWave(start: start, end: end, months: months, season: season)
+        seasonWave(start: start, end: end, months: months, season: season, chosen: month)
         reflectionDivider
+        // The chosen month's words, on a thread whose stops are its weeks.
         VStack(alignment: .leading, spacing: 14) {
-          Eyebrow("Recent reflections")
-          if recent.isEmpty {
-            Text("Words you keep this season will gather here.")
+          Eyebrow(month.formatted(.dateTime.month(.wide)))
+          if inMonth.isEmpty {
+            Text(month > .now ? "This month hasn't arrived yet." : "Words you keep this month will gather here.")
               .font(.fraunces(15, .italic, relativeTo: .callout))
               .foregroundStyle(Palette.softInk)
+          } else {
+            monthThread(inMonth)
           }
-          if !recent.isEmpty { recentThread(Array(recent)) }
         }
+        .id(month)
+        .transition(.opacity)
       }
       .id(start)
       .transition(periodSlide)
     }
+  }
+
+  /// The month in view on the season chart: the one tapped, else this month, else the season's last.
+  func chosenMonth(in months: [Date]) -> Date {
+    let calendar = Calendar.current
+    if let seasonMonth, months.contains(where: { calendar.isDate($0, equalTo: seasonMonth, toGranularity: .month) }) {
+      return seasonMonth
+    }
+    return months.first { calendar.isDate($0, equalTo: .now, toGranularity: .month) }
+      ?? months.last { $0 <= .now } ?? months.first ?? .now
   }
 
   /// A week or season slides in from the side it was stepped towards, like turning a page.
@@ -2539,27 +2545,40 @@ extension ReflectionView {
       removal: .opacity.combined(with: .offset(x: periodDirection >= 0 ? -60 : 60)))
   }
 
-  /// The season's recent words on a thread like the day's: each month a stop, its reflections hanging from it.
-  func recentThread(_ notes: [ReflectionNote]) -> some View {
-    let calendar = Calendar.current
-    let months = notes.reduce(into: [Date]()) { list, note in
-      let month = calendar.dateInterval(of: .month, for: note.date)?.start ?? note.date
-      if list.last != month { list.append(month) }
+  /// A month's words on a thread like the day's: each week a stop, its reflections hanging from it.
+  /// Tap a week to open it in the Week view.
+  func monthThread(_ notes: [ReflectionNote]) -> some View {
+    let calendar = Self.weekCalendar
+    let weeks = notes.reduce(into: [Date]()) { list, note in
+      let week = calendar.dateInterval(of: .weekOfYear, for: note.date)?.start ?? note.date
+      if list.last != week { list.append(week) }
     }
+    let thisWeek = calendar.dateInterval(of: .weekOfYear, for: .now)?.start
     return VStack(alignment: .leading, spacing: 22) {
-      ForEach(months, id: \.self) { month in
-        let isNow = calendar.isDate(month, equalTo: .now, toGranularity: .month)
+      ForEach(weeks, id: \.self) { week in
+        let isNow = week == thisWeek
+        let inWeek = notes.filter { calendar.isDate($0.date, equalTo: week, toGranularity: .weekOfYear) }
         VStack(alignment: .leading, spacing: 10) {
-          HStack(spacing: 12) {
-            Circle()
-              .stroke(Palette.ink.opacity(isNow ? 0.45 : 0.3), lineWidth: 1)
-              .frame(width: 8, height: 8)
-              .frame(width: 24, height: 24)
-            Text(month.formatted(.dateTime.month(.wide)).uppercased())
-              .font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
-              .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
+          Button {
+            withAnimation(.easeInOut(duration: 0.5)) {
+              focus = inWeek.first?.date ?? week
+              zoom = .weeks
+            }
+          } label: {
+            HStack(spacing: 12) {
+              Circle()
+                .stroke(Palette.ink.opacity(isNow ? 0.45 : 0.3), lineWidth: 1)
+                .frame(width: 8, height: 8)
+                .frame(width: 24, height: 24)
+              Text(isNow ? "THIS WEEK" : "WEEK OF \(Self.ordinalDay(week).uppercased())")
+                .font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
+                .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
+            }
+            .contentShape(.rect)
           }
-          ForEach(notes.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }) { note in
+          .buttonStyle(.plain)
+          .accessibilityHint("Opens this week")
+          ForEach(inWeek) { note in
             HStack(spacing: 0) {
               Circle()
                 .fill(note.energy?.color ?? Palette.sand)
@@ -2582,19 +2601,7 @@ extension ReflectionView {
     }
   }
 
-  /// Steps from the season into a month's week: its latest check-in, or now for this month.
-  func openWeek(in month: Date) {
-    let calendar = Calendar.current
-    let target = calendar.isDate(month, equalTo: .now, toGranularity: .month) ? Date.now
-      : store.entries.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }.map(\.date).max()
-        ?? calendar.date(byAdding: .day, value: 14, to: month) ?? month
-    withAnimation(.easeInOut(duration: 0.5)) {
-      focus = target
-      zoom = .weeks
-    }
-  }
-
-  func seasonWave(start: Date, end: Date, months: [Date], season: Season) -> some View {
+  func seasonWave(start: Date, end: Date, months: [Date], season: Season, chosen: Date) -> some View {
     let calendar = Calendar.current
     let length = end.timeIntervalSince(start)
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
@@ -2625,19 +2632,20 @@ extension ReflectionView {
       .frame(height: 150)
       HStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
-          let isNow = calendar.isDate(month, equalTo: .now, toGranularity: .month)
-          // Tap a month to step closer: its latest week opens in the Week view.
-          Button { openWeek(in: month) } label: {
+          let isChosen = calendar.isDate(month, equalTo: chosen, toGranularity: .month)
+          // Tap a month to see its words below.
+          Button { withAnimation(.easeInOut(duration: 0.4)) { seasonMonth = month } } label: {
             Text(month.formatted(.dateTime.month(.wide)))
-              .font(.manrope(13, isNow ? .semibold : .regular, relativeTo: .caption))
-              .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.5))
+              .font(.manrope(13, isChosen ? .semibold : .regular, relativeTo: .caption))
+              .foregroundStyle(Palette.ink.opacity(isChosen ? 0.8 : 0.5))
               .frame(maxWidth: .infinity)
               .padding(.vertical, 6)
               .contentShape(.rect)
           }
           .buttonStyle(.plain)
           .disabled(month > .now)
-          .accessibilityHint("Opens this month's week")
+          .accessibilityHint("Shows this month's reflections")
+          .accessibilityAddTraits(isChosen ? .isSelected : [])
         }
       }
     }
