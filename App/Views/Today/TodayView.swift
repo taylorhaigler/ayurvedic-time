@@ -60,8 +60,12 @@ struct TodayView: View {
           Group {
             if let constitution = store.constitution, !constitution.dominant.isEmpty {
               invitation
-                // A little breathing room between the invitation and the discovery.
+                .padding(.bottom, 12)
+              // Beneath it, one line for this person: how the hour meets their dosha, or, once
+              // they've said how they feel, what might help right now.
+              personalLine(constitution)
                 .padding(.bottom, 24)
+                .animation(.easeInOut(duration: 0.5), value: currentFeeling)
               // A quiet second thought beneath the invitation; a tap unfolds it.
               VStack(alignment: .leading, spacing: 12) {
                 discoveryLabel
@@ -286,6 +290,69 @@ struct TodayView: View {
       .lineSpacing(7)
       .fixedSize(horizontal: false, vertical: true)
       .skyObstacle()
+  }
+
+  /// How the person feels this part of the day: just chosen on the slider, or kept earlier.
+  private var currentFeeling: Energy? {
+    if let pending = store.pendingEnergy { return pending }
+    guard let today = store.today, today.phase == phase.rawValue else { return nil }
+    return today.energy
+  }
+
+  /// One line under the recommendation, in the person's own terms.
+  private func personalLine(_ constitution: Constitution) -> some View {
+    let around = Dosha.at(hour: hour)
+    return Group {
+      if let feeling = currentFeeling {
+        (Text("Feeling \(feeling.rawValue): ").foregroundStyle(feeling.textColor)
+          + Text(Self.response(to: feeling, in: around)).foregroundStyle(ink.opacity(0.85)))
+      } else {
+        Text(Self.meeting(around, constitution: constitution, part: phase.name.lowercased()))
+          .foregroundStyle(ink.opacity(0.8))
+      }
+    }
+    .font(.manrope(16, relativeTo: .body))
+    .lineSpacing(5)
+    .fixedSize(horizontal: false, vertical: true)
+    .id(currentFeeling)
+    .transition(.opacity)
+    .skyObstacle()
+  }
+
+  /// How this part of the day meets the person's dosha, in one line.
+  static func meeting(_ around: Dosha, constitution: Constitution, part: String) -> String {
+    let own = constitution.dominant.first ?? .vata
+    if constitution.dominant.contains(around) {
+      return "As \(constitution.title), you may feel this \(part) more strongly than most."
+    }
+    switch (around, own) {
+    case (.vata, .pitta): return "As Pitta, you may find this \(part)'s cool, light air eases your heat."
+    case (.vata, .kapha): return "As Kapha, you may find this \(part)'s lightness lifts you."
+    case (.pitta, .vata): return "As Vata, you may find this \(part)'s warmth steadying."
+    case (.pitta, .kapha): return "As Kapha, you may find this \(part)'s warmth wakes you up."
+    case (.kapha, .vata): return "As Vata, you may find this \(part)'s steadiness grounding."
+    case (.kapha, .pitta): return "As Pitta, you may find this \(part)'s calm softens your fire."
+    default: return ""
+    }
+  }
+
+  /// What might help, given how the person feels and the hour's dosha.
+  static func response(to feeling: Energy, in around: Dosha) -> String {
+    switch (feeling, around) {
+    case (.buzzing, .vata): "something warm and slow may help you settle."
+    case (.buzzing, .pitta): "something cooling and unhurried may soften the edge."
+    case (.buzzing, .kapha): "let this steady hour help you settle."
+    case (.lively, .vata): "put that spark into one thing, rather than many."
+    case (.lively, .pitta): "a good hour to focus it. Leave room to cool down after."
+    case (.lively, .kapha): "use it to get moving while the hour feels heavy."
+    case (.balanced, _): "notice what's helping you feel this way, and keep it close."
+    case (.grounded, .vata): "a good anchor in a moving hour. A creative task may suit you."
+    case (.grounded, .pitta): "steadiness suits this hour. Take on something that needs focus."
+    case (.grounded, .kapha): "gentle movement may keep grounded from turning heavy."
+    case (.mellow, .vata): "rest is welcome. Something warm may help you stay steady."
+    case (.mellow, .pitta): "a quiet moment can cool the day's heat. Let it be easy."
+    case (.mellow, .kapha): "fresh air or a brisk walk may lift the heaviness of this hour."
+    }
   }
 
   // MARK: Without a dosha
