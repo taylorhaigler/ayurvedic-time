@@ -82,27 +82,26 @@ struct DoshaDetailView: View {
           .font(.manrope(16, relativeTo: .body))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
-        VStack(alignment: .leading, spacing: 10) {
-          Eyebrow("Its gifts")
-          FlowLayout(spacing: 8) {
-            ForEach(profile.gifts, id: \.self) { gift in
-              QualityChip(quality: gift, dosha: dosha)
-            }
-          }
-        }
-        .padding(.top, 4)
       }
 
       plainChapter(DoshaChapter.qualities.title) {
+        Text("How \(dosha.name) feels, described as you might describe the weather. Similar qualities strengthen it; opposites soften it.")
+          .font(.manrope(15, relativeTo: .subheadline))
+          .foregroundStyle(Palette.softInk)
+          .lineSpacing(4)
         FlowLayout(spacing: 8) {
           ForEach(profile.qualities, id: \.self) { quality in
             QualityChip(quality: quality, dosha: dosha)
           }
         }
-        Text("Āyurveda describes everything through pairs of opposites, like warm and cool or light and heavy. Things that share a quality are said to strengthen it, and their opposites to soften it.")
-          .font(.manrope(15, relativeTo: .subheadline))
-          .foregroundStyle(Palette.softInk)
-          .lineSpacing(4)
+      }
+
+      plainChapter("Gifts") {
+        FlowLayout(spacing: 8) {
+          ForEach(profile.gifts, id: \.self) { gift in
+            QualityChip(quality: gift, dosha: dosha)
+          }
+        }
       }
 
       }

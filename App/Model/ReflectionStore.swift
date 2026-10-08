@@ -150,6 +150,16 @@ final class ReflectionStore {
     saveNotes()
   }
 
+  /// Keeps words with a feeling already kept, in that feeling's own moment.
+  func addReflection(_ text: String, to entry: EnergyEntry) {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    let energy = entries.first { $0.id == entry.id }?.energy ?? entry.energy
+    notes.append(ReflectionNote(date: entry.date, text: trimmed, energy: energy, phase: entry.phase))
+    notes.sort { $0.date < $1.date }
+    saveNotes()
+  }
+
   /// Changes a check-in's feeling.
   func changeFeeling(_ entry: EnergyEntry, to energy: Energy) {
     guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }

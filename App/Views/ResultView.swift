@@ -76,29 +76,17 @@ struct ResultView: View {
     }
   }
 
-  /// The bridge from a result to a day: what the blend is for, how the hour and the season meet
-  /// it right now, and the clear ways onward.
+  /// The bridge from a result to a day: what the rhythms are, and the clear ways onward.
   private var meaning: some View {
-    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
-    let season = Season(rawValue: settings.seasonOverride) ?? .at()
-    let hour = settings.phaseOverride >= 0 ? phase.representativeHour
-      : Double(Calendar.current.component(.hour, from: .now)) + Double(Calendar.current.component(.minute, from: .now)) / 60
-    let own = constitution.dominant.first ?? .vata
-    let now = Dosha.at(hour: hour)
-    return VStack(alignment: .leading, spacing: 18) {
+    VStack(alignment: .leading, spacing: 18) {
       Eyebrow("Your rhythms")
-      Text("Your dosha becomes a way to notice how different times, seasons and places meet you.")
+      Text(constitution.dominant.count > 1
+           ? "How your doshas relate to the time of day and the seasons, and how each meets you."
+           : "How your dosha relates to the time of day and the seasons, and how each meets you.")
         .font(.manrope(16, relativeTo: .body))
         .foregroundStyle(Palette.ink.opacity(0.85))
         .lineSpacing(5)
         .fixedSize(horizontal: false, vertical: true)
-      // The hour and the season, side by side in time: how each meets the person right now.
-      VStack(alignment: .leading, spacing: 16) {
-        moment(now, "Right now, it's a \(now.name) \(phase.name.lowercased()).", LearnTopic.briefMeeting(now, with: own))
-        moment(season.dosha, "And it's \(season.dosha.name) \(season.name.lowercased()).", LearnTopic.seasonMeeting(season.dosha, with: own))
-      }
-      .padding(.top, 4)
-
       // The ways onward, set apart from the words above them.
       VStack(alignment: .leading, spacing: 16) {
         onwardLink("Explore your day") { openToday?() }
@@ -112,33 +100,13 @@ struct ResultView: View {
     }
   }
 
-  /// One moment, the hour or the season, on a fine line in its dosha's colour.
-  private func moment(_ around: Dosha, _ title: String, _ line: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(title)
-        .font(.fraunces(18, .italic, relativeTo: .body))
-        .foregroundStyle(around.softInk)
-      Text(line)
-        .font(.manrope(15, relativeTo: .subheadline))
-        .foregroundStyle(Palette.softInk)
-        .lineSpacing(4)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    .padding(.leading, 14)
-    .overlay(alignment: .leading) {
-      Capsule().fill(around.color.opacity(0.8)).frame(width: 2)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .accessibilityElement(children: .combine)
-  }
-
   private var revealed: some View {
     ScrollViewReader { proxy in
     ScrollView {
       // One even rhythm between the sections, so each has room of its own.
       VStack(alignment: .leading, spacing: 44) {
         header
-        ConstitutionBreakdown(constitution: constitution)
+        ConstitutionBreakdown(constitution: constitution) { exploring = $0 }
           .doshaAppearance(entrance, order: 2)
         meaning
           .id("lotus")
@@ -181,7 +149,7 @@ struct ResultView: View {
   private func closingLink(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(title)
-        .font(.manrope(14, .semibold, relativeTo: .subheadline))
+        .font(.manrope(16, .semibold, relativeTo: .callout))
         .foregroundStyle(Palette.accent)
         .overlay(alignment: .bottom) {
           Line()

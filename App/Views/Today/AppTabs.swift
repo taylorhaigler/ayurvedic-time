@@ -26,6 +26,8 @@ struct AppRoot: View {
   @State private var isReflecting = false
   @State private var isShowingClock = false
   @State private var revisiting: ReflectionNote?
+  /// A feeling kept without words, opened to reflect on or let go.
+  @State private var revisitingFeeling: EnergyEntry?
   @State private var clockMode: ClockMode = .day
   /// Whether the first welcome has been seen; Settings can show it again.
   @AppStorage("welcome.seen") private var hasSeenWelcome = false
@@ -76,6 +78,7 @@ struct AppRoot: View {
         ReflectionView(
           onReflect: { withAnimation(.easeOut(duration: 0.3)) { isReflecting = true } },
           onRevisit: { note in withAnimation(.easeOut(duration: 0.3)) { revisiting = note } },
+          onRevisitFeeling: { entry in withAnimation(.easeOut(duration: 0.3)) { revisitingFeeling = entry } },
           onOpenClock: { mode in
             // Opens Today and turns it into the clock, on the day or the season.
             clockMode = mode
@@ -183,6 +186,12 @@ struct AppRoot: View {
       if let note = revisiting {
         RevisitOverlay(note: note, onClose: { withAnimation(.easeIn(duration: 0.25)) { revisiting = nil } })
           .id(note.id)
+          .transition(.opacity.combined(with: .scale(scale: 0.96)))
+      }
+      // A feeling kept without words.
+      if let entry = revisitingFeeling {
+        FeelingOverlay(entry: entry, onClose: { withAnimation(.easeIn(duration: 0.25)) { revisitingFeeling = nil } })
+          .id(entry.id)
           .transition(.opacity.combined(with: .scale(scale: 0.96)))
       }
       // And today's reflection.
@@ -311,6 +320,8 @@ struct ReflectionView: View {
   var onReflect: () -> Void = {}
   /// Opens a kept reflection to read again, edit or remove.
   var onRevisit: (ReflectionNote) -> Void = { _ in }
+  /// Opens a feeling kept without words, to reflect on or let go.
+  var onRevisitFeeling: (EnergyEntry) -> Void = { _ in }
   /// Opens the Āyurvedic clock, on the day or the year.
   var onOpenClock: (ClockMode) -> Void = { _ in }
 
@@ -1570,7 +1581,7 @@ struct ReflectionView: View {
   private func momentRow(_ moment: Moment, isWeek: Bool) -> some View {
     let energy = moment.entry?.energy ?? moment.note?.energy
     let color = energy?.color ?? Palette.sand
-    return Button { if let note = moment.note { onRevisit(note) } } label: {
+    return Button { open(moment) } label: {
       HStack(alignment: .top, spacing: 14) {
         feelingOrb(color, size: 11, isTodayLead: moment.entry?.id == todayLeadID,
                    seed: moment.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
@@ -1597,13 +1608,16 @@ struct ReflectionView: View {
     }
     .buttonStyle(.plain)
     .tapTarget()
-    // Only moments with words open, but every moment reads at full strength.
-    .allowsHitTesting(moment.note != nil)
+  }
+
+  /// A moment opens its reflection, or, for a feeling with no words, the feeling itself.
+  func open(_ moment: Moment) {
+    if let note = moment.note { onRevisit(note) } else if let entry = moment.entry { onRevisitFeeling(entry) }
   }
 
   /// A check-in on the thread; it opens its reflection when there is one.
   private func feelingRow(_ entry: EnergyEntry, showsTime: Bool) -> some View {
-    Button { if let note = note(for: entry) { onRevisit(note) } } label: {
+    Button { if let note = note(for: entry) { onRevisit(note) } else { onRevisitFeeling(entry) } } label: {
       HStack(spacing: 14) {
         feelingOrb(entry.energy.color, size: 11, isTodayLead: entry.id == todayLeadID,
                    seed: entry.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6))
@@ -2242,7 +2256,7 @@ extension ReflectionView {
     let energy = moment.entry?.energy ?? moment.note?.energy
     let words = moment.note?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let isBrief = words.isEmpty
-    return Button { if let note = moment.note { onRevisit(note) } } label: {
+    return Button { open(moment) } label: {
       HStack(alignment: isBrief ? .center : .firstTextBaseline, spacing: 0) {
         DataOrb(energy: energy, size: 9)
           .frame(width: 24)
@@ -2278,28 +2292,6 @@ extension ReflectionView {
       .contentShape(.rect)
     }
     .buttonStyle(SoftPressStyle())
-    .allowsHitTesting(moment.note != nil)
-    // A feeling kept on its own opens a small menu: choose another feeling, or let it go.
-    .overlay {
-      if moment.note == nil, let entry = moment.entry {
-        Menu {
-          Picker("Feeling", selection: Binding(
-            get: { entry.energy },
-            set: { energy in withAnimation(.easeInOut(duration: 0.3)) { store.changeFeeling(entry, to: energy) } }
-          )) {
-            ForEach(Energy.allCases) { Text($0.rawValue.capitalized).tag($0) }
-          }
-          Divider()
-          Button("Remove", systemImage: "trash", role: .destructive) {
-            withAnimation(.easeInOut(duration: 0.3)) { store.removeFeeling(entry) }
-          }
-        } label: {
-          Color.clear.contentShape(.rect)
-        }
-        .accessibilityLabel("Feeling \(entry.energy.rawValue)")
-        .accessibilityHint("Change or remove this feeling")
-      }
-    }
   }
 
   // MARK: Day
@@ -2670,7 +2662,7 @@ extension ReflectionView {
               let x = width * entry.date.timeIntervalSince(start) / length
               let row = Self.dayParts.firstIndex { $0.name == DayPhase(rawValue: entry.phase)?.name } ?? 1
               let isLit = highlight?.contains(calendar.startOfDay(for: entry.date)) ?? true
-              Button { if let note = note(for: entry) { onRevisit(note) } } label: {
+              Button { if let note = note(for: entry) { onRevisit(note) } else { onRevisitFeeling(entry) } } label: {
                 DataOrb(energy: entry.energy, size: narrow ? 7 : 9, isLit: isLit)
                   .frame(width: 24, height: 24)
                   .contentShape(.circle)

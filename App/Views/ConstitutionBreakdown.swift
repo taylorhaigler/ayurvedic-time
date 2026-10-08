@@ -4,6 +4,8 @@ import SwiftUI
 /// together like watercolor, then soak into the bars as the percentages count up.
 struct ConstitutionBreakdown: View {
   var constitution: Constitution
+  /// Opens a dosha's full page from its name, when offered.
+  var onOpen: ((Dosha) -> Void)? = nil
 
   @State private var phase = Phase.mixing
   @State private var shown: [Dosha: Double] = [:]
@@ -57,24 +59,34 @@ struct ConstitutionBreakdown: View {
       HStack(alignment: .firstTextBaseline, spacing: 0) {
         ForEach(Array(ranked.enumerated()), id: \.element) { index, dosha in
           let value = shown[dosha] ?? 0
-          HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: dosha.symbol)
-              .font(.system(size: 12, weight: .light))
-              .foregroundStyle(dosha.deepColor)
-              .accessibilityHidden(true)
-            Text(dosha.name)
-              .font(.manrope(14, .semibold, relativeTo: .subheadline))
-              .foregroundStyle(dosha.deepColor)
-            Text(value, format: .percent.precision(.fractionLength(0)))
-              .font(.manrope(14, relativeTo: .subheadline))
-              .foregroundStyle(dosha.deepColor)
-              .monospacedDigit()
-              .contentTransition(.numericText(value: value))
+          // Each name is a way into that dosha's full page.
+          Button { onOpen?(dosha) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+              Image(systemName: dosha.symbol)
+                .font(.system(size: 12, weight: .light))
+                .foregroundStyle(dosha.deepColor)
+                .accessibilityHidden(true)
+              Text(dosha.name)
+                .font(.manrope(14, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(dosha.deepColor)
+                .dottedUnderline(dosha.deepColor.opacity(onOpen == nil ? 0 : 0.45))
+              Text(value, format: .percent.precision(.fractionLength(0)))
+                .font(.manrope(14, relativeTo: .subheadline))
+                .foregroundStyle(dosha.deepColor)
+                .monospacedDigit()
+                .contentTransition(.numericText(value: value))
+            }
+            .contentShape(.rect)
           }
+          .buttonStyle(.plain)
+          .tapTarget()
+          .disabled(onOpen == nil)
           .frame(maxWidth: .infinity, alignment: index == 0 ? .leading : (index == ranked.count - 1 ? .trailing : .center))
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(dosha.name)
           .accessibilityValue(Text(constitution.share(of: dosha), format: .percent.precision(.fractionLength(0))))
+          .accessibilityAddTraits(onOpen == nil ? [] : .isButton)
+          .accessibilityAction { onOpen?(dosha) }
         }
       }
     }
