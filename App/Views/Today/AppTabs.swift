@@ -411,12 +411,13 @@ struct ReflectionView: View {
 
   /// The levels shown: Day, Week and Season. Earlier weeks and seasons are a swipe away, so Month
   /// and Year fold into them.
-  static let levels: [Zoom] = [.days, .weeks, .seasons]
+  static let levels: [Zoom] = [.days, .weeks, .seasons, .year]
 
   /// Moves the week or season in view one step later (1) or earlier (-1), never past now.
   private func step(_ direction: Int) {
     let calendar = Calendar.current
-    let amount = zoom == .weeks ? DateComponents(day: 7 * direction) : DateComponents(month: 3 * direction)
+    let amount = zoom == .weeks ? DateComponents(day: 7 * direction)
+      : zoom == .year ? DateComponents(year: direction) : DateComponents(month: 3 * direction)
     guard let next = calendar.date(byAdding: amount, to: focus) else { return }
     let target = next > .now ? Date.now : next
     guard !calendar.isDate(target, inSameDayAs: focus) || direction < 0 else { return }
@@ -492,7 +493,7 @@ struct ReflectionView: View {
       let months = Self.seasonMonths(of: focus)
       let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? focus) ?? focus
       return DateInterval(start: months.first ?? focus, end: end)
-    case .year: return calendar.dateInterval(of: .year, for: now) ?? DateInterval(start: now, duration: 31_536_000)
+    case .year: return calendar.dateInterval(of: .year, for: focus) ?? DateInterval(start: focus, duration: 31_536_000)
     }
   }
 
@@ -523,6 +524,8 @@ struct ReflectionView: View {
   @State private var isCompact = false
   /// The pattern whose chosen mark is briefly naming itself ("Feels true" or "Not quite").
   @State private var namedAnswer: String?
+  /// When an answer was last tapped, so the same tap doesn't also open the pattern's days.
+  @State private var answeredAt = Date.distantPast
   /// Patterns just answered "Not quite", lingering a moment before they fade away.
   @State private var settingAside: Set<String> = []
 
@@ -629,7 +632,7 @@ struct ReflectionView: View {
     }
     // In the year, each season lived so far becomes a pattern of its own.
     if zoom == .year {
-      let year = calendar.component(.year, from: .now)
+      let year = calendar.component(.year, from: focus)
       for season in yearChapters.reversed() {
         let felt = store.entries.filter { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
         let sentence = Self.observation(felt)
@@ -742,47 +745,51 @@ struct ReflectionView: View {
   private func insightBlock(_ insight: Insight, text: String, isLead: Bool) -> some View {
     let answer = patternResponses[insight.id]
     let showsEvidence = openEvidence == insight.id
-    let (headline, explanation) = Self.split(insight, text: text)
-    return VStack(alignment: .leading, spacing: 10) {
-      // The headline across the full width; the answers rest at the end of the line beneath it,
-      // a soft reply rather than a row of buttons.
-      let toggle = { withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id } }
-      let answers = HStack(spacing: 0) {
-        answerButton(insight, feelsTrue: true, answer: answer)
-        answerButton(insight, feelsTrue: false, answer: answer)
+    let (headline, explanation) = Self.split(text)
+    // The answers live inside the words, so a tap on the words waits a beat and steps aside if it
+    // was really a tap on an answer.
+    let toggle = {
+      Task {
+        try? await Task.sleep(for: .milliseconds(120))
+        guard Date.now.timeIntervalSince(answeredAt) > 0.5 else { return }
+        withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id }
       }
-      .offset(y: 6)
+    }
+    return VStack(alignment: .leading, spacing: 10) {
+      // A short noticing, large, then its dosha explanation across the full width, the answers
+      // resting at the end of the last line like a soft reply.
       VStack(alignment: .leading, spacing: 8) {
-        // A short noticing, large, its feeling and dosha words in their colours.
-        HStack(alignment: .bottom, spacing: 6) {
-          headline
-            .font(.fraunces(22, relativeTo: .title2))
-            .foregroundStyle(Palette.ink.opacity(0.9))
-            .lineSpacing(2)
-            .multilineTextAlignment(.leading)
+        Text(explanation == nil ? withAnswers(headline, insight, answer) : AttributedString(headline))
+          .font(.fraunces(22, relativeTo: .title2))
+          .foregroundStyle(Palette.ink.opacity(0.9))
+          .lineSpacing(2)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(.rect)
+          .simultaneousGesture(TapGesture().onEnded { toggle() })
+        if let explanation {
+          Text(withAnswers(explanation, insight, answer))
+            .font(.fraunces(16, relativeTo: .callout))
+            .foregroundStyle(Palette.ink.opacity(0.55))
+            .lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
-            .onTapGesture(perform: toggle)
-          if explanation == nil { answers }
-        }
-        if let explanation {
-          HStack(alignment: .bottom, spacing: 6) {
-            Text(explanation)
-              .font(.fraunces(16, relativeTo: .callout))
-              .foregroundStyle(Palette.ink.opacity(0.55))
-              .lineSpacing(3)
-              .multilineTextAlignment(.leading)
-              .fixedSize(horizontal: false, vertical: true)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .contentShape(.rect)
-              .onTapGesture(perform: toggle)
-            answers
-          }
+            .simultaneousGesture(TapGesture().onEnded { toggle() })
         }
       }
-      .accessibilityElement(children: .contain)
+      .multilineTextAlignment(.leading)
+      .tint(Palette.accent.opacity(0.6))
+      .environment(\.openURL, OpenURLAction { url in
+        answeredAt = .now
+        respond(to: insight, url.host == "feels-right")
+        return .handled
+      })
       .accessibilityHint(showsEvidence ? "Tap the words to hide the reflections behind this" : "Tap the words to show the reflections behind this")
+      .accessibilityActions {
+        Button("Feels right") { respond(to: insight, true) }
+        Button("Not quite") { respond(to: insight, false) }
+      }
 
       if showsEvidence {
         evidenceList(insight)
@@ -792,25 +799,35 @@ struct ReflectionView: View {
     .padding(.bottom, 14)
   }
 
-  /// The pattern as a short headline and, when there is one, its dosha explanation beneath.
-  private static func split(_ insight: Insight, text: String) -> (Text, String?) {
-    guard !insight.parts.isEmpty else { return (Text(text), nil) }
-    var head = Text("")
-    var rest = ""
-    var splitDone = false
-    for part in insight.parts {
-      if splitDone { rest += part.0; continue }
-      if let range = part.0.range(of: ", when ") {
-        head = head + Text(String(part.0[..<range.lowerBound]) + ".").foregroundStyle(part.1 ?? Palette.ink.opacity(0.9))
-        rest = String(part.0[range.upperBound...])
-        splitDone = true
+  /// The words with "✓  ∼" at their end, each a tap away; the chosen one darker, its name showing
+  /// for a moment after the tap.
+  private func withAnswers(_ words: String, _ insight: Insight, _ answer: Bool?) -> AttributedString {
+    var result = AttributedString(words + "\u{2002}\u{2002}")
+    for feelsTrue in [true, false] {
+      var mark = AttributedString(feelsTrue ? "✓" : "∼")
+      mark.font = .system(size: feelsTrue ? 14 : 17, weight: .light)
+      if answer == feelsTrue {
+        mark.foregroundColor = Palette.accent.opacity(0.95)
       } else {
-        head = head + Text(part.0).foregroundStyle(part.1 ?? Palette.ink.opacity(0.9))
+        mark.link = URL(string: "svara-answer://\(feelsTrue ? "feels-right" : "not-quite")")
       }
+      result += mark
+      if feelsTrue { result += AttributedString("\u{2002}\u{2002}") }
     }
-    guard splitDone else { return (head, nil) }
-    let trimmed = rest.trimmingCharacters(in: .whitespaces)
-    return (head, trimmed.prefix(1).uppercased() + trimmed.dropFirst())
+    if namedAnswer == insight.id, let answer {
+      var name = AttributedString("\u{2002}\u{2002}" + (answer ? "Feels right" : "Not quite"))
+      name.font = .manrope(12, relativeTo: .caption)
+      name.foregroundColor = Palette.softInk
+      result += name
+    }
+    return result
+  }
+
+  /// The pattern as a short headline and, when there is one, its dosha explanation beneath.
+  private static func split(_ text: String) -> (String, String?) {
+    guard let range = text.range(of: ", when ") else { return (text, nil) }
+    let rest = String(text[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+    return (String(text[..<range.lowerBound]) + ".", rest.prefix(1).uppercased() + rest.dropFirst())
   }
 
   /// The pattern whose days are open, if any.
@@ -871,34 +888,6 @@ struct ReflectionView: View {
     .overlay(alignment: .leading) {
       Capsule().fill(insight.color.opacity(0.6)).frame(width: 1.5)
     }
-  }
-
-  private func answerButton(_ insight: Insight, feelsTrue: Bool, answer: Bool?) -> some View {
-    let isChosen = answer == feelsTrue
-    return Button { respond(to: insight, feelsTrue) } label: {
-      Group {
-        if feelsTrue {
-          Image(systemName: "checkmark").font(.system(size: 14, weight: .light))
-        } else {
-          Text("∼").font(.system(size: 19, weight: .light))
-        }
-      }
-      .foregroundStyle(Palette.accent.opacity(isChosen ? 0.95 : 0.55))
-      .frame(width: 32, height: 32)
-      .contentShape(.rect)
-      // Its name shows just beneath for a moment after the tap, without moving the row.
-      .overlay(alignment: .bottom) {
-        Text(feelsTrue ? "Feels right" : "Not quite")
-          .font(.manrope(11, relativeTo: .caption2))
-          .foregroundStyle(Palette.softInk)
-          .fixedSize()
-          .offset(y: 16)
-          .opacity(isChosen && namedAnswer == insight.id ? 1 : 0)
-      }
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(feelsTrue ? "Feels right" : "Not quite")
-    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 
   private func dottedText(_ text: String) -> some View {
@@ -1244,14 +1233,14 @@ struct ReflectionView: View {
             case .weeks: weekPage
             case .months: monthsView
             case .seasons: seasonPage
-            case .year: yearView
+            case .year: yearPage
             }
           }
           // Swipe sideways through earlier weeks or seasons, and back towards now.
           .simultaneousGesture(
             DragGesture(minimumDistance: 30)
               .onEnded { value in
-                guard zoom == .weeks || zoom == .seasons,
+                guard zoom == .weeks || zoom == .seasons || zoom == .year,
                       abs(value.translation.width) > abs(value.translation.height) * 1.5,
                       abs(value.translation.width) > 60 else { return }
                 step(value.translation.width < 0 ? 1 : -1)
@@ -1982,77 +1971,6 @@ struct ReflectionView: View {
     return (0..<3).compactMap { calendar.date(byAdding: .month, value: $0, to: start) }
   }
 
-  // MARK: Year: a narrative
-
-  /// The year as a story: one flowing ribbon of how each month felt, then a chapter for each season
-  /// lived so far, told in a sentence and one of your own reflections.
-  private var yearView: some View {
-    let calendar = Calendar.current
-    let year = calendar.component(.year, from: .now)
-    let january = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
-    let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: january) }
-    // Each month's colour: its most felt feeling, or a faint sand if quiet.
-    let monthColors: [Color] = months.map { month in
-      let felt = store.entries.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }
-      let top = Dictionary(grouping: felt, by: \.energy).max { $0.value.count < $1.value.count }?.key
-      return top?.color ?? Palette.sand.opacity(0.35)
-    }
-    return levelSection("") {
-        VStack(alignment: .leading, spacing: 22) {
-          // The year's ribbon, a soft band of sky: each month flows into the next, and the months
-          // still to come fade to an ivory mist, so the year fills in as it's lived.
-          VStack(spacing: 10) {
-            GeometryReader { proxy in
-              let width = proxy.size.width
-              let nowX = width * Self.yearPosition(.now) / 12
-              let nowFraction = min(max(nowX / max(width, 1), 0.02), 0.98)
-              RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(LinearGradient(colors: monthColors, startPoint: .leading, endPoint: .trailing))
-                // The months ahead thin into mist rather than ending in a block.
-                .mask {
-                  LinearGradient(stops: [
-                    .init(color: .black, location: 0),
-                    .init(color: .black, location: nowFraction),
-                    .init(color: .black.opacity(0.25), location: min(nowFraction + 0.1, 1)),
-                    .init(color: .black.opacity(0.1), location: 1),
-                  ], startPoint: .leading, endPoint: .trailing)
-                }
-                .blur(radius: 8)
-                .contentShape(.rect)
-                // Tap anywhere along the year to step into that season.
-                .onTapGesture { location in
-                  let month = min(max(Int(location.x / max(width, 1) * 12), 0), 11)
-                  openSeason(containing: months[month])
-                }
-            }
-            .frame(height: 64)
-            // The seasons as quiet chapters beneath their months, each in its dosha's colour; tap one
-            // to step into that season. December's sliver of winter carries no second label.
-            GeometryReader { proxy in
-              HStack(spacing: 0) {
-                ForEach(Array(Self.yearChapterSpans.enumerated()), id: \.offset) { index, span in
-                  let isNow = Season.at(.now) == span.0 && span.2
-                  Button {
-                    let first = Self.yearChapterSpans.prefix(index).reduce(0) { $0 + $1.1 }
-                    openSeason(containing: months[min(first, 11)])
-                  } label: {
-                    Text(span.1 > 1 ? span.0.name : "")
-                      .font(.fraunces(15, isNow ? .medium : .regular, relativeTo: .footnote))
-                      .foregroundStyle(span.0.dosha.softInk.opacity(isNow ? 1 : 0.8))
-                      .lineLimit(1)
-                      .frame(width: proxy.size.width * CGFloat(span.1) / 12)
-                      .contentShape(.rect)
-                  }
-                  .buttonStyle(.plain)
-                }
-              }
-            }
-            .frame(height: 20)
-          }
-        }
-    }
-  }
-
   /// Steps from the year into the season a month belongs to.
   private func openSeason(containing month: Date) {
     withAnimation(.easeInOut(duration: 0.5)) {
@@ -2072,7 +1990,7 @@ struct ReflectionView: View {
   /// The seasons lived so far this year, each with a chapter.
   private var yearChapters: [Season] {
     let calendar = Calendar.current
-    let year = calendar.component(.year, from: .now)
+    let year = calendar.component(.year, from: focus)
     return [.winter, .spring, .summer, .autumn].filter { season in
       store.entries.contains { calendar.component(.year, from: $0.date) == year && Season.at($0.date) == season }
     }
@@ -2501,27 +2419,99 @@ extension ReflectionView {
     let start = months.first ?? .now
     let end = calendar.date(byAdding: .month, value: 1, to: months.last ?? .now) ?? .now
     let atNow = Season.at(.now) == season && Date.now >= start && Date.now < end
-    let month = chosenMonth(in: months)
-    let inMonth = store.notes.filter { calendar.isDate($0.date, equalTo: month, toGranularity: .month) }
-      .sorted { $0.date > $1.date }
+    let notes = store.notes.filter { $0.date >= start && $0.date < end }.sorted { $0.date > $1.date }
+    let week = Self.weekCalendar
+    let thisWeek = week.dateInterval(of: .weekOfYear, for: .now)?.start
     return VStack(alignment: .leading, spacing: 22) {
       reflectionHeader(season.name) { periodStepper(atNow: atNow) }
       VStack(alignment: .leading, spacing: 22) {
-        seasonWave(start: start, end: end, months: months, season: season, chosen: month)
-        reflectionDivider
-        // The chosen month's words, on a thread whose stops are its weeks.
-        VStack(alignment: .leading, spacing: 14) {
-          Eyebrow(month.formatted(.dateTime.month(.wide)))
-          if inMonth.isEmpty {
-            Text(month > .now ? "This month hasn't arrived yet." : "Words you keep this month will gather here.")
-              .font(.fraunces(15, .italic, relativeTo: .callout))
-              .foregroundStyle(Palette.softInk)
-          } else {
-            monthThread(inMonth)
-          }
+        timeChart(start: start, end: end, months: months, chosen: chosenMonth(in: months), narrow: false) { month in
+          // Tap a month to bring its words into view below.
+          withAnimation(.easeInOut(duration: 0.4)) { seasonMonth = month }
+          scrollTarget = Self.threadID(month)
         }
-        .id(month)
-        .transition(.opacity)
+        reflectionDivider
+        if notes.isEmpty {
+          Text("Words you keep this season will gather here.")
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.softInk)
+        } else {
+          // Each month a title, its weeks the stops along the thread.
+          sectionedThread(notes,
+            section: { calendar.dateInterval(of: .month, for: $0)?.start ?? $0 },
+            title: { $0.formatted(.dateTime.month(.wide)) },
+            stop: { week.dateInterval(of: .weekOfYear, for: $0)?.start ?? $0 },
+            stopLabel: { $0 == thisWeek ? "This week" : "Week of \(Self.ordinalDay($0))" },
+            isNow: { $0 == thisWeek }) { stop, inStop in
+              withAnimation(.easeInOut(duration: 0.5)) {
+                focus = inStop.first?.date ?? stop
+                zoom = .weeks
+              }
+            }
+        }
+      }
+      .id(start)
+      .transition(periodSlide)
+    }
+  }
+
+  // MARK: Year
+
+  var yearPage: some View {
+    let calendar = Calendar.current
+    let year = calendar.component(.year, from: focus)
+    let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
+    let end = calendar.date(byAdding: .year, value: 1, to: start) ?? .now
+    let months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: start) }
+    let atNow = calendar.component(.year, from: .now) == year
+    let notes = store.notes.filter { $0.date >= start && $0.date < end }.sorted { $0.date > $1.date }
+    let thisMonth = calendar.dateInterval(of: .month, for: .now)?.start
+    return VStack(alignment: .leading, spacing: 22) {
+      reflectionHeader(String(year)) { periodStepper(atNow: atNow) }
+      VStack(alignment: .leading, spacing: 22) {
+        VStack(spacing: 6) {
+          timeChart(start: start, end: end, months: months, chosen: atNow ? thisMonth : nil, narrow: true) { month in
+            openSeason(containing: month)
+            seasonMonth = month
+          }
+          // The seasons as quiet chapters beneath their months, in their dosha's colours; tap one to
+          // step into it. December's sliver of winter carries no second label.
+          GeometryReader { proxy in
+            HStack(spacing: 0) {
+              ForEach(Array(Self.yearChapterSpans.enumerated()), id: \.offset) { index, span in
+                let first = Self.yearChapterSpans.prefix(index).reduce(0) { $0 + $1.1 }
+                Button { openSeason(containing: months[min(first, 11)]) } label: {
+                  Text(span.1 > 1 ? span.0.name : "")
+                    .font(.fraunces(14, relativeTo: .footnote))
+                    .foregroundStyle(span.0.dosha.softInk.opacity(0.85))
+                    .lineLimit(1)
+                    .frame(width: proxy.size.width * CGFloat(span.1) / 12)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+              }
+            }
+          }
+          .frame(height: 20)
+        }
+        reflectionDivider
+        if notes.isEmpty {
+          Text("Words you keep this year will gather here.")
+            .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.softInk)
+        } else {
+          // Each season a title, its months the stops, a few words from each.
+          sectionedThread(notes,
+            section: { Self.seasonMonths(of: $0).first ?? $0 },
+            title: { Season.at($0).name },
+            stop: { calendar.dateInterval(of: .month, for: $0)?.start ?? $0 },
+            stopLabel: { $0.formatted(.dateTime.month(.wide)) },
+            isNow: { $0 == thisMonth },
+            perStop: 3) { stop, _ in
+              openSeason(containing: stop)
+              seasonMonth = stop
+            }
+        }
       }
       .id(start)
       .transition(periodSlide)
@@ -2538,6 +2528,8 @@ extension ReflectionView {
       ?? months.last { $0 <= .now } ?? months.first ?? .now
   }
 
+  static func threadID(_ date: Date) -> String { "thread-\(Int(date.timeIntervalSince1970))" }
+
   /// A week or season slides in from the side it was stepped towards, like turning a page.
   var periodSlide: AnyTransition {
     .asymmetric(
@@ -2545,63 +2537,74 @@ extension ReflectionView {
       removal: .opacity.combined(with: .offset(x: periodDirection >= 0 ? -60 : 60)))
   }
 
-  /// A month's words on a thread like the day's: each week a stop, its reflections hanging from it.
-  /// Tap a week to open it in the Week view.
-  func monthThread(_ notes: [ReflectionNote]) -> some View {
-    let calendar = Self.weekCalendar
-    let weeks = notes.reduce(into: [Date]()) { list, note in
-      let week = calendar.dateInterval(of: .weekOfYear, for: note.date)?.start ?? note.date
-      if list.last != week { list.append(week) }
+  /// Reflections on threads like the day's: a title for each section (a month or a season), stops
+  /// along its thread (weeks or months), and the words hanging from them. Tap a stop to step into it.
+  func sectionedThread(_ notes: [ReflectionNote],
+                       section: @escaping (Date) -> Date, title: @escaping (Date) -> String,
+                       stop: @escaping (Date) -> Date, stopLabel: @escaping (Date) -> String,
+                       isNow: @escaping (Date) -> Bool, perStop: Int = .max,
+                       onStop: @escaping (Date, [ReflectionNote]) -> Void) -> some View {
+    // Newest first, kept in order: sections, then their stops.
+    var sections: [(Date, [(Date, [ReflectionNote])])] = []
+    for note in notes {
+      let key = section(note.date), stopKey = stop(note.date)
+      if sections.last?.0 != key { sections.append((key, [])) }
+      if sections[sections.count - 1].1.last?.0 != stopKey { sections[sections.count - 1].1.append((stopKey, [])) }
+      let last = sections[sections.count - 1].1.count - 1
+      sections[sections.count - 1].1[last].1.append(note)
     }
-    let thisWeek = calendar.dateInterval(of: .weekOfYear, for: .now)?.start
-    return VStack(alignment: .leading, spacing: 22) {
-      ForEach(weeks, id: \.self) { week in
-        let isNow = week == thisWeek
-        let inWeek = notes.filter { calendar.isDate($0.date, equalTo: week, toGranularity: .weekOfYear) }
-        VStack(alignment: .leading, spacing: 10) {
-          Button {
-            withAnimation(.easeInOut(duration: 0.5)) {
-              focus = inWeek.first?.date ?? week
-              zoom = .weeks
+    return VStack(alignment: .leading, spacing: 32) {
+      ForEach(sections, id: \.0) { sectionDate, stops in
+        VStack(alignment: .leading, spacing: 14) {
+          Eyebrow(title(sectionDate))
+          VStack(alignment: .leading, spacing: 22) {
+            ForEach(stops, id: \.0) { stopDate, inStop in
+              let now = isNow(stopDate)
+              VStack(alignment: .leading, spacing: 10) {
+                Button { onStop(stopDate, inStop) } label: {
+                  HStack(spacing: 12) {
+                    Circle()
+                      .stroke(Palette.ink.opacity(now ? 0.45 : 0.3), lineWidth: 1)
+                      .frame(width: 8, height: 8)
+                      .frame(width: 24, height: 24)
+                    Text(stopLabel(stopDate).uppercased())
+                      .font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
+                      .foregroundStyle(Palette.ink.opacity(now ? 0.8 : 0.55))
+                  }
+                  .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                ForEach(inStop.prefix(perStop)) { note in
+                  HStack(spacing: 0) {
+                    Circle()
+                      .fill(note.energy?.color ?? Palette.sand)
+                      .frame(width: 6, height: 6)
+                      .frame(width: 24)
+                    Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 14, height: 1)
+                    feelingCard(Moment(id: note.id.uuidString, entry: nil, note: note), card: false)
+                  }
+                }
+              }
             }
-          } label: {
-            HStack(spacing: 12) {
-              Circle()
-                .stroke(Palette.ink.opacity(isNow ? 0.45 : 0.3), lineWidth: 1)
-                .frame(width: 8, height: 8)
-                .frame(width: 24, height: 24)
-              Text(isNow ? "THIS WEEK" : "WEEK OF \(Self.ordinalDay(week).uppercased())")
-                .font(.manrope(11, .semibold, relativeTo: .caption2)).tracking(1.4)
-                .foregroundStyle(Palette.ink.opacity(isNow ? 0.8 : 0.55))
-            }
-            .contentShape(.rect)
           }
-          .buttonStyle(.plain)
-          .accessibilityHint("Opens this week")
-          ForEach(inWeek) { note in
-            HStack(spacing: 0) {
-              Circle()
-                .fill(note.energy?.color ?? Palette.sand)
-                .frame(width: 6, height: 6)
-                .frame(width: 24)
-              Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 14, height: 1)
-              feelingCard(Moment(id: note.id.uuidString, entry: nil, note: note), card: false)
-            }
+          .overlay(alignment: .topLeading) {
+            Capsule()
+              .fill(Palette.ink.opacity(0.1))
+              .frame(width: 1)
+              .padding(.leading, 11.5)
+              .padding(.top, 20)
+              .padding(.bottom, 10)
           }
         }
+        .id(Self.threadID(sectionDate))
       }
-    }
-    .overlay(alignment: .topLeading) {
-      Capsule()
-        .fill(Palette.ink.opacity(0.1))
-        .frame(width: 1)
-        .padding(.leading, 11.5)
-        .padding(.top, 20)
-        .padding(.bottom, 10)
     }
   }
 
-  func seasonWave(start: Date, end: Date, months: [Date], season: Season, chosen: Date) -> some View {
+  /// The time in view as a field of feelings: each check-in a small orb, higher the livelier,
+  /// with its months beneath. Tap a month to step into it.
+  func timeChart(start: Date, end: Date, months: [Date], chosen: Date?, narrow: Bool,
+                 onMonth: @escaping (Date) -> Void) -> some View {
     let calendar = Calendar.current
     let length = end.timeIntervalSince(start)
     let inSeason = store.entries.filter { $0.date >= start && $0.date < end }
@@ -2618,7 +2621,7 @@ extension ReflectionView {
             Button { if let note = note(for: entry) { onRevisit(note) } } label: {
               Circle()
                 .fill(entry.energy.color)
-                .frame(width: 9, height: 9)
+                .frame(width: narrow ? 7 : 9, height: narrow ? 7 : 9)
                 .shadow(color: entry.energy.color.opacity(0.5), radius: 2.5)
                 .frame(width: 24, height: 24)
                 .contentShape(.circle)
@@ -2632,10 +2635,9 @@ extension ReflectionView {
       .frame(height: 150)
       HStack(spacing: 0) {
         ForEach(months, id: \.self) { month in
-          let isChosen = calendar.isDate(month, equalTo: chosen, toGranularity: .month)
-          // Tap a month to see its words below.
-          Button { withAnimation(.easeInOut(duration: 0.4)) { seasonMonth = month } } label: {
-            Text(month.formatted(.dateTime.month(.wide)))
+          let isChosen = chosen.map { calendar.isDate(month, equalTo: $0, toGranularity: .month) } ?? false
+          Button { onMonth(month) } label: {
+            Text(month.formatted(.dateTime.month(narrow ? .narrow : .wide)))
               .font(.manrope(13, isChosen ? .semibold : .regular, relativeTo: .caption))
               .foregroundStyle(Palette.ink.opacity(isChosen ? 0.8 : 0.5))
               .frame(maxWidth: .infinity)
@@ -2644,7 +2646,8 @@ extension ReflectionView {
           }
           .buttonStyle(.plain)
           .disabled(month > .now)
-          .accessibilityHint("Shows this month's reflections")
+          .accessibilityLabel(month.formatted(.dateTime.month(.wide)))
+          .accessibilityHint("Opens this month")
           .accessibilityAddTraits(isChosen ? .isSelected : [])
         }
       }
