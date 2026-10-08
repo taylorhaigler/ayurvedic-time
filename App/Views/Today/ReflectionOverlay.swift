@@ -268,6 +268,8 @@ struct RevisitOverlay: View {
 
   private var phase: DayPhase { DayPhase(rawValue: note.phase) ?? .morning }
   private var season: Season { Season.at(note.date) }
+  /// The feeling as it is now, after any change made here.
+  private var feeling: Energy? { store.notes.first { $0.id == note.id }?.energy }
   private var ink: Color { phase.ink.mix(with: Palette.ink, by: 0.7) }
 
   /// The dosha of the hour it was written, as the clock shows it.
@@ -298,15 +300,31 @@ struct RevisitOverlay: View {
 
         // The moment it belongs to: the feeling, and the hour's and season's doshas.
         HStack(alignment: .center, spacing: 12) {
-          if let energy = note.energy {
+          if let energy = feeling {
             Circle().fill(energy.color).frame(width: 30, height: 30).blur(radius: 3)
           }
           VStack(alignment: .leading, spacing: 3) {
-            if let energy = note.energy {
-              Text("Feeling \(energy.rawValue)")
+            // The feeling can be changed, let go, or added if there wasn't one.
+            Menu {
+              Picker("Feeling", selection: Binding(
+                get: { feeling },
+                set: { energy in withAnimation(.easeInOut(duration: 0.3)) { store.changeFeeling(of: note, to: energy) } }
+              )) {
+                ForEach(Energy.allCases) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+              }
+              if feeling != nil {
+                Divider()
+                Button("Remove feeling", systemImage: "trash", role: .destructive) {
+                  withAnimation(.easeInOut(duration: 0.3)) { store.changeFeeling(of: note, to: nil) }
+                }
+              }
+            } label: {
+              Text(feeling.map { "Feeling \($0.rawValue)" } ?? "Add a feeling")
                 .font(.fraunces(17, .medium, relativeTo: .headline))
                 .foregroundStyle(ink)
+                .dottedUnderline(ink.opacity(0.35))
             }
+            .accessibilityHint("Change or remove this feeling")
             (Text(momentDosha.name).foregroundStyle(momentDosha.softInk) + Text(" \(phase.name.lowercased())")
               + Text("  ·  ")
               + Text(season.dosha.name).foregroundStyle(season.dosha.softInk) + Text(" \(season.name.lowercased())"))
@@ -337,7 +355,7 @@ struct RevisitOverlay: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.leading, 14)
             .overlay(alignment: .leading) {
-              Capsule().fill(note.energy?.color ?? Palette.sand).frame(width: 2)
+              Capsule().fill(feeling?.color ?? Palette.sand).frame(width: 2)
             }
             .transition(.opacity)
         }

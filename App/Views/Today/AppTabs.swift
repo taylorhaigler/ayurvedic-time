@@ -2279,6 +2279,27 @@ extension ReflectionView {
     }
     .buttonStyle(SoftPressStyle())
     .allowsHitTesting(moment.note != nil)
+    // A feeling kept on its own opens a small menu: choose another feeling, or let it go.
+    .overlay {
+      if moment.note == nil, let entry = moment.entry {
+        Menu {
+          Picker("Feeling", selection: Binding(
+            get: { entry.energy },
+            set: { energy in withAnimation(.easeInOut(duration: 0.3)) { store.changeFeeling(entry, to: energy) } }
+          )) {
+            ForEach(Energy.allCases) { Text($0.rawValue.capitalized).tag($0) }
+          }
+          Divider()
+          Button("Remove", systemImage: "trash", role: .destructive) {
+            withAnimation(.easeInOut(duration: 0.3)) { store.removeFeeling(entry) }
+          }
+        } label: {
+          Color.clear.contentShape(.rect)
+        }
+        .accessibilityLabel("Feeling \(entry.energy.rawValue)")
+        .accessibilityHint("Change or remove this feeling")
+      }
+    }
   }
 
   // MARK: Day
@@ -2336,13 +2357,15 @@ extension ReflectionView {
       }
       // The one place to add a reflection, on the thread itself in the part of the day you're in.
       if allowsAdding {
-        Spacer().frame(height: 14)
+        // Hanging from the thread like the moments above it, a short line in from the thread.
         Button(action: onReflect) {
-          HStack(spacing: 12) {
+          HStack(spacing: 0) {
             Circle()
               .stroke(Palette.ink.opacity(0.3), lineWidth: 1)
               .frame(width: 10, height: 10)
               .frame(width: 24)
+            Rectangle().fill(Palette.ink.opacity(0.1)).frame(width: 8, height: 1)
+              .padding(.trailing, 12)
             Text("Add a reflection")
               .font(.fraunces(16, .italic, relativeTo: .callout))
               .foregroundStyle(Palette.ink.opacity(0.75))

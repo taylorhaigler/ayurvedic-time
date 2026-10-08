@@ -262,11 +262,11 @@ struct TodayView: View {
       // Along a thin thread in the dosha's colour: the idea, then the invitation.
       VStack(alignment: .leading, spacing: 8) {
         Text(discovery.concept)
-          .font(.fraunces(18, relativeTo: .body))
+          .font(.manrope(17, .medium, relativeTo: .body))
           .foregroundStyle(ink.opacity(0.9))
           .lineSpacing(4)
         Text(discovery.notice)
-          .font(.fraunces(17, .italic, relativeTo: .body))
+          .font(.manrope(16, relativeTo: .body))
           .foregroundStyle(ink.opacity(0.85))
           .lineSpacing(5)
       }

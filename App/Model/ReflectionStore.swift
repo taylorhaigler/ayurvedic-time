@@ -150,6 +150,34 @@ final class ReflectionStore {
     saveNotes()
   }
 
+  /// Changes a check-in's feeling.
+  func changeFeeling(_ entry: EnergyEntry, to energy: Energy) {
+    guard let index = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+    entries[index].energy = energy
+    saveEntries()
+  }
+
+  /// Lets a check-in's feeling go.
+  func removeFeeling(_ entry: EnergyEntry) {
+    entries.removeAll { $0.id == entry.id }
+    saveEntries()
+  }
+
+  /// Changes, or lets go of, the feeling kept with a reflection, and the check-in it was kept with.
+  func changeFeeling(of note: ReflectionNote, to energy: Energy?) {
+    guard let index = notes.firstIndex(where: { $0.id == note.id }) else { return }
+    let calendar = Calendar.current
+    if let old = notes[index].energy,
+       let paired = entries.firstIndex(where: {
+         calendar.isDate($0.date, inSameDayAs: note.date) && $0.phase == note.phase && $0.energy == old
+       }) {
+      if let energy { entries[paired].energy = energy } else { entries.remove(at: paired) }
+      saveEntries()
+    }
+    notes[index].energy = energy
+    saveNotes()
+  }
+
   func removeReflection(_ note: ReflectionNote) {
     notes.removeAll { $0.id == note.id }
     saveNotes()
