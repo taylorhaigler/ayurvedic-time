@@ -299,7 +299,7 @@ struct TodayView: View {
     let lead = constitution.dominant.first ?? .vata
     return VStack(alignment: .leading, spacing: 14) {
       // The orb rests before the first line only; the lines that follow run the full width.
-      (Text("\u{2003}").tracking(6) + Text(phase.invitation))
+      (Text("\u{2003}").tracking(6 + CGFloat(constitution.dominant.count - 1) * 9) + Text(phase.invitation))
         .font(TodayType.invitation)
         .foregroundStyle(ink.opacity(0.88))
         .lineSpacing(7)
