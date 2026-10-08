@@ -101,7 +101,7 @@ struct ResultView: View {
       .padding(.top, 6)
       // The ways onward, set apart from the words above them.
       HStack(spacing: 10) {
-        onwardLink("Explore your day") { openToday?() }
+        onwardLink("Explore today") { openToday?() }
           .accessibilityHint("Goes to Today")
         Text("·")
           .font(.manrope(16, .bold, relativeTo: .callout))
@@ -185,7 +185,7 @@ struct ResultView: View {
   private func onwardLink(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(title)
-        .font(.manrope(16, .medium, relativeTo: .callout))
+        .font(.manrope(16, .bold, relativeTo: .callout))
         .foregroundStyle(Palette.accent)
         .dottedUnderline(Palette.accent.opacity(0.45))
         .contentShape(.rect)
@@ -197,7 +197,7 @@ struct ResultView: View {
   private func closingLink(_ title: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(title)
-        .font(.manrope(16, .semibold, relativeTo: .callout))
+        .font(.manrope(16, relativeTo: .callout))
         .foregroundStyle(Palette.accent)
         .overlay(alignment: .bottom) {
           Line()
