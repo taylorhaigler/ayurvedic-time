@@ -628,6 +628,31 @@ struct ReflectionView: View {
 
   private static let calm: Set<Energy> = [.balanced, .grounded, .mellow]
 
+  /// A pattern as a striking line and, beneath it, what it may mean and what to notice.
+  private func insight(_ id: String, _ headline: String, _ meaning: String, color: Color, evidence: [EnergyEntry]) -> Insight {
+    Insight(id: id, text: headline + "\n" + meaning, color: color, evidence: evidence.sorted { $0.date > $1.date })
+  }
+
+  private func stirred(_ energy: Energy) -> Bool { !Self.calm.contains(energy) }
+
+  /// The dosha of the hours a set of check-ins were made in, as the clock shows it.
+  private func dosha(of entries: [EnergyEntry]) -> Dosha {
+    Dictionary(grouping: entries, by: hourDosha).max { $0.value.count < $1.value.count }?.key ?? .vata
+  }
+
+  /// What a feeling at a dosha's hours may mean, and what may meet it.
+  private static func meaning(of energy: Energy, in around: Dosha) -> String {
+    let isStirred = !calm.contains(energy)
+    switch (isStirred, around) {
+    case (true, .vata): return "Vata's quick, moving air peaks in these hours, and you may be carrying it. Something warm and steady can meet it."
+    case (true, .pitta): return "Pitta's heat peaks in these hours, and you may be running hot with it. A cooling pause can meet it."
+    case (true, .kapha): return "Unusual for steady Kapha hours: something else may be stirring you. Worth noticing what."
+    case (false, .vata): return "Even in Vata's moving hours, you hold steady. Notice what's anchoring you."
+    case (false, .pitta): return "Pitta's sharp hours seem to settle you. Focus may suit you more than you think."
+    case (false, .kapha): return "Kapha's steadiness seems to suit you. These may be good hours to rest into."
+    }
+  }
+
   // MARK: Day: this part of the day, and today so far
 
   private func dayInsights() -> [Insight] {
@@ -635,40 +660,36 @@ struct ReflectionView: View {
     var insights: [Insight] = []
     let nowPhase = DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)
     let nowPart = nowPhase.name.lowercased()
-    // How this part of the day has tended to feel over the last month.
-    let here = patternEntries.filter { partName($0) == nowPart }
-    let lean = ranked(here)
-    if let (top, count) = lean.first, count >= 3, let sample = here.first(where: { $0.energy == top }) {
-      let around = hourDosha(sample)
-      var parts: [(String, Color?)] = [("Lately, your ", nil), (around.name, around.softInk),
-                                       (" \(nowPart)s lean ", nil), (top.rawValue, top.textColor)]
-      if lean.count > 1, lean[1].1 * 2 >= count {
-        parts += [(", with ", nil), (lean[1].0.rawValue, lean[1].0.textColor), (" close behind", nil)]
-      }
-      parts.append((".", nil))
-      insights.append(Insight(
-        id: "day-\(nowPart)-\(top.rawValue)",
-        text: parts.map(\.0).joined(),
-        color: top.color,
-        evidence: here.filter { $0.energy == top }.sorted { $0.date > $1.date },
-        parts: parts))
+    let parts = calendar.dateComponents([.hour, .minute], from: .now)
+    let nowDosha = Dosha.at(hour: settings.phaseOverride >= 0 ? nowPhase.representativeHour
+                                : Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60)
+    // How these same hours have tended to feel over the last month: this part of the day, in the
+    // dosha it's in right now, as Today names it.
+    let here = patternEntries.filter { partName($0) == nowPart && hourDosha($0) == nowDosha }.sorted { $0.date > $1.date }
+    let recent = Array(here.prefix(10))
+    if let (top, count) = ranked(recent).first, count >= 3 {
+      let around = nowDosha
+      insights.append(insight(
+        "day-\(nowPart)-\(top.rawValue)",
+        "\(top.name) has met you in \(count * 2 > recent.count ? "most" : "many") of your recent \(around.name) \(nowPart)s.",
+        Self.meaning(of: top, in: around),
+        color: top.color, evidence: recent.filter { $0.energy == top }))
     }
-    // Today so far, part by part.
+    // Today so far: where it began, and where it is now.
     let today = store.entries.filter { calendar.isDateInToday($0.date) }.sorted { $0.date < $1.date }
-    if today.count >= 2 {
-      var parts: [(String, Color?)] = [("So far today: ", nil)]
-      for (index, entry) in today.enumerated() {
-        if index > 0 { parts.append((index == today.count - 1 ? ", then " : ", ", nil)) }
-        parts += [(entry.energy.rawValue, entry.energy.textColor), (" in the \(partName(entry))", nil)]
+    if today.count >= 2, let first = today.first, let last = today.last {
+      let id = "today-\(calendar.startOfDay(for: .now).timeIntervalSince1970)-\(today.count)"
+      if first.energy != last.energy {
+        insights.append(insight(id,
+          "Today has moved from \(first.energy.rawValue) in the \(partName(first)) to \(last.energy.rawValue) in the \(partName(last)).",
+          "What shifted in between? Naming it may help you find your way back, or keep it.",
+          color: last.energy.color, evidence: today))
+      } else {
+        insights.append(insight(id,
+          "You've stayed \(first.energy.rawValue) all day so far.",
+          "A steady thread through changing hours. Notice what's holding it.",
+          color: first.energy.color, evidence: today))
       }
-      let shift = today.first?.energy != today.last?.energy
-      parts.append((shift ? ". Notice what shifted between them." : ". A steady day so far.", nil))
-      insights.append(Insight(
-        id: "today-\(calendar.startOfDay(for: .now).timeIntervalSince1970)-\(today.count)",
-        text: parts.map(\.0).joined(),
-        color: today.last?.energy.color ?? Palette.sand,
-        evidence: today.reversed(),
-        parts: parts))
     }
     return insights
   }
@@ -683,29 +704,23 @@ struct ReflectionView: View {
     let byPart = Dictionary(grouping: entries, by: partName).filter { $0.value.count >= 3 }
     if let calmest = byPart.max(by: { calmShare($0.value) < calmShare($1.value) }), calmShare(calmest.value) >= 0.5,
        let (top, _) = ranked(calmest.value.filter { Self.calm.contains($0.energy) }).first {
-      let parts: [(String, Color?)] = [("Your \(calmest.key)s were the calmest part of these two weeks, mostly ", nil),
-                                       (top.rawValue, top.textColor), (".", nil)]
-      insights.append(Insight(
-        id: "week-calm-\(calmest.key)-\(top.rawValue)",
-        text: parts.map(\.0).joined(),
-        color: top.color,
-        evidence: calmest.value.sorted { $0.date > $1.date },
-        parts: parts))
+      let around = dosha(of: calmest.value)
+      insights.append(insight(
+        "week-calm-\(calmest.key)-\(top.rawValue)",
+        "Your \(calmest.key)s have been your calmest hours these two weeks, often \(top.rawValue).",
+        "\(around.name)'s \(Self.essence(around)) may be helping you settle. Whatever you do then is worth protecting.",
+        color: top.color, evidence: calmest.value))
     }
-    // The days of the week that brought the most energy.
-    let stirred = entries.filter { !Self.calm.contains($0.energy) }
-    let byDay = Dictionary(grouping: stirred) { calendar.component(.weekday, from: $0.date) }
+    // The day of the week that stirred most.
+    let byDay = Dictionary(grouping: entries.filter { stirred($0.energy) }) { calendar.component(.weekday, from: $0.date) }
     if let busiest = byDay.max(by: { $0.value.count < $1.value.count }), busiest.value.count >= 2,
        let (top, _) = ranked(busiest.value).first {
       let day = calendar.weekdaySymbols[busiest.key - 1]
-      let parts: [(String, Color?)] = [("\(day)s brought the most energy, often ", nil),
-                                       (top.rawValue, top.textColor), (". What fills them?", nil)]
-      insights.append(Insight(
-        id: "week-day-\(busiest.key)-\(top.rawValue)",
-        text: parts.map(\.0).joined(),
-        color: top.color,
-        evidence: busiest.value.sorted { $0.date > $1.date },
-        parts: parts))
+      insights.append(insight(
+        "week-day-\(busiest.key)-\(top.rawValue)",
+        "\(day)s have been your most stirred day, often \(top.rawValue).",
+        "What fills them? A small pause there might soften the whole week.",
+        color: top.color, evidence: busiest.value))
     }
     // These two weeks against the two before.
     let start = calendar.date(byAdding: .day, value: -28, to: .now) ?? .now
@@ -715,15 +730,13 @@ struct ReflectionView: View {
       let change = calmShare(entries) - calmShare(before)
       if abs(change) >= 0.15 {
         let calmer = change > 0
-        let parts: [(String, Color?)] = [("You've felt ", nil),
-                                         (calmer ? "calmer" : "more stirred", (calmer ? Energy.grounded : Energy.buzzing).textColor),
-                                         (" these two weeks than the two before.", nil)]
-        insights.append(Insight(
-          id: "week-change-\(calmer)-\(calendar.startOfDay(for: .now).timeIntervalSince1970)",
-          text: parts.map(\.0).joined(),
-          color: (calmer ? Energy.grounded : Energy.buzzing).color,
-          evidence: entries.sorted { $0.date > $1.date },
-          parts: parts))
+        insights.append(insight(
+          "week-change-\(calmer)-\(calendar.startOfDay(for: .now).timeIntervalSince1970)",
+          calmer ? "You've felt calmer these two weeks than the two before."
+                 : "You've felt more stirred these two weeks than the two before.",
+          calmer ? "Something is working. Notice what's changed, so you can keep it."
+                 : "Something has picked up. A slower evening or an earlier night may help you find your footing.",
+          color: (calmer ? Energy.grounded : Energy.buzzing).color, evidence: entries))
       }
     }
     return insights
@@ -734,30 +747,7 @@ struct ReflectionView: View {
     return Double(entries.filter { Self.calm.contains($0.energy) }.count) / Double(entries.count)
   }
 
-  // MARK: Month and Season: what keeps returning, and the hours that suit you
-
-  /// A feeling returning at least three times in the same dosha's hours and part of the day.
-  private func repeatedInsights(limit: Int) -> [Insight] {
-    // The part of the day you're in belongs to Day, so these look at the others.
-    let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name.lowercased()
-    let groups = Dictionary(grouping: patternEntries.filter { partName($0) != nowPart }) {
-      "\($0.energy.rawValue)|\(hourDosha($0).rawValue)|\(partName($0))"
-    }
-    // Most repeated first; on a tie, the one felt most recently, so the order holds steady.
-    let repeated = groups.filter { $0.value.count >= 3 }.sorted {
-      $0.value.count != $1.value.count ? $0.value.count > $1.value.count
-        : ($0.value.map(\.date).max() ?? .distantPast) > ($1.value.map(\.date).max() ?? .distantPast)
-    }
-    return repeated.prefix(limit).compactMap { group in
-      guard let sample = group.value.first else { return nil }
-      let lead = "This \(zoom.name.lowercased()), you seem to feel "
-      let around = hourDosha(sample)
-      let parts: [(String, Color?)] = [(lead, nil), (sample.energy.rawValue, sample.energy.textColor), (" in ", nil),
-                                       (around.name, around.softInk), (" \(partName(sample))s", nil)] + doshaClause(for: around)
-      return Insight(id: "time-\(zoom.rawValue)-\(group.key)", text: parts.map(\.0).joined(), color: sample.energy.color,
-                     evidence: group.value.sorted { $0.date > $1.date }, parts: parts)
-    }
-  }
+  // MARK: Month and Season: what's risen, what returns, and the hours that suit you
 
   /// What this month or season has brought more of than the one before it.
   private func changeInsight() -> Insight? {
@@ -774,18 +764,42 @@ struct ReflectionView: View {
     guard let (energy, rise) = Energy.allCases.map({ ($0, share($0, now) - share($0, before)) }).max(by: { $0.1 < $1.1 }),
           rise >= 0.1 else { return nil }
     let felt = now.filter { $0.energy == energy }
-    let part = ranked(felt).isEmpty ? nil : Dictionary(grouping: felt, by: partName).max { $0.value.count < $1.value.count }?.key
-    let this = zoom == .seasons ? "This \(Season.at(span.start).name.lowercased())" : "This month"
+    let part = Dictionary(grouping: felt, by: partName).max { $0.value.count < $1.value.count }?.key
+    let season = Season.at(span.start)
+    let this = zoom == .seasons ? "This \(season.name.lowercased())" : "This month"
     let that = zoom == .seasons ? Season.at(start).name.lowercased() : "last month"
-    var parts: [(String, Color?)] = [("\(this) has brought more ", nil), (energy.rawValue, energy.textColor),
-                                     (" than \(that) did", nil)]
-    parts.append((part.map { ", mostly in the \($0)s." } ?? ".", nil))
-    return Insight(
-      id: "change-\(zoom.rawValue)-\(span.start.timeIntervalSince1970)-\(energy.rawValue)",
-      text: parts.map(\.0).joined(),
-      color: energy.color,
-      evidence: felt.sorted { $0.date > $1.date },
-      parts: parts)
+    let meaning: String = switch season.dosha {
+    case .vata: "Autumn's dry, moving air is said to stir Vata in everyone. Warmth and routine are its traditional balance."
+    case .pitta: "Summer's heat is said to stoke Pitta. Cooling food and slower afternoons are its traditional balance."
+    case .kapha: "The cold and damp of late winter is said to build Kapha. Movement and light, warm meals are its traditional balance."
+    }
+    return insight(
+      "change-\(zoom.rawValue)-\(span.start.timeIntervalSince1970)-\(energy.rawValue)",
+      "\(this) has brought more \(energy.rawValue) than \(that)" + (part.map { ", mostly in the \($0)s." } ?? "."),
+      meaning, color: energy.color, evidence: felt)
+  }
+
+  /// A feeling returning again and again in the same part of the day (other than the one Day shows).
+  private func repeatedInsights(limit: Int) -> [Insight] {
+    let nowPart = (DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)).name.lowercased()
+    let groups = Dictionary(grouping: patternEntries.filter { partName($0) != nowPart }) {
+      "\($0.energy.rawValue)|\(partName($0))"
+    }
+    // Most repeated first; on a tie, the one felt most recently, so the order holds steady.
+    let repeated = groups.filter { $0.value.count >= 3 }.sorted {
+      $0.value.count != $1.value.count ? $0.value.count > $1.value.count
+        : ($0.value.map(\.date).max() ?? .distantPast) > ($1.value.map(\.date).max() ?? .distantPast)
+    }
+    return repeated.prefix(limit).compactMap { group in
+      guard let sample = group.value.first else { return nil }
+      let part = partName(sample)
+      let around = dosha(of: group.value)
+      return insight(
+        "time-\(zoom.rawValue)-\(group.key)",
+        "\(sample.energy.name) keeps returning in your \(around.name) \(part)s this \(zoom.name.lowercased()).",
+        Self.meaning(of: sample.energy, in: around),
+        color: sample.energy.color, evidence: group.value)
+    }
   }
 
   /// Your dosha as the lens: the hours you've felt most at ease, and why they might suit you.
@@ -794,15 +808,13 @@ struct ReflectionView: View {
     guard let constitution = store.constitution, let own = constitution.dominant.first,
           let best = easy.max(by: { $0.value.count < $1.value.count }), best.value.count >= 3 else { return nil }
     let around = best.key
-    let meeting = around == own
-      ? "perhaps because they echo your own nature"
-      : "perhaps when their \(Self.essence(around)) meets your \(Self.essence(own))"
-    return Insight(
-      id: "dosha-\(constitution.title)-\(around.rawValue)",
-      text: "You seem to feel most at ease in \(around.name) hours, \(meeting).",
-      color: around.color,
-      evidence: best.value.sorted { $0.date > $1.date },
-      parts: [("You seem to feel most at ease in ", nil), (around.name, around.softInk), (" hours, \(meeting).", nil)])
+    let meaning = around == own
+      ? "They echo your own \(own.name) nature, which may be why they feel like home."
+      : "Their \(Self.essence(around)) may balance your \(own.name) \(Self.essence(own)). Plan what matters into them."
+    return insight(
+      "dosha-\(constitution.title)-\(around.rawValue)",
+      "\(around.name) hours are where you've settled most this \(zoom.name.lowercased()).",
+      meaning, color: around.color, evidence: best.value)
   }
 
   // MARK: Year: each season lived so far
@@ -817,12 +829,14 @@ struct ReflectionView: View {
       let rest = sentence.hasPrefix("Generally ")
         ? "generally felt " + sentence.dropFirst("Generally ".count)
         : sentence.prefix(1).lowercased() + sentence.dropFirst()
-      return Insight(
-        id: "season-\(year)-\(season.rawValue)",
-        text: "In \(season.name.lowercased()), you've \(rest)",
-        color: season.dosha.color,
-        evidence: felt.sorted { $0.date > $1.date },
-        parts: [("In ", nil), (season.name.lowercased(), season.dosha.softInk), (", you've \(rest)", nil)])
+      let meaning: String = switch season {
+      case .autumn: "Autumn is Vata's season, when movement and change are said to rise in everyone."
+      case .summer: "Summer is Pitta's season, when heat and intensity are said to build."
+      case .winter: "Winter is Kapha's season, when the year slows and gathers its strength."
+      case .spring: "Spring is Kapha's thaw, when heaviness is said to loosen and lift."
+      }
+      return insight("season-\(year)-\(season.rawValue)", "In \(season.name.lowercased()), you \(rest)", meaning,
+                     color: season.dosha.color, evidence: felt)
     }
   }
 
@@ -998,6 +1012,9 @@ struct ReflectionView: View {
 
   /// The pattern as a short headline and, when there is one, its dosha explanation beneath.
   private static func split(_ text: String) -> (String, String?) {
+    if let line = text.range(of: "\n") {
+      return (String(text[..<line.lowerBound]), String(text[line.upperBound...]))
+    }
     guard let range = text.range(of: ", when ") else { return (text, nil) }
     let rest = String(text[range.upperBound...]).trimmingCharacters(in: .whitespaces)
     return (String(text[..<range.lowerBound]) + ".", rest.prefix(1).uppercased() + rest.dropFirst())

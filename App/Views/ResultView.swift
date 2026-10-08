@@ -88,7 +88,7 @@ struct ResultView: View {
       Eyebrow("Your rhythms")
         // The words sit close beneath their title, as under "Your blend".
         .padding(.bottom, -8)
-      Text("How this hour and season meet you.")
+      Text("How this time of day and season meet you.")
         .font(.manrope(16, relativeTo: .body))
         .foregroundStyle(Palette.ink.opacity(0.85))
         .lineSpacing(5)
