@@ -933,7 +933,7 @@ struct ReflectionView: View {
       VStack(alignment: .leading, spacing: 8) {
         HStack(alignment: .bottom, spacing: 2) {
           Text(headline)
-            .font(.fraunces(22, relativeTo: .title2))
+            .font(.fraunces(19, relativeTo: .title3))
             .foregroundStyle(Palette.ink.opacity(0.9))
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
@@ -945,7 +945,7 @@ struct ReflectionView: View {
         if let explanation {
           HStack(alignment: .bottom, spacing: 2) {
             Text(explanation)
-              .font(.fraunces(16, relativeTo: .callout))
+              .font(.fraunces(15, relativeTo: .subheadline))
               .foregroundStyle(Palette.ink.opacity(0.75))
               .lineSpacing(3)
               .fixedSize(horizontal: false, vertical: true)
