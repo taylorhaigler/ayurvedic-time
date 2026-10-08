@@ -249,7 +249,7 @@ struct ClockOverlay: View {
               VStack(alignment: .leading, spacing: 16) {
                 ForEach(0..<min(depth, layers.count), id: \.self) { index in
                   Text(layers[index])
-                    .font(.manrope(17, relativeTo: .body))
+                    .font(.manrope(16, relativeTo: .body))
                     .foregroundStyle(ink)
                     .lineSpacing(6)
                     .fixedSize(horizontal: false, vertical: true)
@@ -294,9 +294,10 @@ struct ClockOverlay: View {
   /// The invitation-sized words, running the full width.
   private func invitation(_ words: String) -> some View {
     Text(words)
-      .font(TodayType.invitation)
+      // A lead-in for reading, a step below Today's own invitation.
+      .font(.fraunces(20, relativeTo: .title3))
       .foregroundStyle(ink.opacity(0.88))
-      .lineSpacing(7)
+      .lineSpacing(5)
       .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -392,7 +393,7 @@ struct ClockOverlay: View {
 
         if isShowingPersonal {
           Text(doshas.map { LearnTopic.meeting(around, with: $0, during: when) }.joined(separator: "\n\n"))
-            .font(.manrope(17, relativeTo: .body))
+            .font(.manrope(16, relativeTo: .body))
             .foregroundStyle(ink)
             .lineSpacing(6)
             .fixedSize(horizontal: false, vertical: true)

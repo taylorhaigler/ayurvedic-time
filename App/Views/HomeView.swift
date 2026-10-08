@@ -21,7 +21,7 @@ struct HomeView: View {
           .font(.fraunces(34, relativeTo: .title))
           .headlineInk()
         Text("Evaluate patterns in your body, mind and daily rhythms to identify your unique constitution.")
-          .font(.manrope(19, relativeTo: .title3))
+          .font(.manrope(17, relativeTo: .body))
           .foregroundStyle(Palette.ink.opacity(0.85))
           .lineSpacing(4)
 

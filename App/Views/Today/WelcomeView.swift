@@ -64,7 +64,7 @@ struct WelcomeView: View {
           .lineSpacing(2)
           .fixedSize(horizontal: false, vertical: true)
         words
-          .font(.manrope(18, relativeTo: .body))
+          .font(.manrope(17, relativeTo: .body))
           .foregroundStyle(ink.opacity(0.9))
           .lineSpacing(6)
           .fixedSize(horizontal: false, vertical: true)
