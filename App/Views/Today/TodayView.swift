@@ -688,17 +688,23 @@ struct TodaySky: View {
   }
 }
 
-/// The hour's sky for pop-up cards, so they share the page's light rather than sitting on plain cream.
+/// The hour's sky for pop-up cards: the page's own gradient, cut from wherever the card sits on
+/// screen, so a card reads as a lighter pane of the same sky rather than a different one.
 struct PopupSky: View {
   @Environment(TuningSettings.self) private var settings
 
   var body: some View {
     let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at()
     let season = Season(rawValue: settings.seasonOverride) ?? .at()
-    LinearGradient(
-      colors: [phase.sky[0].mix(with: season.tint, by: 0.18), phase.sky[1].mix(with: season.tint, by: 0.06)],
-      startPoint: .top, endPoint: .bottom
-    )
+    GeometryReader { proxy in
+      let frame = proxy.frame(in: .global)
+      let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.size
+        ?? CGSize(width: frame.width, height: 852)
+      SeasonSky.gradient(phase: phase, season: season)
+        .frame(width: screen.width, height: screen.height)
+        .offset(x: -frame.minX, y: -frame.minY)
+    }
+    .allowsHitTesting(false)
   }
 }
 

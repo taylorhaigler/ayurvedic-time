@@ -2213,12 +2213,12 @@ extension ReflectionView {
   }
 
   /// One moment hanging from a thread: a soft orb in its feeling's colour on the thread, a short
-  /// line, then the words kept with the feeling quietly beneath. A moment with few or no words
-  /// shows as a single, smaller line.
+  /// line, then the words kept with the feeling quietly beneath. A feeling with no words shows as
+  /// a single, smaller line.
   func threadMoment(_ moment: Moment) -> some View {
     let energy = moment.entry?.energy ?? moment.note?.energy
     let words = moment.note?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let isBrief = words.split(separator: " ").count < 3
+    let isBrief = words.isEmpty
     return Button { if let note = moment.note { onRevisit(note) } } label: {
       HStack(alignment: isBrief ? .center : .firstTextBaseline, spacing: 0) {
         Circle()
@@ -2231,10 +2231,10 @@ extension ReflectionView {
           .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
           .padding(.trailing, 12)
         if isBrief {
-          // A feeling on its own, or with a word or two: "buzzing · Great".
-          (Text(energy?.rawValue ?? "").foregroundStyle(energy?.textColor ?? Palette.softInk)
-            + Text(words.isEmpty ? "" : "  ·  \(words)").foregroundStyle(Palette.softInk))
+          // A feeling with no words kept: just the feeling, quietly.
+          Text(energy?.rawValue ?? "")
             .font(.fraunces(15, .italic, relativeTo: .callout))
+            .foregroundStyle(energy?.textColor ?? Palette.softInk)
             .lineLimit(1)
         } else {
           // The person's own words lead; the feeling rests beneath them.

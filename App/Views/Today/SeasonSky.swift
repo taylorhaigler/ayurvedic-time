@@ -14,23 +14,28 @@ struct SeasonSky: View {
     GeometryReader { proxy in
       let size = proxy.size
       ZStack(alignment: .topLeading) {
-        // A long, gentle fall from the hour's colour into cream, warmed or cooled by the season.
-        let top = phase.sky[0].mix(with: season.tint, by: 0.18)
-        let bottom = phase.sky[1].mix(with: season.tint, by: 0.06)
-        LinearGradient(
-          stops: [
-            .init(color: top, location: 0),
-            .init(color: top.mix(with: bottom, by: 0.45), location: 0.35),
-            .init(color: bottom, location: 0.8),
-          ],
-          startPoint: .top,
-          endPoint: .bottom
-        )
+        Self.gradient(phase: phase, season: season)
         // Seasonal particles are paused for now; the season shows through the sky's tint.
       }
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  /// A long, gentle fall from the hour's colour into cream, warmed or cooled by the season. Shared
+  /// with pop-up cards, so they carry the same light as the page behind them.
+  static func gradient(phase: DayPhase, season: Season) -> LinearGradient {
+    let top = phase.sky[0].mix(with: season.tint, by: 0.18)
+    let bottom = phase.sky[1].mix(with: season.tint, by: 0.06)
+    return LinearGradient(
+      stops: [
+        .init(color: top, location: 0),
+        .init(color: top.mix(with: bottom, by: 0.45), location: 0.35),
+        .init(color: bottom, location: 0.8),
+      ],
+      startPoint: .top,
+      endPoint: .bottom
+    )
   }
 
   /// 0 inside or right beside a text area, rising to 1 a little way off, so particles melt away softly.
