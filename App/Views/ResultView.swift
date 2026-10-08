@@ -12,6 +12,8 @@ struct ResultView: View {
 
   @State private var isRevealed = false
   @State private var exploring: Dosha?
+  /// Shared by the open petal and the dosha page it grows into.
+  @Namespace private var morph
   @State private var isShowingPrimer = false
   @State private var merges: [Dosha: Int] = [:]
   @State private var keepsake: Image?
@@ -57,6 +59,8 @@ struct ResultView: View {
       NavigationStack {
         DoshaDetailView(dosha: dosha)
       }
+      // The open petal grows into the dosha's page.
+      .navigationTransition(.zoom(sourceID: dosha, in: morph))
     }
     .sheet(isPresented: $isShowingPrimer) {
       DoshaPrimerView()
@@ -81,7 +85,7 @@ struct ResultView: View {
           Eyebrow(constitution.dominant.count > 1 ? "Explore your doshas" : "Explore your dosha")
             .accessibilityAddTraits(.isHeader)
           // Each petal opens one facet, and each facet goes deeper one layer at a time.
-          DoshaLotus(doshas: constitution.dominant) { exploring = $0 }
+          DoshaLotus(doshas: constitution.dominant, transitionSpace: morph) { exploring = $0 }
             .id("lotus")
             .padding(.top, 6)
         }

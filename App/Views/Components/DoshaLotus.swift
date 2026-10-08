@@ -10,63 +10,54 @@ struct DoshaLotus: View {
 
   @State private var selected: Dosha
   @State private var focus: Facet?
-  @State private var depth = 0
+  /// Lets the open petal grow into the dosha's full page.
+  var transitionSpace: Namespace.ID?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  init(doshas: [Dosha], onExplore: @escaping (Dosha) -> Void) {
+  init(doshas: [Dosha], transitionSpace: Namespace.ID? = nil, onExplore: @escaping (Dosha) -> Void) {
     self.doshas = doshas
+    self.transitionSpace = transitionSpace
     self.onExplore = onExplore
     _selected = State(initialValue: doshas.first ?? .vata)
   }
 
-  /// The five facets, one per petal, from the core outward.
-  enum Facet: CaseIterable, Hashable {
-    case essence, qualities, mind, body, rhythm
+  /// The five chapters, one per petal, from the core outward, the same as on the dosha's full page.
+  typealias Facet = DoshaChapter
 
-    var petal: LotusShape.Petal {
-      switch self {
-      case .essence: .center
-      // LotusShape's "leading" petals are drawn on the right, so the left-hand facets take "trailing".
-      case .qualities: .risingTrailing
-      case .mind: .risingLeading
-      case .body: .lowTrailing
-      case .rhythm: .lowLeading
-      }
-    }
-
-    var title: String {
-      switch self {
-      case .essence: "Essence"
-      case .qualities: "Qualities"
-      case .mind: "Mind"
-      case .body: "Body"
-      case .rhythm: "Rhythm"
-      }
-    }
-
-    /// A short line introducing what this petal holds.
-    var intro: String {
-      switch self {
-      case .essence: "The heart of your dosha: what it is made of and what it moves in you."
-      case .qualities: "Qualities describe what your dosha feels like, the way you might describe the weather."
-      case .mind: "How your dosha shapes the way you think, feel and learn."
-      case .body: "How your dosha shows up in your build, skin, sleep and digestion."
-      case .rhythm: "When your dosha is strongest: across the year, the day and a lifetime."
-      }
-    }
-
-    /// Where the petal's label sits around the lotus, in unit coordinates of its frame.
-    var labelPosition: UnitPoint {
-      switch self {
-      case .essence: UnitPoint(x: 0.5, y: -0.1)
-      case .qualities: UnitPoint(x: 0.1, y: 0.0)
-      case .mind: UnitPoint(x: 0.9, y: 0.0)
-      case .body: UnitPoint(x: 0.0, y: 0.52)
-      case .rhythm: UnitPoint(x: 1.0, y: 0.52)
-      }
+  /// Where a chapter's petal sits on the flower.
+  private func petalShape(_ facet: Facet) -> LotusShape.Petal {
+    switch facet {
+    case .essence: .center
+    // LotusShape's "leading" petals are drawn on the right, so the left-hand facets take "trailing".
+    case .qualities: .risingTrailing
+    case .bodyMind: .risingLeading
+    case .rhythms: .lowTrailing
+    case .balance: .lowLeading
     }
   }
 
+  /// Where a petal's label sits around the lotus, in unit coordinates of its frame.
+  private func labelPosition(_ facet: Facet) -> UnitPoint {
+    switch facet {
+    case .essence: UnitPoint(x: 0.5, y: -0.1)
+    case .qualities: UnitPoint(x: 0.1, y: 0.0)
+    case .bodyMind: UnitPoint(x: 0.9, y: 0.0)
+    case .rhythms: UnitPoint(x: 0.0, y: 0.52)
+    case .balance: UnitPoint(x: 1.0, y: 0.52)
+    }
+  }
+
+  /// A short line introducing what a petal holds.
+  private func intro(_ facet: Facet) -> String {
+    let name = selected.name
+    switch facet {
+    case .essence: return "The heart of \(name): what it is made of, and what it moves."
+    case .qualities: return "Qualities describe how \(name) feels, the way you might describe the weather."
+    case .bodyMind: return "How \(name) is often described in the body and the mind."
+    case .rhythms: return "When \(name) is traditionally strongest, through the day and the year."
+    case .balance: return "How Āyurveda traditionally explores balance for \(name)."
+    }
+  }
 
   var body: some View {
     VStack(spacing: 18) {
@@ -104,7 +95,7 @@ struct DoshaLotus: View {
   private var lotus: some View {
     ZStack {
       // Drawn back to front so the centre petal sits on top and receives its own taps.
-      ForEach([Facet.body, .rhythm, .qualities, .mind, .essence], id: \.self) { facet in
+      ForEach([Facet.rhythms, .balance, .qualities, .bodyMind, .essence], id: \.self) { facet in
         petal(facet)
       }
     }
@@ -122,7 +113,7 @@ struct DoshaLotus: View {
             .tracking(1.2)
             .foregroundStyle(focus == facet ? selected.deepColor : Palette.softInk.opacity(0.7))
             .fixedSize()
-            .position(x: proxy.size.width * facet.labelPosition.x, y: proxy.size.height * facet.labelPosition.y)
+            .position(x: proxy.size.width * labelPosition(facet).x, y: proxy.size.height * labelPosition(facet).y)
             .allowsHitTesting(false)
         }
       }
@@ -133,7 +124,7 @@ struct DoshaLotus: View {
     // Only one petal is open at a time.
     let isOpen = focus == facet
     let isFocused = isOpen
-    let shape = LotusShape(petals: [facet.petal])
+    let shape = LotusShape(petals: [petalShape(facet)])
     // Every petal blushes from a pale base to its tip; the open one deepens and lifts.
     return shape
       .fill(LinearGradient(
@@ -159,7 +150,6 @@ struct DoshaLotus: View {
   private func open(_ facet: Facet) {
     withAnimation(reduceMotion ? .easeInOut(duration: 0.3) : .easeOut(duration: 0.7)) {
       focus = facet
-      depth = 0
     }
   }
 
@@ -179,7 +169,6 @@ struct DoshaLotus: View {
         Button {
           selected = dosha
           focus = nil
-          depth = 0
         } label: {
           Text(dosha.name)
             .font(.manrope(16, .medium, relativeTo: .callout))
@@ -201,76 +190,46 @@ struct DoshaLotus: View {
     .frame(maxWidth: .infinity)
   }
 
-  // MARK: Layers
+  // MARK: The petal card
 
-  /// One layer of a facet: a line of prose, a short list, or both.
-  private struct Layer {
+  /// One short note on a petal's thread: an optional label, a line, or a row of qualities.
+  private struct Note {
+    var label: String?
     var text: String?
-    var items: [String] = []
-    /// Qualities shown as pills that open to their meaning.
     var pills: [DoshaProfile.Quality] = []
   }
 
-  /// Descriptions only: what each facet of the dosha is and means, never advice.
-  private func layers(_ facet: Facet) -> [Layer] {
+  /// A first look only: one or two short notes per chapter. The lists, gifts and practices wait on
+  /// the dosha's full page.
+  private func notes(_ facet: Facet) -> [Note] {
     let profile = selected.profile
     switch facet {
     case .essence:
       return [
-        Layer(text: "\(selected.name) is made of \(selected.elements.lowercased()), the energy of \(selected.tagline.lowercased())."),
-        Layer(text: role),
-        Layer(text: "Its gifts:", pills: profile.gifts),
+        Note(text: "\(selected.name) is made of \(selected.elements.lowercased()), the energy of \(selected.tagline.lowercased())."),
+        Note(text: selected.role),
       ]
     case .qualities:
       return [
-        Layer(pills: profile.qualities),
-        Layer(text: "Āyurveda uses simple pairs of opposites, like warm and cool or light and heavy, to describe everything: food, weather, places and people."),
-        Layer(text: "Your dosha is the set of qualities you have most of. Things that share them make them stronger, and their opposites soften them."),
+        Note(pills: profile.qualities),
+        Note(text: "Āyurveda describes everything through pairs of opposites, like warm and cool or light and heavy."),
       ]
-    case .mind:
+    case .bodyMind:
       return [
-        Layer(text: profile.mind.first.map { $0 + "." }),
-        Layer(items: Array(profile.mind.dropFirst())),
-        Layer(text: "When \(selected.name) feels heightened, you might notice qualities such as:", items: profile.heightened),
+        Note(label: "In the body", text: profile.body.first.map { $0 + "." }),
+        Note(label: "In the mind", text: profile.mind.first.map { $0 + "." }),
       ]
-    case .body:
+    case .rhythms:
       return [
-        Layer(text: profile.body.first.map { $0 + "." }),
-        Layer(items: Array(profile.body.dropFirst())),
+        Note(label: "In the day", text: selected.timeOfDay),
+        Note(label: "In the year", text: profile.season),
       ]
-    case .rhythm:
+    case .balance:
+      let noticed = profile.heightened.prefix(2).map { $0.lowercased() }.joined(separator: " or ")
       return [
-        Layer(text: profile.season),
-        Layer(text: timeOfDay),
-        Layer(text: lifeStage),
+        Note(label: "When \(selected.name) feels heightened", text: "You might notice \(noticed)."),
+        Note(label: "Explore what feels \(profile.balancing)", text: profile.balanceIntro),
       ]
-    }
-  }
-
-  /// What the dosha governs in the body and mind.
-  private var role: String {
-    switch selected {
-    case .vata: "Vata governs all movement: breath, circulation, the nervous system and the flow of thought."
-    case .pitta: "Pitta governs transformation: digestion, metabolism, body heat and the sharpness of understanding."
-    case .kapha: "Kapha governs structure and cohesion: the body's strength, its fluids and joints, and steadiness of mind."
-    }
-  }
-
-  /// When the dosha is strongest in the day, as the Āyurvedic clock describes it.
-  private var timeOfDay: String {
-    switch selected {
-    case .vata: "In the day, Vata time is 2 to 6, at dawn and in the late afternoon, when the air feels light and the mind quick."
-    case .pitta: "In the day, Pitta time is 10 to 2, at midday and around midnight, when heat and focus peak."
-    case .kapha: "In the day, Kapha time is 6 to 10, in the morning and evening, when things feel slow, calm and heavy."
-    }
-  }
-
-  /// The stage of life the dosha is said to shape most.
-  private var lifeStage: String {
-    switch selected {
-    case .vata: "Across a lifetime, Vata grows strongest in later life, a season of reflection and wisdom."
-    case .pitta: "Across a lifetime, Pitta is strongest in adulthood, the years of ambition and doing."
-    case .kapha: "Across a lifetime, Kapha is strongest in childhood, the years of growth and building."
     }
   }
 
@@ -278,98 +237,95 @@ struct DoshaLotus: View {
   private var bodyInk: Color { selected.deepColor.mix(with: Palette.ink, by: 0.45) }
 
   private func layerCard(_ facet: Facet) -> some View {
-    let all = layers(facet)
-    return VStack(alignment: .leading, spacing: 14) {
-      HStack {
-        Text(facet.title)
-          .font(.fraunces(22, .medium, relativeTo: .title3))
-          .foregroundStyle(selected.deepColor)
-        Spacer()
-      }
+    VStack(alignment: .leading, spacing: 14) {
+      Text(facet.title)
+        .font(.fraunces(22, .medium, relativeTo: .title3))
+        .foregroundStyle(selected.deepColor)
 
-      Text(facet.intro)
+      Text(intro(facet))
         .font(.fraunces(17, .italic, relativeTo: .callout))
         .foregroundStyle(bodyInk.opacity(0.85))
         .lineSpacing(4)
         .fixedSize(horizontal: false, vertical: true)
 
-      // Layers unfold downward along a thin thread, one beneath the next.
+      // The notes rest on a thin thread with a node for each, like the dosha's full page.
       VStack(alignment: .leading, spacing: 16) {
-        ForEach(0...min(depth, all.count - 1), id: \.self) { index in
-          layerView(all[index], isNewest: index == depth)
-            .transition(.opacity.combined(with: .offset(y: 6)))
+        ForEach(Array(notes(facet).enumerated()), id: \.offset) { _, note in
+          noteView(note)
         }
       }
-      .padding(.leading, 16)
-      .overlay(alignment: .leading) {
+      .overlay(alignment: .topLeading) {
         Capsule()
-          .fill(selected.deepColor.opacity(0.25))
-          .frame(width: 2)
+          .fill(selected.deepColor.opacity(0.2))
+          .frame(width: 1)
+          .padding(.leading, 7.5)
+          .padding(.vertical, 10)
       }
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel("Layer \(depth + 1) of \(all.count)")
 
-      if depth < all.count - 1 {
-        MoreChevron {
-          withAnimation(.easeInOut(duration: 0.5)) { depth += 1 }
-        }
-        .padding(.top, 4)
-      } else {
-        // The way onward, resting at the right of the card like every quiet button.
-        HStack {
-          Spacer()
-          Button {
-            onExplore(selected)
-          } label: {
-            HStack(spacing: 8) {
-              Text("Explore \(selected.name) in full")
-              Image(systemName: "arrow.right").font(.system(size: 14, weight: .light))
-            }
-            .font(.fraunces(18, .italic, relativeTo: .callout))
-            .foregroundStyle(selected.deepColor)
-            .contentShape(.rect)
-          }
-          .buttonStyle(.plain)
-          .tapTarget()
-        }
-        .padding(.top, 14)
+      // The way deeper, in the same voice as every other.
+      Button { onExplore(selected) } label: {
+        Label("Learn more", systemImage: "arrow.right")
+          .labelStyle(TrailingIconLabelStyle())
+          .font(.fraunces(17, .italic, relativeTo: .callout))
+          .foregroundStyle(selected.deepColor)
+          .contentShape(.rect)
       }
+      .buttonStyle(.plain)
+      .tapTarget()
+      .accessibilityLabel("Learn more about \(selected.name)")
+      .padding(.top, 4)
     }
     .padding(.horizontal, 22)
     .padding(.vertical, 22)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(selected.tint(0.12), in: .rect(cornerRadius: 18, style: .continuous))
+    .modifier(TransitionSource(id: selected, space: transitionSpace))
   }
 
-  private func layerView(_ layer: Layer, isNewest: Bool) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if let text = layer.text, !text.isEmpty {
-        Text(text)
-          .font(.manrope(16, relativeTo: .body))
-          .foregroundStyle(bodyInk)
-          .lineSpacing(5)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      if !layer.pills.isEmpty {
-        FlowLayout(spacing: 6) {
-          ForEach(layer.pills, id: \.self) { quality in
-            QualityChip(quality: quality, dosha: selected)
+  private func noteView(_ note: Note) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 14) {
+      // A node on the thread, filled in the dosha's colour.
+      Circle()
+        .fill(selected.color.opacity(0.7))
+        .overlay(Circle().stroke(selected.color, lineWidth: 1))
+        .frame(width: 9, height: 9)
+        .frame(width: 16)
+        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+      VStack(alignment: .leading, spacing: 6) {
+        if let label = note.label {
+          Text(label)
+            .font(.fraunces(17, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.accent)
+        }
+        if let text = note.text, !text.isEmpty {
+          Text(text)
+            .font(.manrope(16, relativeTo: .body))
+            .foregroundStyle(bodyInk)
+            .lineSpacing(5)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        if !note.pills.isEmpty {
+          FlowLayout(spacing: 6) {
+            ForEach(note.pills, id: \.self) { quality in
+              QualityChip(quality: quality, dosha: selected)
+            }
           }
         }
       }
-      ForEach(layer.items, id: \.self) { item in
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-          Circle()
-            .fill(selected.deepColor.opacity(0.6))
-            .frame(width: 4, height: 4)
-            .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-          Text(item)
-            .font(.manrope(16, relativeTo: .body))
-            .foregroundStyle(bodyInk)
-            .lineSpacing(4)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-      }
+    }
+  }
+}
+
+/// Marks a view as where a zoom transition begins, when there's a namespace to share.
+private struct TransitionSource: ViewModifier {
+  var id: Dosha
+  var space: Namespace.ID?
+
+  func body(content: Content) -> some View {
+    if let space {
+      content.matchedTransitionSource(id: id, in: space)
+    } else {
+      content
     }
   }
 }

@@ -185,3 +185,48 @@ extension DoshaProfile {
     }
   }
 }
+
+/// The five chapters every dosha is told through, in the same order on the lotus and on its full
+/// page: what it is, how it feels, how it shows up, when it's strongest, and how balance is explored.
+enum DoshaChapter: CaseIterable, Hashable {
+  case essence, qualities, bodyMind, rhythms, balance
+
+  var title: String {
+    switch self {
+    case .essence: "Essence"
+    case .qualities: "Qualities"
+    case .bodyMind: "Body & mind"
+    case .rhythms: "Rhythms"
+    case .balance: "Balance"
+    }
+  }
+}
+
+extension Dosha {
+  /// What the dosha is traditionally said to govern.
+  var role: String {
+    switch self {
+    case .vata: "Within Āyurveda, Vata is said to govern all movement: breath, circulation and the flow of thought."
+    case .pitta: "Within Āyurveda, Pitta is said to govern transformation: digestion, warmth and the sharpness of understanding."
+    case .kapha: "Within Āyurveda, Kapha is said to govern structure: the body's strength and steadiness of mind."
+    }
+  }
+
+  /// When the dosha is traditionally strongest in the day.
+  var timeOfDay: String {
+    switch self {
+    case .vata: "Vata time is 2 to 6, in the late afternoon and before dawn, when the air feels light and the mind quick."
+    case .pitta: "Pitta time is 10 to 2, at midday and around midnight, when warmth and focus peak."
+    case .kapha: "Kapha time is 6 to 10, in the morning and evening, when things feel slow, calm and steady."
+    }
+  }
+
+  /// The stage of life the dosha is traditionally said to shape most.
+  var lifeStage: String {
+    switch self {
+    case .vata: "Across a lifetime, Vata is said to grow strongest in later life, a season of reflection and wisdom."
+    case .pitta: "Across a lifetime, Pitta is said to be strongest in adulthood, the years of ambition and doing."
+    case .kapha: "Across a lifetime, Kapha is said to be strongest in childhood, the years of growth and building."
+    }
+  }
+}

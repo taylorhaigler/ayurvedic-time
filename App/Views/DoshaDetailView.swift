@@ -7,6 +7,8 @@ struct DoshaDetailView: View {
   var showsDone = true
 
   @Environment(\.dismiss) private var dismiss
+  /// Opens the Āyurvedic clock on Today, when the app offers it.
+  @Environment(\.openAyurvedicClock) private var openClock
   /// The deeper sections the reader has unfolded; the page opens on the essence alone.
   @State private var openSections: Set<String> = []
   /// Whether the optional practices beneath "Explore what feels…" have been asked for.
@@ -52,37 +54,69 @@ struct DoshaDetailView: View {
       .padding(.top, 8)
       .accessibilityElement(children: .combine)
 
-      Text(profile.summary)
-        .font(.manrope(16, relativeTo: .body))
-        .foregroundStyle(Palette.ink.opacity(0.85))
-        .lineSpacing(4)
-
-      section("Qualities") {
-        VStack(alignment: .leading, spacing: 8) {
+      // The same five chapters as the lotus, in the same order, told in full.
+      plainChapter(DoshaChapter.essence.title) {
+        Text(profile.summary)
+          .font(.manrope(16, relativeTo: .body))
+          .foregroundStyle(Palette.ink.opacity(0.85))
+          .lineSpacing(4)
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Its gifts")
+            .font(.fraunces(17, .italic, relativeTo: .callout))
+            .foregroundStyle(Palette.accent)
           FlowLayout(spacing: 8) {
-            ForEach(profile.qualities, id: \.self) { quality in
-              QualityChip(quality: quality, dosha: dosha)
+            ForEach(profile.gifts, id: \.self) { gift in
+              QualityChip(quality: gift, dosha: dosha)
             }
           }
         }
+        .padding(.top, 4)
+      }
+
+      plainChapter(DoshaChapter.qualities.title) {
+        FlowLayout(spacing: 8) {
+          ForEach(profile.qualities, id: \.self) { quality in
+            QualityChip(quality: quality, dosha: dosha)
+          }
+        }
+        Text("Āyurveda describes everything through pairs of opposites, like warm and cool or light and heavy. Things that share a quality are said to strengthen it, and their opposites to soften it.")
+          .font(.manrope(15, relativeTo: .subheadline))
+          .foregroundStyle(Palette.softInk)
+          .lineSpacing(4)
       }
 
       }
 
-      // Two short chapters, each a faint thread of sections that unfold in place.
+      // Chapters that unfold, each a faint thread of sections that open in place.
       VStack(alignment: .leading, spacing: 34) {
-        chapter("How it shows up") {
+        chapter(DoshaChapter.bodyMind.title) {
           unfolding("In the body") { bullets(profile.body) }
           unfolding("In the mind") { bullets(profile.mind) }
-          unfolding("Gifts") {
-            FlowLayout(spacing: 8) {
-              ForEach(profile.gifts, id: \.self) { gift in
-                QualityChip(quality: gift, dosha: dosha)
+        }
+        chapter(DoshaChapter.rhythms.title) {
+          unfolding("In the day") {
+            VStack(alignment: .leading, spacing: 12) {
+              prose(dosha.timeOfDay)
+              if let openClock {
+                Button {
+                  dismiss()
+                  openClock()
+                } label: {
+                  Label("View the Āyurvedic clock", systemImage: "arrow.right")
+                    .labelStyle(TrailingIconLabelStyle())
+                    .font(.fraunces(17, .italic, relativeTo: .callout))
+                    .foregroundStyle(dosha.deepColor)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .tapTarget()
               }
             }
           }
+          unfolding("In the year") { prose(profile.season) }
+          unfolding("Across a lifetime") { prose(dosha.lifeStage) }
         }
-        chapter("Finding balance") {
+        chapter(DoshaChapter.balance.title) {
           // Notice: the qualities Āyurveda describes, to recognise or not.
           unfolding("When \(dosha.name) feels heightened") {
             VStack(alignment: .leading, spacing: 12) {
@@ -95,16 +129,10 @@ struct DoshaDetailView: View {
           // Explore: how Āyurveda traditionally approaches balance, and the practices, if wanted.
           unfolding("Explore what feels \(profile.balancing)") {
             VStack(alignment: .leading, spacing: 18) {
-              VStack(alignment: .leading, spacing: 8) {
-                Text(profile.balanceIntro)
-                  .font(.fraunces(18, .italic, relativeTo: .title3))
-                  .foregroundStyle(Palette.ink.opacity(0.85))
-                  .fixedSize(horizontal: false, vertical: true)
-                Text(profile.season)
-                  .font(.manrope(14, relativeTo: .subheadline))
-                  .foregroundStyle(Palette.softInk)
-                  .lineSpacing(3)
-              }
+              Text(profile.balanceIntro)
+                .font(.fraunces(18, .italic, relativeTo: .title3))
+                .foregroundStyle(Palette.ink.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
               .padding(18)
               .frame(maxWidth: .infinity, alignment: .leading)
               .background(dosha.tint(0.1), in: .rect(cornerRadius: 20, style: .continuous))
@@ -135,6 +163,22 @@ struct DoshaDetailView: View {
       }
       .padding(.top, 6)
     }
+  }
+
+  /// A chapter told straight through, with no sections to unfold: a gold eyebrow and its words.
+  private func plainChapter(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Eyebrow(title)
+      content()
+    }
+  }
+
+  private func prose(_ text: String) -> some View {
+    Text(text)
+      .font(.manrope(16, relativeTo: .body))
+      .foregroundStyle(Palette.ink.opacity(0.85))
+      .lineSpacing(4)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   /// A chapter: a small gold eyebrow over its sections, strung on one faint thread like the
@@ -248,4 +292,9 @@ struct DoshaDetailView: View {
       }
     }
   }
+}
+
+/// Lets deeper pages, even inside sheets, open the Āyurvedic clock on Today.
+extension EnvironmentValues {
+  @Entry var openAyurvedicClock: (() -> Void)? = nil
 }

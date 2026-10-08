@@ -102,6 +102,16 @@ struct AppRoot: View {
       TodaySky(obstacles: tab == .today ? skyObstacles : [])
     }
     .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
+    // From any dosha page: back to Today, turned into the clock's day.
+    .environment(\.openAyurvedicClock) {
+      Task {
+        try? await Task.sleep(for: .milliseconds(350))
+        clockMode = .day
+        tab = .today
+        try? await Task.sleep(for: .milliseconds(80))
+        withAnimation(.smooth(duration: 0.7)) { isShowingClock = true }
+      }
+    }
     // A first welcome, over everything, until it's been seen.
     .overlay {
       if !hasSeenWelcome {

@@ -150,11 +150,6 @@ struct WelcomeView: View {
     page == 0 ? "Welcome to Svara" : nil
   }
 
-  /// A dosha's name in its own colour, as it appears across the app.
-  private func name(_ dosha: Dosha) -> Text {
-    Text(dosha.name).foregroundStyle(dosha.softInk)
-  }
-
   private var headline: Text {
     switch page {
     case 0: Text("In Āyurveda, time is shaped by nature")
@@ -170,8 +165,7 @@ struct WelcomeView: View {
     case 1:
       Text("In Āyurveda, the qualities of the day shift from morning to night, and change with the seasons.\n\nSvara helps you explore these rhythms and notice how they shape your experience of the day.")
     default:
-      Text("Āyurveda describes three doshas—") + name(.vata) + Text(", ") + name(.pitta) + Text(" and ") + name(.kapha)
-        + Text("—as qualities that come together uniquely in each person.\n\nDiscover yours, then use it as a lens to notice how you experience the changing rhythms of your day.")
+      Text("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a dosha.\n\nDiscover yours, then use it as a lens to notice how you experience the changing rhythms of time.")
     }
   }
 
