@@ -208,50 +208,96 @@ final class ReflectionStore {
   func fillWithSampleReflections() {
     let calendar = Calendar.current
     let words: [Energy: [String]] = [
-      .grounded: ["A gentle evening, ready for sleep.", "Stayed in and journaled. Felt rooted.",
-                  "Slow walk after dinner. Heavy but content.", "Candle, tea and a long bath.",
-                  "Evening walk under the trees. Shoulders finally dropped."],
-      .balanced: ["Warm meal, calm mind.", "Unhurried lunch with a friend.",
-                  "Even keel right through the middle of the day.", "Clear and productive over lunch.",
-                  "Called my sister. Felt held and calm afterwards."],
-      .lively: ["Up early, sketching ideas over coffee.", "Woke early and went for a run before work.",
-                "Bright cold morning, cycled to the studio. Lots of ideas.", "Early swim. Felt light and strong."],
-      .buzzing: ["Restless after lunch, kept jumping between tasks.", "The wind picked up and so did my thoughts.",
-                 "Too many tabs open in my head this afternoon.", "Coffee too late again. Scattered and a little wired."],
-      .mellow: ["Tired but content. Read a few pages and slept well.", "A quiet, slow morning.",
-                "Low energy, but gentle with myself."],
+      .grounded: [
+        "A gentle evening, ready for sleep.", "Stayed in and journaled. Felt rooted.",
+        "Slow walk after dinner. Heavy but content.", "Candle, tea and a long bath.",
+        "Evening walk under the trees. Shoulders finally dropped.", "Cooked soup from scratch. Very settled.",
+        "Phone off by nine. The quiet felt good.", "Stretched on the floor for twenty minutes. Back in my body.",
+        "Watered the plants and sat with them a while.", "Long dinner, no rush. Felt held.",
+        "Rain on the window, a blanket, a book.", "Warm milk with nutmeg before bed.",
+      ],
+      .balanced: [
+        "Warm meal, calm mind.", "Unhurried lunch with a friend.",
+        "Even keel right through the middle of the day.", "Clear and productive over lunch.",
+        "Called my sister. Felt held and calm afterwards.", "Ate outside in the sun. Everything felt in its place.",
+        "Finished one thing properly before starting the next.", "Steady day. Nothing pulled me off course.",
+        "A good conversation and a good lunch.", "Took the long way back from the shop. Just right.",
+        "Worked in one place all morning. Focused, not forced.",
+      ],
+      .lively: [
+        "Up early, sketching ideas over coffee.", "Woke early and went for a run before work.",
+        "Bright cold morning, cycled to the studio. Lots of ideas.", "Early swim. Felt light and strong.",
+        "Sun through the curtains at six. Up and moving.", "Wrote three pages before breakfast.",
+        "Danced in the kitchen while the kettle boiled.", "Fresh air, fast walk, a new idea for the project.",
+        "Said yes to a spontaneous plan. Glad I did.", "Long ride along the river. Buzzing in a good way.",
+      ],
+      .buzzing: [
+        "Restless after lunch, kept jumping between tasks.", "The wind picked up and so did my thoughts.",
+        "Too many tabs open in my head this afternoon.", "Coffee too late again. Scattered and a little wired.",
+        "Couldn't sit still in the meeting.", "Started four things, finished none.",
+        "Skipped lunch and felt it by three.", "Heart racing before the presentation.",
+        "Cold, dry wind all day. Couldn't settle.", "Scrolled for an hour instead of resting.",
+        "Snapped at someone over nothing. Too hot, too rushed.",
+      ],
+      .mellow: [
+        "Tired but content. Read a few pages and slept well.", "A quiet, slow morning.",
+        "Low energy, but gentle with myself.", "Hard to get going. Stayed under the duvet a while.",
+        "Grey morning, slow start, second cup of tea.", "Napped after lunch. Needed it.",
+        "Heavy-headed until midday.", "Soft, sleepy evening. Early night.",
+        "Dark outside by four. Wanted only to curl up.",
+      ],
     ]
-    // Each part of the day leans towards a feeling, so a few patterns can emerge.
-    let slots: [(phase: DayPhase, hour: Int, minute: Int, feelings: [Energy])] = [
-      (.morning, 8, 20, [.lively, .lively, .mellow, .lively, .balanced]),
-      (.midday, 12, 40, [.balanced, .balanced, .buzzing, .balanced]),
-      (.afternoon, 15, 30, [.buzzing, .lively, .buzzing, .balanced]),
-      (.evening, 20, 10, [.grounded, .grounded, .balanced, .grounded, .mellow]),
+    // How each part of the day tends to feel, with a lean of its own in each season, so patterns
+    // can emerge for the hours, for the person's dosha, and across the year.
+    let slots: [(phase: DayPhase, hour: Int, minute: Int)] = [
+      (.morning, 7, 50), (.midday, 12, 40), (.afternoon, 15, 30), (.evening, 20, 10),
     ]
+    func feelings(_ phase: DayPhase, _ season: Season) -> [Energy] {
+      switch (phase, season) {
+      case (.morning, .winter): [.mellow, .mellow, .grounded, .mellow, .lively]
+      case (.morning, .spring): [.mellow, .lively, .mellow, .balanced]
+      case (.morning, _): [.lively, .lively, .balanced, .lively, .mellow]
+      case (.midday, .summer): [.balanced, .buzzing, .lively, .balanced]
+      case (.midday, _): [.balanced, .balanced, .lively, .balanced, .buzzing]
+      case (.afternoon, .autumn): [.buzzing, .buzzing, .lively, .buzzing, .balanced]
+      case (.afternoon, .winter): [.mellow, .buzzing, .balanced, .mellow]
+      case (.afternoon, _): [.buzzing, .lively, .balanced, .buzzing]
+      case (.evening, .winter): [.grounded, .mellow, .grounded, .grounded]
+      case (.evening, _): [.grounded, .grounded, .balanced, .grounded, .mellow]
+      default: [.balanced]
+      }
+    }
     var newEntries: [EnergyEntry] = []
     var newNotes: [ReflectionNote] = []
     var used: [Energy: Int] = [:]
     let today = calendar.startOfDay(for: .now)
-    for daysAgo in stride(from: 21, through: 1, by: -1) {
+    // A year back to this morning: most days, two or three moments each, an uneven rhythm like a person's.
+    for daysAgo in stride(from: 364, through: 0, by: -1) {
       guard let day = calendar.date(byAdding: .day, value: -daysAgo, to: today) else { continue }
+      // A few quiet days each month, kept by no one.
+      if daysAgo > 0 && (daysAgo * 7) % 11 == 0 { continue }
       for (index, slot) in slots.enumerated() {
-        // Not every part of every day: a gentle, uneven rhythm, like a real person's.
-        guard (daysAgo * 3 + index * 5) % 7 < 3 else { continue }
-        guard let date = calendar.date(bySettingHour: slot.hour, minute: slot.minute, second: 0, of: day) else { continue }
-        let energy = slot.feelings[(daysAgo + index) % slot.feelings.count]
-        let season = Season.at(date).rawValue
-        newEntries.append(EnergyEntry(date: date, energy: energy, phase: slot.phase.rawValue, season: season))
-        // Words kept with about two thirds of the check-ins.
-        if (daysAgo + index) % 3 != 0, let options = words[energy] {
+        guard let date = calendar.date(bySettingHour: slot.hour, minute: slot.minute + (daysAgo % 4) * 5,
+                                       second: 0, of: day) else { continue }
+        // Today, only what's already passed.
+        if daysAgo == 0 && date > .now { continue }
+        if daysAgo > 0 && (daysAgo * 5 + index * 3) % 8 >= 5 { continue }
+        let season = Season.at(date)
+        let options = feelings(slot.phase, season)
+        let energy = options[(daysAgo + index * 2) % options.count]
+        newEntries.append(EnergyEntry(date: date, energy: energy, phase: slot.phase.rawValue, season: season.rawValue))
+        // Every feeling kept has words with it, as in the app.
+        if let lines = words[energy] {
           let count = used[energy, default: 0]
           used[energy] = count + 1
-          newNotes.append(ReflectionNote(date: date.addingTimeInterval(120), text: options[count % options.count],
+          newNotes.append(ReflectionNote(date: date.addingTimeInterval(120), text: lines[(count * 7) % lines.count],
                                          energy: energy, phase: slot.phase.rawValue))
         }
       }
     }
     entries = newEntries
     notes = newNotes
+    pendingEnergy = nil
     saveEntries()
     saveNotes()
   }

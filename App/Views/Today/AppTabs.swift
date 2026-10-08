@@ -332,6 +332,8 @@ struct ReflectionView: View {
     (UserDefaults.standard.dictionary(forKey: "reflection.patternResponses") as? [String: Bool]) ?? [:]
   /// Days the person has opened or folded, against how they start.
   @State private var toggled: Set<Date> = []
+  /// The feeling suggestion set aside on Day, for this day, part of the day and feeling only.
+  @AppStorage("reflection.dismissedSuggestion") private var dismissedSuggestion = ""
   /// Reflections opened to their full words.
   @State private var expandedNotes: Set<UUID> = []
   /// Days whose earlier reflections have been unfolded.
@@ -2306,6 +2308,12 @@ extension ReflectionView {
     }
   }
 
+  /// Names one suggestion: today, this part of the day, this feeling.
+  func suggestionKey(_ feeling: Energy) -> String {
+    let phase = DayPhase(rawValue: settings.phaseOverride) ?? .at(.now)
+    return "\(Calendar.current.startOfDay(for: .now).timeIntervalSince1970)-\(phase.rawValue)-\(feeling.rawValue)"
+  }
+
   /// How the person feels this part of the day: just chosen on Today, or kept with a reflection.
   var currentFeeling: Energy? {
     if let pending = store.pendingEnergy { return pending }
@@ -2333,13 +2341,26 @@ extension ReflectionView {
         threadMoment(moment)
       }
       // In the part of the day you're in: what may help with how you feel, then a place to reflect.
-      if allowsAdding, let feeling = currentFeeling {
-        (Text("Feeling \(feeling.rawValue): ").foregroundStyle(feeling.textColor)
-          + Text(TodayView.response(to: feeling, in: dosha)).foregroundStyle(Palette.ink.opacity(0.8)))
-          .font(.manrope(15, relativeTo: .subheadline))
-          .lineSpacing(4)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.leading, 44)
+      if allowsAdding, let feeling = currentFeeling, suggestionKey(feeling) != dismissedSuggestion {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          (Text("Feeling \(feeling.rawValue): ").foregroundStyle(feeling.textColor)
+            + Text(TodayView.response(to: feeling, in: dosha)).foregroundStyle(Palette.ink.opacity(0.8)))
+            .font(.manrope(15, relativeTo: .subheadline))
+            .lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+          // Set it aside; a different feeling brings a new one.
+          Button("Remove suggestion", systemImage: "xmark") {
+            withAnimation(.easeInOut(duration: 0.3)) { dismissedSuggestion = suggestionKey(feeling) }
+          }
+          .labelStyle(.iconOnly)
+          .font(.system(size: 11, weight: .medium))
+          .foregroundStyle(Palette.ink.opacity(0.45))
+          .buttonStyle(.plain)
+          .tapTarget()
+        }
+        .padding(.leading, 44)
+        .transition(.opacity)
       }
       if allowsAdding {
         // Hanging from the thread like the moments above it, a short line in from the thread.
