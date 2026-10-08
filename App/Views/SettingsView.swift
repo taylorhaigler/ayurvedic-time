@@ -11,6 +11,7 @@ struct SettingsView: View {
   @Environment(EvaluationStore.self) private var store
   @Environment(ReflectionStore.self) private var reflections
   @Environment(\.dismiss) private var dismiss
+  @AppStorage("welcome.seen") private var hasSeenWelcome = false
 
   var body: some View {
     @Bindable var settings = settings
@@ -27,6 +28,10 @@ struct SettingsView: View {
           }
           Button("Forget my dosha", role: .destructive) { reflections.forgetConstitution() }
             .disabled(reflections.constitution == nil)
+          Button("Show the welcome again") {
+            hasSeenWelcome = false
+            dismiss()
+          }
         } header: {
           Text("Today")
         } footer: {

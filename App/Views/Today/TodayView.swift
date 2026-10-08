@@ -328,9 +328,16 @@ struct TodayView: View {
 
 /// Today's arc across the sky, with the sun (or at night the moon) resting where it is right now.
 /// Near sunrise and sunset it sits low and partly off the edge of the screen.
-struct SunPath: View {
+struct SunPath: View, Animatable {
   var phase: DayPhase
   var hour: Double
+  /// How far the sun or moon has risen towards its place, from the start of its arc (0) to now (1).
+  var rise: Double = 1
+
+  var animatableData: Double {
+    get { rise }
+    set { rise = newValue }
+  }
 
   /// How far along today's arc the sun or moon has travelled, from 0 to 1.
   private var progress: Double {
@@ -340,7 +347,8 @@ struct SunPath: View {
     } else {
       value = (hour - 5.5) / 14
     }
-    return min(max(value, 0.03), 0.97)
+    let now = min(max(value, 0.03), 0.97)
+    return 0.03 + (now - 0.03) * rise
   }
 
   var body: some View {

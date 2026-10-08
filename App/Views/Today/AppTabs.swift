@@ -27,6 +27,8 @@ struct AppRoot: View {
   @State private var isShowingClock = false
   @State private var revisiting: ReflectionNote?
   @State private var clockMode: ClockMode = .day
+  /// Whether the first welcome has been seen; Settings can show it again.
+  @AppStorage("welcome.seen") private var hasSeenWelcome = false
 
   @Environment(TuningSettings.self) private var settings
 
@@ -110,6 +112,23 @@ struct AppRoot: View {
       TodaySky(obstacles: tab == .today ? skyObstacles : [])
     }
     .onPreferenceChange(SkyObstacleKey.self) { skyObstacles = $0 }
+    // A first welcome, over everything, until it's been seen.
+    .overlay {
+      if !hasSeenWelcome {
+        WelcomeView(
+          onDiscover: {
+            tab = .dosha
+            path = [.evaluation(resuming: evaluationStore.saved)]
+            withAnimation(.easeInOut(duration: 0.6)) { hasSeenWelcome = true }
+          },
+          onToday: {
+            tab = .today
+            withAnimation(.easeInOut(duration: 0.6)) { hasSeenWelcome = true }
+          }
+        )
+        .transition(.opacity)
+      }
+    }
     // Leaving Today turns the clock back into the page.
     .onChange(of: tab) { _, newTab in
       isShowingClock = false
