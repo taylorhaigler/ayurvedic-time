@@ -171,7 +171,7 @@ struct WelcomeView: View {
 
   /// The second page's words, with "dosha" a gentle link to what a dosha is.
   private var dosha: AttributedString {
-    var start = AttributedString("Āyurveda recognizes that the same qualities of nature come together uniquely in each person, known as a ")
+    var start = AttributedString("Āyurveda recognizes that the same qualities of nature come together in each person, known as a ")
     start.font = .manrope(17, relativeTo: .body)
     var word = AttributedString("dosha")
     word.font = .manrope(17, .medium, relativeTo: .body)
@@ -195,16 +195,13 @@ struct WelcomeView: View {
 
   private var choices: some View {
     let questions = QuizQuestion.evaluation.count
-    let weeks = max(1, Int((Double(questions) / 7).rounded()))
     return VStack(alignment: .leading, spacing: 12) {
-      Eyebrow("How would you like to begin?")
-        .padding(.bottom, 4)
-      wayIn("Discover my dosha", "\(questions) questions · about 5 minutes", hint: "Opens Discover your dosha") {
+      wayIn("Discover my dosha", "\(questions) questions · 5 minutes", hint: "Opens Discover your dosha") {
         leave(to: .discover)
       } mark: {
         LotusShape().stroke(style: StrokeStyle(lineWidth: 1.1, lineJoin: .round)).frame(width: 27, height: 18)
       }
-      wayIn("Begin with Today", "1 question a day · about \(weeks) \(weeks == 1 ? "week" : "weeks")", hint: "Goes to Today, with a question each day") {
+      wayIn("Begin with Today", "One question a day", hint: "Goes to Today, with a question each day") {
         leave(to: .today)
       } mark: {
         Group {
