@@ -43,7 +43,7 @@ enum LearnTopic: Identifiable, Equatable {
   }
 
   /// Information that unfolds one layer at a time: what's around you, what it means for your own
-  /// dosha (or doshas), and the Ayurvedic cycle behind it.
+  /// dosha (or doshas), and the Āyurvedic cycle behind it.
   func layers(for constitution: Constitution?) -> [String] {
     let doshas = constitution?.dominant ?? []
     switch self {
@@ -54,7 +54,7 @@ enum LearnTopic: Identifiable, Equatable {
       } else {
         layers.append(doshas.map { Self.meeting(season.dosha, with: $0, during: "this season") }.joined(separator: "\n\n"))
       }
-      layers.append("Ayurveda follows the doshas through the year: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.")
+      layers.append("Āyurveda follows the doshas through the year: Kapha in late winter and spring, Pitta in summer, and Vata in autumn and early winter.")
       return layers
     case .time(_, let dosha):
       var layers = [dosha.hoursFeel]

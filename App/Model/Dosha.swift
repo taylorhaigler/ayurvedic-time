@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One of the three Ayurvedic mind-body energies.
+/// One of the three Āyurvedic mind-body energies.
 enum Dosha: String, CaseIterable, Identifiable, Codable {
   case vata
   case pitta

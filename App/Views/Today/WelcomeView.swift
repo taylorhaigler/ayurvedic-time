@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A first welcome in three quiet pages: how Ayurveda reads time by its qualities, what this very
+/// A first welcome in three quiet pages: how Āyurveda reads time by its qualities, what this very
 /// moment feels like, and that each person has a blend of their own. The sun (or the moon) rises
 /// to where it is right now as the welcome opens. Tap anywhere to continue, or skip.
 struct WelcomeView: View {
@@ -117,7 +117,7 @@ struct WelcomeView: View {
 
   private var headline: String {
     switch page {
-    case 0: "Ayurveda reads time by how it feels."
+    case 0: "Āyurveda reads time by how it feels."
     case 1: "It's a \(hourDosha.name) \(phase.name.lowercased()) in \(season.dosha.name) \(season.name.lowercased())."
     default: "You carry these qualities too."
     }
@@ -130,7 +130,7 @@ struct WelcomeView: View {
     case 1:
       "\(Self.hourQualities(hourDosha).capitalizingFirst) hours, within a \(Self.seasonQualities(season)) season. Svara follows these rhythms with you."
     default:
-      "Ayurveda calls your own blend of them your dosha. Knowing it shows how each hour and season meets you."
+      "Āyurveda calls your own blend of them your dosha. Knowing it shows how each hour and season meets you."
     }
   }
 

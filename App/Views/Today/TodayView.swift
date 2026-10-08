@@ -168,11 +168,11 @@ struct TodayView: View {
   private var header: some View {
     ZStack(alignment: .bottomLeading) {
       SunPath(phase: phase, hour: hour)
-        // A tap anywhere on the sky's arc opens the full Ayurvedic clock.
+        // A tap anywhere on the sky's arc opens the full Āyurvedic clock.
         .contentShape(.rect)
         .onTapGesture(perform: openClock)
         .accessibilityElement()
-        .accessibilityLabel("The Ayurvedic clock")
+        .accessibilityLabel("The Āyurvedic clock")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { openClock() }
         .padding(.horizontal, -26)
@@ -360,7 +360,7 @@ struct SunPath: View, Animatable {
       let end = CGPoint(x: w + 70, y: h * 0.9)
       let point = Self.curve(progress, start, control, end)
       ZStack {
-        // The Ayurvedic clock as soft washes along the arc: each dosha's hours in its own colour,
+        // The Āyurvedic clock as soft washes along the arc: each dosha's hours in its own colour,
         // the hours we're in a little stronger.
         ForEach(Array(windows.enumerated()), id: \.offset) { _, window in
           let isNow = progress >= window.from && progress <= window.to

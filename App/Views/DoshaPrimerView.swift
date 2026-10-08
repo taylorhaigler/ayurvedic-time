@@ -16,7 +16,7 @@ struct DoshaPrimerView: View {
           Text("What is a dosha?")
             .font(TodayType.phase)
             .headlineInk()
-          Text("Ayurveda sees all of nature as five elements: ether, air, fire, water and earth. In us, they combine into three energies, or doshas, that shape how we look, think and feel.")
+          Text("Āyurveda sees all of nature as five elements: ether, air, fire, water and earth. In us, they combine into three energies, or doshas, that shape how we look, think and feel.")
             .font(.manrope(16, relativeTo: .body))
             .foregroundStyle(Palette.ink.opacity(0.85))
             .lineSpacing(4)

@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Dosha {
-  /// The dosha's hours on the Ayurvedic clock, once by day and once by night.
+  /// The dosha's hours on the Āyurvedic clock, once by day and once by night.
   var clockHours: String {
     switch self {
     case .kapha: "6 to 10, morning and evening"
@@ -74,7 +74,7 @@ enum ClockPart: Hashable {
   case season(Season)
 }
 
-/// The Ayurvedic clock as a soft card over the dimmed screen: a day dial of morning, afternoon and
+/// The Āyurvedic clock as a soft card over the dimmed screen: a day dial of morning, afternoon and
 /// evening whose hours carry Kapha, Pitta and Vata, ringed by the seasons. A small sun or moon and a
 /// mark on the season ring show where you are now; tap any part to read about it, then go deeper.
 struct ClockOverlay: View {
@@ -633,7 +633,7 @@ struct ClockFace: View {
       }
     }
     .accessibilityElement()
-    .accessibilityLabel("The Ayurvedic day. Now is \(now.name) time.")
+    .accessibilityLabel("The Āyurvedic day. Now is \(now.name) time.")
   }
 }
 
@@ -776,7 +776,7 @@ struct YearFace: View {
       }
     }
     .accessibilityElement()
-    .accessibilityLabel("The Ayurvedic year. Now is \(season.name), \(season.dosha.name) season.")
+    .accessibilityLabel("The Āyurvedic year. Now is \(season.name), \(season.dosha.name) season.")
   }
 }
 

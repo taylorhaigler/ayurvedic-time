@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The part of the day as Ayurveda's clock describes it, with the dosha whose qualities lead at that hour.
+/// The part of the day as Āyurveda's clock describes it, with the dosha whose qualities lead at that hour.
 enum DayPhase: Int, CaseIterable, Identifiable {
   case dawn, sunrise, morning, midday, afternoon, sunset, evening, night
 

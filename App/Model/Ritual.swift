@@ -1,6 +1,6 @@
 import Foundation
 
-/// A daily Ayurvedic practice that helps bring a dosha back into balance.
+/// A daily Āyurvedic practice that helps bring a dosha back into balance.
 struct Ritual: Identifiable, Hashable {
   var name: String
   var sanskrit: String?

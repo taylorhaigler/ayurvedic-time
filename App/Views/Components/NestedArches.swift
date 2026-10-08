@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Concentric line-art arches, echoing the rainbow motif of Ayurvedic illustration.
+/// Concentric line-art arches, echoing the rainbow motif of Āyurvedic illustration.
 struct NestedArches: Shape {
   var count = 7
   var spacing: CGFloat = 7

@@ -224,7 +224,7 @@ struct DoshaLotus: View {
     case .qualities:
       return [
         Layer(pills: profile.qualities),
-        Layer(text: "Ayurveda uses simple pairs of opposites, like warm and cool or light and heavy, to describe everything: food, weather, places and people."),
+        Layer(text: "Āyurveda uses simple pairs of opposites, like warm and cool or light and heavy, to describe everything: food, weather, places and people."),
         Layer(text: "Your dosha is the set of qualities you have most of. Things that share them make them stronger, and their opposites soften them."),
       ]
     case .mind:
@@ -256,7 +256,7 @@ struct DoshaLotus: View {
     }
   }
 
-  /// When the dosha is strongest in the day, as the Ayurvedic clock describes it.
+  /// When the dosha is strongest in the day, as the Āyurvedic clock describes it.
   private var timeOfDay: String {
     switch selected {
     case .vata: "In the day, Vata time is 2 to 6, at dawn and in the late afternoon, when the air feels light and the mind quick."

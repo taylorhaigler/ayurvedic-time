@@ -1886,7 +1886,7 @@ struct ReflectionView: View {
     return order[(index + step + order.count) % order.count]
   }
 
-  /// A few words on each season's qualities, as Ayurveda describes them.
+  /// A few words on each season's qualities, as Āyurveda describes them.
   private static func seasonQualities(_ season: Season) -> String {
     switch season {
     case .autumn: "Cool, dry, light and moving. The air and the mind may feel the same."
