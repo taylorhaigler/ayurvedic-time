@@ -416,7 +416,7 @@ struct ReflectionView: View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: 13, weight: .regular))
-        .foregroundStyle(Palette.ink.opacity(enabled ? 0.75 : 0.12))
+        .foregroundStyle(Palette.accent.opacity(enabled ? 1 : 0.2))
         .frame(width: 32, height: 32)
         .contentShape(.rect)
     }
@@ -673,7 +673,8 @@ struct ReflectionView: View {
     if let (top, count) = ranked(recent).first, count >= 3 {
       let around = nowDosha
       insights.append(insight(
-        "day-\(nowPart)-\(top.rawValue)",
+        // Named by the day too, so "Not quite" sets it aside for today, not for good.
+        "day-\(Int(calendar.startOfDay(for: .now).timeIntervalSince1970))-\(nowPart)-\(top.rawValue)",
         "Lately, \(around.name) \(nowPart)s have \(count * 2 > recent.count ? "mostly" : "often") left you feeling \(top.rawValue).",
         Self.meaning(of: top, in: around),
         color: top.color, evidence: recent.filter { $0.energy == top }))
@@ -917,7 +918,7 @@ struct ReflectionView: View {
       } label: {
         Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
           .font(.system(size: 13, weight: .regular))
-          .foregroundStyle(Palette.ink.opacity(0.75))
+          .foregroundStyle(Palette.accent)
           .frame(width: 44, height: 44)
           .contentShape(.rect)
       }
@@ -1453,6 +1454,10 @@ struct ReflectionView: View {
       .padding(.top, isCompact ? 14 : 24)
       .padding(.bottom, 24)
       .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    // Answers cleared (new samples, or all reflections removed): read them again.
+    .onChange(of: store.patternResponsesVersion) {
+      patternResponses = (UserDefaults.standard.dictionary(forKey: "reflection.patternResponses") as? [String: Bool]) ?? [:]
     }
     .onGeometryChange(for: Bool.self) { proxy in
       proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom < 870
@@ -2407,7 +2412,7 @@ extension ReflectionView {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: 11, weight: .regular))
-        .foregroundStyle(Palette.ink.opacity(enabled ? 0.75 : 0.12))
+        .foregroundStyle(Palette.accent.opacity(enabled ? 1 : 0.2))
         .frame(width: 44, height: 44)
         .contentShape(.rect)
     }

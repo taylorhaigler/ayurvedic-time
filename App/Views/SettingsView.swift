@@ -61,7 +61,7 @@ struct SettingsView: View {
         } header: {
           Text("Reflections")
         } footer: {
-          Text("Sample reflections replace what's there with a year of check-ins and reflections, up to this morning, so patterns have something to notice.")
+          Text("Sample reflections replace what's there with a year of check-ins and reflections through every part of the day, up to now, so patterns have something to notice.")
         }
 
         Section {

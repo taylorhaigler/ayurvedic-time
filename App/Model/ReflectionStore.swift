@@ -71,6 +71,8 @@ final class ReflectionStore {
   private(set) var notes: [ReflectionNote] = []
   /// A feeling chosen on Today but not yet kept: it's only stored once a reflection goes with it.
   var pendingEnergy: Energy?
+  /// Bumped when answers to patterns are cleared, so Reflections reads them again.
+  private(set) var patternResponsesVersion = 0
 
   init() {
     let defaults = UserDefaults.standard
@@ -199,6 +201,8 @@ final class ReflectionStore {
   func removeAllReflections() {
     entries = []
     notes = []
+    UserDefaults.standard.removeObject(forKey: "reflection.patternResponses")
+    patternResponsesVersion += 1
     saveEntries()
     saveNotes()
   }
@@ -247,31 +251,33 @@ final class ReflectionStore {
         "Dark outside by four. Wanted only to curl up.",
       ],
     ]
-    // How each part of the day tends to feel, with a lean of its own in each season, so patterns
-    // can emerge for the hours, for the person's dosha, and across the year.
-    let slots: [(phase: DayPhase, hour: Int, minute: Int)] = [
-      (.morning, 7, 50), (.midday, 12, 40), (.afternoon, 15, 30), (.evening, 20, 10),
+    // Moments right through the day, so every hour's dosha has a history of its own and a pattern
+    // can be noticed whatever the time: dawn and afternoon (Vata), early morning and evening
+    // (Kapha), late morning, midday and night (Pitta).
+    let slots: [(hour: Int, minute: Int)] = [
+      (5, 40), (7, 50), (10, 40), (12, 40), (15, 30), (18, 40), (20, 30), (22, 40),
     ]
-    func feelings(_ phase: DayPhase, _ season: Season) -> [Energy] {
-      switch (phase, season) {
-      case (.morning, .winter): [.mellow, .mellow, .grounded, .mellow, .lively]
-      case (.morning, .spring): [.mellow, .lively, .mellow, .balanced]
-      case (.morning, _): [.lively, .lively, .balanced, .lively, .mellow]
-      case (.midday, .summer): [.balanced, .buzzing, .lively, .balanced]
-      case (.midday, _): [.balanced, .balanced, .lively, .balanced, .buzzing]
-      case (.afternoon, .autumn): [.buzzing, .buzzing, .lively, .buzzing, .balanced]
-      case (.afternoon, .winter): [.mellow, .buzzing, .balanced, .mellow]
-      case (.afternoon, _): [.buzzing, .lively, .balanced, .buzzing]
-      case (.evening, .winter): [.grounded, .mellow, .grounded, .grounded]
-      case (.evening, _): [.grounded, .grounded, .balanced, .grounded, .mellow]
-      default: [.balanced]
+    /// How these hours tend to feel, leaning a little with the season.
+    func feelings(_ around: Dosha, hour: Int, _ season: Season) -> [Energy] {
+      switch (around, season) {
+      case (.vata, _) where hour < 7: [.lively, .mellow, .lively, .balanced]
+      case (.vata, .autumn): [.buzzing, .buzzing, .lively, .buzzing, .balanced]
+      case (.vata, .winter): [.mellow, .buzzing, .balanced, .mellow]
+      case (.vata, _): [.buzzing, .lively, .balanced, .buzzing]
+      case (.kapha, .winter) where hour < 12: [.mellow, .mellow, .grounded, .mellow, .lively]
+      case (.kapha, _) where hour < 12: [.lively, .lively, .balanced, .lively, .mellow]
+      case (.kapha, .winter): [.grounded, .mellow, .grounded, .grounded]
+      case (.kapha, _): [.grounded, .grounded, .balanced, .grounded, .mellow]
+      case (.pitta, .summer) where hour < 20: [.balanced, .buzzing, .lively, .balanced]
+      case (.pitta, _) where hour < 20: [.balanced, .balanced, .lively, .balanced, .buzzing]
+      case (.pitta, _): [.mellow, .grounded, .mellow, .buzzing]
       }
     }
     var newEntries: [EnergyEntry] = []
     var newNotes: [ReflectionNote] = []
     var used: [Energy: Int] = [:]
     let today = calendar.startOfDay(for: .now)
-    // A year back to this morning: most days, two or three moments each, an uneven rhythm like a person's.
+    // A year back to now: most days, four or five moments each, an uneven rhythm like a person's.
     for daysAgo in stride(from: 364, through: 0, by: -1) {
       guard let day = calendar.date(byAdding: .day, value: -daysAgo, to: today) else { continue }
       // A few quiet days each month, kept by no one.
@@ -279,25 +285,30 @@ final class ReflectionStore {
       for (index, slot) in slots.enumerated() {
         guard let date = calendar.date(bySettingHour: slot.hour, minute: slot.minute + (daysAgo % 4) * 5,
                                        second: 0, of: day) else { continue }
-        // Today, only what's already passed.
+        // Today, every moment already passed, so "today so far" has something to notice.
         if daysAgo == 0 && date > .now { continue }
         if daysAgo > 0 && (daysAgo * 5 + index * 3) % 8 >= 5 { continue }
         let season = Season.at(date)
-        let options = feelings(slot.phase, season)
+        let phase = DayPhase.at(date)
+        let around = Dosha.at(hour: Double(slot.hour) + Double(slot.minute) / 60)
+        let options = feelings(around, hour: slot.hour, season)
         let energy = options[(daysAgo + index * 2) % options.count]
-        newEntries.append(EnergyEntry(date: date, energy: energy, phase: slot.phase.rawValue, season: season.rawValue))
+        newEntries.append(EnergyEntry(date: date, energy: energy, phase: phase.rawValue, season: season.rawValue))
         // Every feeling kept has words with it, as in the app.
         if let lines = words[energy] {
           let count = used[energy, default: 0]
           used[energy] = count + 1
           newNotes.append(ReflectionNote(date: date.addingTimeInterval(120), text: lines[(count * 7) % lines.count],
-                                         energy: energy, phase: slot.phase.rawValue))
+                                         energy: energy, phase: phase.rawValue))
         }
       }
     }
     entries = newEntries
     notes = newNotes
     pendingEnergy = nil
+    // Fresh samples start with fresh patterns: earlier answers to them are let go.
+    UserDefaults.standard.removeObject(forKey: "reflection.patternResponses")
+    patternResponsesVersion += 1
     saveEntries()
     saveNotes()
   }
