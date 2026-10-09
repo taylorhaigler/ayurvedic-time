@@ -43,7 +43,8 @@ struct WelcomeView: View {
         // Quiet, so it melts toward the sun, but always there.
         Button("Skip") { leave(to: .today) }
           .font(.manrope(15, relativeTo: .callout))
-          .foregroundStyle(ink.opacity(0.55))
+          // Quiet, but clear enough to read against the sun (WCAG AA, 4.5:1).
+          .foregroundStyle(ink.opacity(0.8))
           .buttonStyle(.plain)
           .tapTarget()
           .accessibilityHint("Goes to Today")
@@ -62,7 +63,7 @@ struct WelcomeView: View {
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 16) {
-        if let eyebrow { Eyebrow(eyebrow) }
+        if let eyebrow { Eyebrow(eyebrow, size: 16) }
         headline
           .font(.fraunces(32, relativeTo: .title))
           .headlineInk()
