@@ -334,6 +334,8 @@ struct ReflectionView: View {
   @State private var toggled: Set<Date> = []
   /// The feeling suggestion set aside on Day, for this day, part of the day and feeling only.
   @AppStorage("reflection.dismissedSuggestion") private var dismissedSuggestion = ""
+  /// Whether any pattern has been answered yet; until then, ✓ and ∼ carry their words beneath.
+  @AppStorage("reflection.hasAnsweredAPattern") private var hasAnsweredAPattern = false
   /// Reflections opened to their full words.
   @State private var expandedNotes: Set<UUID> = []
   /// Days whose earlier reflections have been unfolded.
@@ -413,8 +415,8 @@ struct ReflectionView: View {
   private func faintArrow(_ symbol: String, label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: symbol)
-        .font(.system(size: 13, weight: .light))
-        .foregroundStyle(Palette.ink.opacity(enabled ? 0.55 : 0.12))
+        .font(.system(size: 13, weight: .regular))
+        .foregroundStyle(Palette.ink.opacity(enabled ? 0.75 : 0.12))
         .frame(width: 32, height: 32)
         .contentShape(.rect)
     }
@@ -562,6 +564,7 @@ struct ReflectionView: View {
   /// Keeps an answer to a pattern: true for "Feels true", false for "Not quite", which sets it aside.
   private func respond(to insight: Insight, _ feelsTrue: Bool) {
     withAnimation(.easeInOut(duration: 0.5)) {
+      hasAnsweredAPattern = true
       patternResponses[insight.id] = feelsTrue
       namedAnswer = insight.id
       if !feelsTrue { settingAside.insert(insight.id) }
@@ -913,8 +916,8 @@ struct ReflectionView: View {
         }
       } label: {
         Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
-          .font(.system(size: 13, weight: .light))
-          .foregroundStyle(Palette.ink.opacity(0.55))
+          .font(.system(size: 13, weight: .regular))
+          .foregroundStyle(Palette.ink.opacity(0.75))
           .frame(width: 44, height: 44)
           .contentShape(.rect)
       }
@@ -938,7 +941,8 @@ struct ReflectionView: View {
     let showsEvidence = openEvidence == insight.id
     let (headline, explanation) = Self.split(text)
     let toggle = { withAnimation(.easeInOut(duration: 0.5)) { openEvidence = showsEvidence ? nil : insight.id } }
-    let answers = HStack(spacing: 0) {
+    // Set wider apart while their words show beneath, so each caption sits clear under its own mark.
+    let answers = HStack(spacing: hasAnsweredAPattern ? 0 : 30) {
       answerButton(insight, feelsTrue: true, answer: answer)
       answerButton(insight, feelsTrue: false, answer: answer)
     }
@@ -988,12 +992,13 @@ struct ReflectionView: View {
     return Button { respond(to: insight, feelsTrue) } label: {
       Group {
         if feelsTrue {
-          Image(systemName: "checkmark").font(.system(size: 12, weight: .light))
+          Image(systemName: "checkmark").font(.system(size: 13, weight: .regular))
         } else {
-          Text("∼").font(.system(.callout, weight: .light))
+          Text("∼").font(.system(.callout, weight: .regular))
         }
       }
-      .foregroundStyle(Palette.accent.opacity(isChosen ? 1 : 0.76))
+      // Full strength, so the answers read clearly (well past WCAG's 3:1 for controls).
+      .foregroundStyle(Palette.accent)
       .frame(width: 44, height: 44)
       .contentShape(.rect)
       .overlay(alignment: .bottom) {
@@ -1002,7 +1007,9 @@ struct ReflectionView: View {
           .foregroundStyle(Palette.softInk)
           .fixedSize()
           .offset(y: 4)
-          .opacity(isChosen && namedAnswer == insight.id ? 1 : 0)
+          // Named beneath until the first answer, so ✓ and ∼ explain themselves; after that, only
+          // briefly once chosen.
+          .opacity((isChosen && namedAnswer == insight.id) || !hasAnsweredAPattern ? 1 : 0)
       }
     }
     .buttonStyle(.plain)
@@ -2380,8 +2387,8 @@ extension ReflectionView {
   func faintArrowSmall(_ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: symbol)
-        .font(.system(size: 11, weight: .light))
-        .foregroundStyle(Palette.ink.opacity(enabled ? 0.55 : 0.12))
+        .font(.system(size: 11, weight: .regular))
+        .foregroundStyle(Palette.ink.opacity(enabled ? 0.75 : 0.12))
         .frame(width: 44, height: 44)
         .contentShape(.rect)
     }
