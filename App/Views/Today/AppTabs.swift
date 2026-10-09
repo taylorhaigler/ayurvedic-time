@@ -2373,6 +2373,25 @@ extension ReflectionView {
     }
   }
 
+  /// A heading held between its arrows on the left, "‹ YOUR WEEK ›", for stepping to an earlier or
+  /// later week, season or year.
+  func steppingHeader(_ title: String, atNow: Bool) -> some View {
+    HStack(alignment: .center, spacing: 6) {
+      faintArrowSmall("chevron.left", enabled: true) { step(-1) }
+        // Each arrow keeps a full 44pt target, drawn close to the words.
+        .padding(.horizontal, -16)
+      Eyebrow(title)
+        .padding(.leading, 6)
+      faintArrowSmall("chevron.right", enabled: !atNow) { step(1) }
+        .padding(.horizontal, -16)
+        .padding(.leading, 6)
+      Spacer(minLength: 0)
+    }
+    .padding(.vertical, -9)
+    // The first arrow sits in the margin's line, where the eyebrows begin.
+    .padding(.leading, 0)
+  }
+
   /// Faint arrows around a quiet label, for stepping to an earlier or later week or season.
   func periodStepper(atNow: Bool) -> some View {
     HStack(spacing: 0) {
@@ -2562,7 +2581,7 @@ extension ReflectionView {
     let weeksBack = calendar.dateComponents([.weekOfYear], from: calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now, to: start).weekOfYear ?? 0
     let chosen = days.first { calendar.isDate($0, inSameDayAs: focus) } ?? days[0]
     return VStack(alignment: .leading, spacing: 22) {
-      reflectionHeader("Your week") { periodStepper(atNow: weeksBack == 0) }
+      steppingHeader("Your week", atNow: weeksBack == 0)
       VStack(alignment: .leading, spacing: 22) {
         weekGrid(days, chosen: chosen)
         VStack(alignment: .leading, spacing: 14) {
@@ -2632,7 +2651,7 @@ extension ReflectionView {
     let week = Self.weekCalendar
     let thisWeek = week.dateInterval(of: .weekOfYear, for: .now)?.start
     return VStack(alignment: .leading, spacing: 22) {
-      reflectionHeader(season.name) { periodStepper(atNow: atNow) }
+      steppingHeader(season.name, atNow: atNow)
       VStack(alignment: .leading, spacing: 22) {
         timeChart(start: start, end: end, months: months, chosen: chosenMonth(in: months), narrow: false) { month in
           // Tap a month to bring its words into view below.
@@ -2672,7 +2691,7 @@ extension ReflectionView {
     let notes = store.notes.filter { $0.date >= start && $0.date < end }.sorted { $0.date > $1.date }
     let thisMonth = calendar.dateInterval(of: .month, for: .now)?.start
     return VStack(alignment: .leading, spacing: 22) {
-      reflectionHeader(String(year)) { periodStepper(atNow: atNow) }
+      steppingHeader(String(year), atNow: atNow)
       VStack(alignment: .leading, spacing: 22) {
         VStack(spacing: 6) {
           timeChart(start: start, end: end, months: months, chosen: atNow ? thisMonth : nil, narrow: true) { month in
