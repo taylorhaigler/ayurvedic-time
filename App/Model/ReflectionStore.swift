@@ -75,6 +75,10 @@ final class ReflectionStore {
   private(set) var patternResponsesVersion = 0
 
   init() {
+    defer {
+      // For demos: launching with -fillSamples starts on a fresh sample year.
+      if ProcessInfo.processInfo.arguments.contains("-fillSamples") { fillWithSampleReflections() }
+    }
     let defaults = UserDefaults.standard
     if let data = defaults.data(forKey: Key.constitution) {
       constitution = try? JSONDecoder().decode(Constitution.self, from: data)
@@ -301,6 +305,14 @@ final class ReflectionStore {
           newNotes.append(ReflectionNote(date: date.addingTimeInterval(120), text: lines[(count * 7) % lines.count],
                                          energy: energy, phase: phase.rawValue))
         }
+      }
+    }
+    // Today opens with an early swim.
+    if let first = newEntries.firstIndex(where: { calendar.isDateInToday($0.date) }) {
+      newEntries[first].energy = .lively
+      if let note = newNotes.firstIndex(where: { calendar.isDateInToday($0.date) }) {
+        newNotes[note].text = "Woke up early and went for a swim."
+        newNotes[note].energy = .lively
       }
     }
     entries = newEntries
